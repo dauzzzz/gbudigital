@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="SISGENTA" />
   <title>SISGENTA - Sistem Administrasi & Presensi SDN Gedongboyountung</title>
-  <link rel="icon" type="image/png" sizes="192x192" href="https://placehold.co/192x192/6d28d9/ffffff.png?text=SISGENTA" />
-  <link rel="apple-touch-icon" sizes="192x192" href="https://placehold.co/192x192/6d28d9/ffffff.png?text=SISGENTA" />
+  <link id="app-favicon" rel="icon" type="image/png" sizes="192x192" href="https://placehold.co/192x192/6d28d9/ffffff.png?text=SISGENTA" />
+  <link id="app-apple-icon" rel="apple-touch-icon" sizes="192x192" href="https://placehold.co/192x192/6d28d9/ffffff.png?text=SISGENTA" />
   <link id="dynamic-pwa-manifest" rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22SISGENTA%20-%20SDN%20Gedongboyountung%22%2C%22short_name%22%3A%22SISGENTA%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23ffffff%22%2C%22theme_color%22%3A%22%236d28d9%22%7D" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -421,12 +421,13 @@
 
     function setupDynamicPwaManifest() {
       try {
-        const publicIcon192 = "https://placehold.co/192x192/6d28d9/ffffff.png?text=SISGENTA";
-        const publicIcon512 = "https://placehold.co/512x512/6d28d9/ffffff.png?text=SISGENTA";
+        const uploadedLogo = state?.schoolInfo?.logo || '';
+        const publicIcon192 = uploadedLogo || "https://placehold.co/192x192/6d28d9/ffffff.png?text=SISGENTA";
+        const publicIcon512 = uploadedLogo || "https://placehold.co/512x512/6d28d9/ffffff.png?text=SISGENTA";
         const startUrl = window.location.origin + window.location.pathname;
         const manifestObj = {
           id: startUrl,
-          name: "SISGENTA - SDN Gedongboyountung",
+          name: `${state?.schoolInfo?.name || 'SISGENTA - SDN Gedongboyountung'}`,
           short_name: "SISGENTA",
           description: "Sistem Informasi Administrasi, Presensi QR & Jurnal Karakter SDN Gedongboyountung",
           lang: "id-ID",
@@ -450,6 +451,27 @@
         if (linkEl) linkEl.setAttribute('href', encodedManifest);
       } catch (e) {
         console.warn('Gagal menyusun manifest PWA:', e);
+      }
+    }
+
+    function updateDynamicFavicon() {
+      try {
+        const defaultIcon = "https://placehold.co/192x192/6d28d9/ffffff.png?text=SISGENTA";
+        const iconHref = (state?.schoolInfo?.logo && String(state.schoolInfo.logo).trim() !== '')
+          ? state.schoolInfo.logo
+          : defaultIcon;
+
+        const favEl = document.getElementById('app-favicon');
+        if (favEl && favEl.getAttribute('href') !== iconHref) {
+          favEl.setAttribute('href', iconHref);
+        }
+        const appleEl = document.getElementById('app-apple-icon');
+        if (appleEl && appleEl.getAttribute('href') !== iconHref) {
+          appleEl.setAttribute('href', iconHref);
+        }
+        setupDynamicPwaManifest();
+      } catch (e) {
+        console.warn('Gagal memperbarui favicon:', e);
       }
     }
 
@@ -892,7 +914,7 @@
     }
 
     loadLocalCache();
-
+    updateDynamicFavicon();
     // ============================================================================
     // SINKRONISASI DATA & REALTIME SUPABASE
     // ============================================================================
@@ -963,6 +985,7 @@
         }
 
         saveLocalCache();
+        updateDynamicFavicon();
         await window.checkAndRunAutoAlpa(true);
         renderApp();
         if (!silent) showToast('Data berhasil disinkronkan dengan Supabase!');
@@ -5304,7 +5327,8 @@
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, w, h);
           state.schoolInfo.logo = canvas.toDataURL('image/png', 0.85);
-          showToast('Logo berhasil dimuat! Klik "Simpan Identitas" untuk menyimpan.');
+          updateDynamicFavicon();
+          showToast('Logo & Favicon berhasil dimuat! Klik "Simpan Identitas" untuk menyimpan.');
           renderApp();
         };
         img.src = ev.target.result;
@@ -5314,7 +5338,8 @@
 
     window.removeSchoolLogo = () => {
       state.schoolInfo.logo = '';
-      showToast('Logo dihapus. Klik Simpan untuk menerapkan.');
+      updateDynamicFavicon();
+      showToast('Logo dihapus & Favicon dikembalikan ke default. Klik Simpan untuk menerapkan.');
       renderApp();
     };
 
@@ -5332,15 +5357,17 @@
       };
       state.schoolInfo = updated;
       saveLocalCache();
+      updateDynamicFavicon();
       if (!IS_PREVIEW && supabase) {
         await supabase.from('settings').upsert({ id: 'school_info', data: updated, updated_at: new Date().toISOString() });
       }
-      showToast('Identitas & Logo sekolah berhasil disimpan ke Supabase!');
+      showToast('Identitas, Logo & Favicon sekolah berhasil disimpan ke Supabase!');
       renderApp();
     };
 
     function renderApp() {
       state.todayStr = getLocalTodayStr();
+      updateDynamicFavicon();
       const root = document.getElementById('root-view');
       if (!state.currentUser) {
         root.innerHTML = renderLogin();
