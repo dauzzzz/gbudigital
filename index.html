@@ -6312,7 +6312,7 @@
 
     window.submitTeacherFaceAttendance = async () => {
       if (!state.tcFacePhotoData) {
-        return showToast('Silakan klik "Ambil Foto Wajah" terlebih dahulu (wajah wajib terdeteksi)!', 'error');
+        return showToast('Silakan klik "Ambil Foto Wajah" terlebih dahulu (wajah & kedipan mata wajib terdeteksi)!', 'error');
       }
 
       const isGuru = state.currentUser?.role === 'Guru';
@@ -6365,55 +6365,6 @@
           );
         }
         faceScore = Math.max(1, Math.min(100, Math.round((1 - (euDist / (maxDist * 1.6))) * 100)));
-      }
-
-      state.tcFacePhotoData = faceCheck.croppedDataUrl;
-      if (imgEl) {
-        imgEl.src = faceCheck.croppedDataUrl;
-        imgEl.classList.remove('hidden');
-      }
-      if (vidEl) vidEl.classList.add('hidden');
-      showToast('📸 Wajah terdeteksi & berhasil diambil!');
-    };
-
-    window.submitTeacherFaceAttendance = async () => {
-      if (!state.tcFacePhotoData) {
-        return showToast('Silakan klik "Ambil Foto Wajah" terlebih dahulu (wajah wajib terdeteksi)!', 'error');
-      }
-
-      const isGuru = state.currentUser?.role === 'Guru';
-      const selectedId = isGuru
-        ? (state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))?.id || state.currentUser.id)
-        : document.getElementById('tc-face-teacher-select')?.value;
-
-      if (state.tcFaceActionType === 'enroll') {
-        const targetEnrollId = selectedId || state.tempFaceTeacherId;
-        const enrolled = await window.saveTeacherFaceEnrollment(targetEnrollId, state.tcFacePhotoData);
-        if (enrolled) window.closeTeacherFaceModal();
-        return;
-      }
-
-      const tc = state.teachers.find(t => String(t.id) === String(selectedId)) || {
-        id: selectedId || state.currentUser.id,
-        name: state.currentUser.name,
-        nip: state.currentUser.username || ''
-      };
-
-      let faceScore = null;
-      if (state.faceRecognitionEnabled) {
-        let refDescriptor = tc.faceDescriptor;
-        if (!Array.isArray(refDescriptor) && tc.faceReference) {
-          refDescriptor = await extractFaceFeatureVector(tc.faceReference);
-        }
-        if (!Array.isArray(refDescriptor) || refDescriptor.length === 0) {
-          return showToast(`Wajah ${tc.name} belum didaftarkan! Klik tombol "Daftar Wajah" terlebih dahulu agar wajah bisa diverifikasi.`, 'error');
-        }
-        const liveDescriptor = await extractFaceFeatureVector(state.tcFacePhotoData);
-        faceScore = computeFaceSimilarityScore(refDescriptor, liveDescriptor);
-        const minThreshold = Number(state.faceMatchThreshold || 82);
-        if (faceScore !== null && faceScore < minThreshold) {
-          return showToast(`❌ Wajah tidak cocok (${faceScore}% < ${minThreshold}%). Absen ditolak karena wajah tidak sesuai dengan ${tc.name}!`, 'error');
-        }
       }
 
       const cfg = state.attendanceSettings || { lateThreshold: '07:00', schoolLat: -7.0865, schoolLng: 112.4165, radiusMeters: 100, enforceRadius: true };
@@ -6481,7 +6432,7 @@
 
       playBeep();
       window.closeTeacherFaceModal();
-      const scoreSuffix = faceScore !== null ? ` (Cocok Wajah: ${faceScore}%)` : '';
+      const scoreSuffix = faceScore !== null ? ` (Kecocokan Biometrik: ${faceScore}%)` : '';
       showToast(`✅ Absen ${state.tcFaceActionType === 'in' ? 'Datang' : 'Pulang'} ${tc.name} (${nowTime}) berhasil dicatat!${scoreSuffix}`);
       renderApp();
     };
@@ -6649,120 +6600,6 @@
       } else {
         showToast('Perangkat/browser tidak mendukung akses kamera langsung.', 'error');
       }
-    };
-
-    window.submitTeacherFaceAttendance = async () => {
-      if (!state.tcFacePhotoData) {
-        return showToast('Silakan klik "Ambil Foto Wajah" terlebih dahulu (wajah wajib terdeteksi)!', 'error');
-      }
-
-      const isGuru = state.currentUser?.role === 'Guru';
-      const selectedId = isGuru
-        ? (state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))?.id || state.currentUser.id)
-        : document.getElementById('tc-face-teacher-select')?.value;
-
-      if (state.tcFaceActionType === 'enroll') {
-        const targetEnrollId = selectedId || state.tempFaceTeacherId;
-        const enrolled = await window.saveTeacherFaceEnrollment(targetEnrollId, state.tcFacePhotoData);
-        if (enrolled) window.closeTeacherFaceModal();
-        return;
-      }
-
-      const tc = state.teachers.find(t => String(t.id) === String(selectedId)) || {
-        id: selectedId || state.currentUser.id,
-        name: state.currentUser.name,
-        nip: state.currentUser.username || ''
-      };
-
-      // Cek pencocokan wajah jika saklar ON/OFF aktif
-      let faceScore = null;
-      if (state.faceRecognitionEnabled) {
-        let refDescriptor = tc.faceDescriptor;
-        if (!Array.isArray(refDescriptor) && tc.faceReference) {
-          refDescriptor = await extractFaceFeatureVector(tc.faceReference);
-        }
-        if (!Array.isArray(refDescriptor) || refDescriptor.length === 0) {
-          showToast(`Wajah ${tc.name} belum didaftarkan! Klik tombol "Daftar Wajah" terlebih dahulu agar wajah bisa diverifikasi.`, 'error');
-          return;
-        }
-        const liveDescriptor = await extractFaceFeatureVector(state.tcFacePhotoData);
-        faceScore = computeFaceSimilarityScore(refDescriptor, liveDescriptor);
-        const minThreshold = Number(state.faceMatchThreshold || 82);
-        if (faceScore !== null && faceScore < minThreshold) {
-          showToast(`❌ Wajah tidak cocok (${faceScore}% < ${minThreshold}%). Absen ditolak karena wajah tidak sesuai dengan ${tc.name}!`, 'error');
-          return;
-        }
-      }
-
-      const cfg = state.attendanceSettings || { lateThreshold: '07:00', schoolLat: -7.0865, schoolLng: 112.4165, radiusMeters: 100, enforceRadius: true };
-      const gps = state.tcCurrentGps || await getCurrentDevicePosition();
-      state.tcCurrentGps = gps;
-      updateTeacherGpsStatusUI();
-
-      let distM = null;
-      let isOutsideRadius = false;
-      if (gps && !gps.error) {
-        distM = calculateHaversineMeters(gps.lat, gps.lng, cfg.schoolLat, cfg.schoolLng);
-        if (cfg.enforceRadius !== false && distM !== null && distM > Number(cfg.radiusMeters || 100)) {
-          isOutsideRadius = true;
-        }
-      } else if (cfg.enforceRadius !== false) {
-        showToast('Lokasi GPS wajib aktif & diizinkan untuk absen di area sekolah!', 'error');
-        return;
-      }
-
-      if (isOutsideRadius) {
-        showToast(`❌ Di luar radius sekolah (${distM}m > ${cfg.radiusMeters}m)! Absen dianggap tidak masuk.`, 'error');
-        return;
-      }
-
-      const activeDate = state.selectedTeacherAttDate || state.todayStr;
-      const nowTime = new Date().toTimeString().substring(0, 5);
-      const recordId = `tatt_${activeDate}_${tc.id}`;
-      const existing = state.teacherAttendanceRecords.find(r => r.id === recordId || (String(r.teacherId) === String(tc.id) && r.date === activeDate));
-
-      let statusVal = existing?.status || 'Hadir';
-      if (state.tcFaceActionType === 'in') {
-        statusVal = nowTime > (cfg.lateThreshold || '07:00') ? 'Terlambat' : 'Hadir';
-      }
-
-      const updatedRec = {
-        id: recordId,
-        teacherId: tc.id,
-        teacherName: tc.name,
-        nip: tc.nip || '',
-        date: activeDate,
-        checkInTime: state.tcFaceActionType === 'in' ? nowTime : (existing?.checkInTime || ''),
-        checkOutTime: state.tcFaceActionType === 'out' ? nowTime : (existing?.checkOutTime || ''),
-        status: statusVal,
-        inLat: state.tcFaceActionType === 'in' ? (gps?.lat ?? null) : (existing?.inLat ?? null),
-        inLng: state.tcFaceActionType === 'in' ? (gps?.lng ?? null) : (existing?.inLng ?? null),
-        inDistanceM: state.tcFaceActionType === 'in' ? distM : (existing?.inDistanceM ?? null),
-        inPhoto: state.tcFaceActionType === 'in' ? state.tcFacePhotoData : (existing?.inPhoto || ''),
-        outLat: state.tcFaceActionType === 'out' ? (gps?.lat ?? null) : (existing?.outLat ?? null),
-        outLng: state.tcFaceActionType === 'out' ? (gps?.lng ?? null) : (existing?.outLng ?? null),
-        outDistanceM: state.tcFaceActionType === 'out' ? distM : (existing?.outDistanceM ?? null),
-        outPhoto: state.tcFaceActionType === 'out' ? state.tcFacePhotoData : (existing?.outPhoto || ''),
-        dlNote: ''
-      };
-
-      state.teacherAttendanceRecords = [
-        updatedRec,
-        ...state.teacherAttendanceRecords.filter(r => r.id !== recordId)
-      ];
-      saveLocalCache();
-
-      if (!IS_PREVIEW && supabase) {
-        try {
-          await supabase.from('teacher_attendance').upsert(mapTeacherAttToDb(updatedRec));
-        } catch {}
-      }
-
-      playBeep();
-      window.closeTeacherFaceModal();
-      const scoreSuffix = faceScore !== null ? ` (Cocok Wajah: ${faceScore}%)` : '';
-      showToast(`✅ Absen ${state.tcFaceActionType === 'in' ? 'Datang' : 'Pulang'} ${tc.name} (${nowTime}) berhasil dicatat!${scoreSuffix}`);
-      renderApp();
     };
 
     window.openTeacherDlModal = (presetTeacherId = '') => {
