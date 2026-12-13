@@ -805,6 +805,11 @@
       tempStudentPhoto: '',
       studentCameraStream: null,
       canInstallPwa: false,
+      faceRecognitionEnabled: false,
+      faceMatchThreshold: 65,
+      faceAllowFallback: true,
+      tempFaceTeacherId: null,
+      tempFacePhotoData: '',
       attendanceSettings: {
         startTime: '06:00',
         lateThreshold: '07:00',
@@ -859,7 +864,9 @@
         classAssignment: r.class_assignment || 'Semua Kelas',
         phone: r.phone || '',
         email: r.email || '',
-        password: r.password || '123456'
+        password: r.password || '123456',
+        faceReference: r.face_reference || '',
+        faceDescriptor: Array.isArray(r.face_descriptor) ? r.face_descriptor : null
       };
     }
 
@@ -873,7 +880,9 @@
         class_assignment: t.classAssignment || 'Semua Kelas',
         phone: t.phone || '',
         email: t.email || '',
-        password: t.password || '123456'
+        password: t.password || '123456',
+        face_reference: t.faceReference || '',
+        face_descriptor: Array.isArray(t.faceDescriptor) ? t.faceDescriptor : null
       };
     }
 
@@ -1111,6 +1120,11 @@
           setRes.data.forEach(row => {
             if (row.id === 'school_info' && row.data) state.schoolInfo = { ...state.schoolInfo, ...row.data };
             if (row.id === 'attendance_config' && row.data) state.attendanceSettings = { ...state.attendanceSettings, ...row.data };
+            if (row.id === 'teacher_face_config' && row.data) {
+              state.faceRecognitionEnabled = Boolean(row.data.faceRecognitionEnabled);
+              if (typeof row.data.faceMatchThreshold === 'number') state.faceMatchThreshold = row.data.faceMatchThreshold;
+              if (typeof row.data.faceAllowFallback === 'boolean') state.faceAllowFallback = row.data.faceAllowFallback;
+            }
             if (row.id === 'holiday_calendar' && row.data?.dates) state.customHolidays = row.data.dates;
           });
         }
@@ -5660,15 +5674,188 @@
     // ============================================================================
     // MODUL PRESENSI GURU (DATANG & PULANG, GPS RADIUS SEKOLAH, WAJAH & DL)
     // ============================================================================
+    function extractFaceFeatureVector(dataUrl) {
+      return new Promise((resolve) => {
+        if (!dataUrl) return resolve(null);
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const size = 16;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, size, size);
+            const pixels = ctx.getImageData(0, 0, size, size).data;
+            const vec = [];
+            let sum = 0;
+            for (let i = 0; i < pixels.length; i += 4) {
+              const lum = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
+              vec.push(lum);
+              sum += lum;
+            }
+            const mean = sum / (vec.length || 1);
+            resolve(vec.map(v => Number((v - mean).toFixed(2))));
+          } catch {
+            resolve(null);
+          }
+        };
+        img.onerror = () => resolve(null);
+        img.src = dataUrl;
+      });
+    }
+
+    function computeFaceSimilarityScore(vecA, vecB) {
+      if (!Array.isArray(vecA) || !Array.isArray(vecB) || vecA.length === 0 || vecA.length !== vecB.length) {
+        return null;
+      }
+      let dot = 0, normA = 0, normB = 0;
+      for (let i = 0; i < vecA.length; i++) {
+        dot += vecA[i] * vecB[i];
+        normA += vecA[i] * vecA[i];
+        normB += vecB[i] * vecB[i];
+      }
+      if (normA === 0 || normB === 0) return 0;
+      const cos = dot / (Math.sqrt(normA) * Math.sqrt(normB));
+      return Math.max(0, Math.min(100, Math.round(((cos + 1) / 2) * 100)));
+    }
+
+    window.toggleFaceRecognitionMode = async () => {
+      state.faceRecognitionEnabled = !state.faceRecognitionEnabled;
+      saveLocalCache();
+      if (!IS_PREVIEW && supabase) {
+        try {
+          await supabase.from('settings').upsert({
+            id: 'teacher_face_config',
+            data: {
+              faceRecognitionEnabled: state.faceRecognitionEnabled,
+              faceMatchThreshold: state.faceMatchThreshold,
+              faceAllowFallback: state.faceAllowFallback
+            },
+            updated_at: new Date().toISOString()
+          });
+        } catch {}
+      }
+      showToast(
+        state.faceRecognitionEnabled
+          ? '🟢 Pencocokan Wajah Terdaftar AKTIF (ON)'
+          : '⚪ Pencocokan Wajah Terdaftar NONAKTIF (OFF)'
+      );
+      renderApp();
+    };
+
+    window.saveTeacherFaceEnrollment = async (teacherId, photoDataUrl) => {
+      const tc = state.teachers.find(t => String(t.id) === String(teacherId));
+      if (!tc || !photoDataUrl) return showToast('Ambil atau unggah foto wajah guru terlebih dahulu!', 'error');
+
+      const descriptor = await extractFaceFeatureVector(photoDataUrl);
+      const updatedTeacher = {
+        ...tc,
+        faceReference: photoDataUrl,
+        faceDescriptor: descriptor
+      };
+
+      state.teachers = state.teachers.map(t => String(t.id) === String(teacherId) ? updatedTeacher : t);
+      saveLocalCache();
+
+      if (!IS_PREVIEW && supabase) {
+        const { error } = await supabase
+          .from('teachers')
+          .update({
+            face_reference: photoDataUrl,
+            face_descriptor: descriptor
+          })
+          .eq('id', teacherId);
+        if (error) return showToast('Gagal menyimpan wajah ke Supabase: ' + error.message, 'error');
+      }
+
+      showToast(`✅ Wajah referensi ${tc.name} berhasil didaftarkan!`);
+      renderApp();
+    };
+
+    window.openEnrollTeacherFaceModal = async (presetTeacherId = '') => {
+      state.tcFaceActionType = 'enroll';
+      state.tempFaceTeacherId = presetTeacherId || null;
+      state.tcFacePhotoData = '';
+
+      const isGuru = state.currentUser?.role === 'Guru';
+      const defaultId = isGuru
+        ? (state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))?.id || '')
+        : (presetTeacherId || state.teachers[0]?.id || '');
+
+      const selWrap = document.getElementById('tc-face-teacher-select-wrap');
+      const selEl = document.getElementById('tc-face-teacher-select');
+      if (selWrap && selEl) {
+        if (isGuru) {
+          selWrap.classList.add('hidden');
+          const gObj = state.teachers.find(t => String(t.id) === String(defaultId));
+          selEl.innerHTML = `<option value="${escapeHtml(defaultId)}">${escapeHtml(gObj?.name || state.currentUser.name)}</option>`;
+        } else {
+          selWrap.classList.remove('hidden');
+          selEl.innerHTML = state.teachers.map(t => `<option value="${escapeHtml(t.id)}" ${String(t.id) === String(defaultId) ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.nip || '-')})</option>`).join('');
+        }
+      }
+
+      const titleEl = document.getElementById('tc-face-modal-title');
+      const subEl = document.getElementById('tc-face-modal-sub');
+      if (titleEl) {
+        titleEl.textContent = '🤳 Pendaftaran Wajah Referensi Guru';
+      }
+      if (subEl) {
+        subEl.textContent = 'Ambil foto wajah depan guru untuk disimpan sebagai referensi pencocokan wajah';
+      }
+
+      const gpsBox = document.getElementById('tc-gps-status-box');
+      if (gpsBox) gpsBox.classList.add('hidden');
+
+      const vidEl = document.getElementById('tc-face-video');
+      const imgEl = document.getElementById('tc-face-preview-img');
+      if (vidEl) vidEl.classList.remove('hidden');
+      if (imgEl) { imgEl.src = ''; imgEl.classList.add('hidden'); }
+
+      document.getElementById('modal-teacher-face-att')?.classList.remove('hidden');
+
+      stopTeacherFaceCameraStream();
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+          let stream = null;
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 } }, audio: false });
+          } catch {
+            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          }
+          state.tcFaceStream = stream;
+          if (vidEl) {
+            vidEl.srcObject = stream;
+            await vidEl.play();
+          }
+        } catch {}
+      }
+    };
+
+    function stopTeacherFaceCameraStream() {
+      if (state.tcFaceStream) {
+        try { state.tcFaceStream.getTracks().forEach(t => t.stop()); } catch {}
+        state.tcFaceStream = null;
+      }
+    }
+
+    window.closeTeacherFaceModal = () => {
+      stopTeacherFaceCameraStream();
+      state.tcFacePhotoData = '';
+      state.tempFaceTeacherId = null;
+      document.getElementById('modal-teacher-face-att')?.classList.add('hidden');
+    };
+
     function calculateHaversineMeters(lat1, lng1, lat2, lng2) {
-      if (lat1 == null || lng1 == null || lat2 == null || lng2 == null) return null;
-      const toRad = (v) => (Number(v) * Math.PI) / 180;
+      if ([lat1, lng1, lat2, lng2].some(v => typeof v !== 'number' || isNaN(v))) return null;
       const R = 6371000;
-      const dLat = toRad(Number(lat2) - Number(lat1));
-      const dLng = toRad(Number(lng2) - Number(lng1));
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
       const a =
         Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(toRad(Number(lat1))) * Math.cos(toRad(Number(lat2))) *
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
         Math.sin(dLng / 2) * Math.sin(dLng / 2);
       const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
       return Math.round(R * c);
@@ -5677,152 +5864,96 @@
     function getCurrentDevicePosition() {
       return new Promise((resolve) => {
         if (!navigator.geolocation) {
-          resolve({ error: 'Perangkat tidak mendukung GPS Geolocation.' });
+          resolve({ error: 'Geolocation tidak didukung browser ini.' });
           return;
         }
         navigator.geolocation.getCurrentPosition(
           (pos) => {
             resolve({
-              lat: Number(pos.coords.latitude.toFixed(6)),
-              lng: Number(pos.coords.longitude.toFixed(6)),
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
               accuracy: Math.round(pos.coords.accuracy || 0)
             });
           },
           (err) => {
             resolve({ error: err?.message || 'Izin lokasi GPS ditolak atau tidak aktif.' });
           },
-          { enableHighAccuracy: true, timeout: 9000, maximumAge: 0 }
+          { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
         );
       });
     }
 
     function updateTeacherGpsStatusUI() {
-      const box = document.getElementById('tc-gps-box') || document.getElementById('tc-gps-status-box');
       const detailEl = document.getElementById('tc-gps-detail');
-      if (!detailEl) return;
-
-      const cfg = state.attendanceSettings || {};
-      const maxRadius = Number(cfg.radiusMeters || 100);
-      const enforceRadius = cfg.enforceRadius !== false;
+      const boxEl = document.getElementById('tc-gps-status-box');
+      if (!detailEl || !boxEl) return;
+      const cfg = state.attendanceSettings || { schoolLat: -7.0865, schoolLng: 112.4165, radiusMeters: 100, enforceRadius: true };
       const gps = state.tcCurrentGps;
 
       if (!gps) {
-        detailEl.innerHTML = `<span class="text-slate-600">Mendeteksi lokasi GPS...</span>`;
+        boxEl.className = 'p-3 rounded-2xl border bg-slate-50 border-slate-200 space-y-1';
+        detailEl.textContent = 'Mendeteksi koordinat lokasi Anda...';
         return;
       }
       if (gps.error) {
-        if (box) box.className = 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1';
-        detailEl.innerHTML = `<span class="text-rose-700 font-bold">⚠️ ${escapeHtml(gps.error)}</span>`;
+        boxEl.className = 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1';
+        detailEl.textContent = `⚠️ ${gps.error}`;
         return;
       }
-
-      const dist = calculateHaversineMeters(gps.lat, gps.lng, cfg.schoolLat, cfg.schoolLng);
-      const within = dist !== null && dist <= maxRadius;
-
-      if (box) {
-        box.className = within || !enforceRadius
-          ? 'p-3 rounded-2xl border bg-emerald-50 border-emerald-200 space-y-1'
-          : 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1';
+      const distM = calculateHaversineMeters(gps.lat, gps.lng, Number(cfg.schoolLat), Number(cfg.schoolLng));
+      const inRadius = distM !== null && distM <= Number(cfg.radiusMeters || 100);
+      if (inRadius) {
+        boxEl.className = 'p-3 rounded-2xl border bg-emerald-50 border-emerald-200 space-y-1';
+        detailEl.textContent = `✅ Dalam radius sekolah: ${distM}m (Batas: ${cfg.radiusMeters || 100}m • Akurasi ±${gps.accuracy || 0}m)`;
+      } else {
+        boxEl.className = 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1';
+        detailEl.textContent = `❌ Di luar radius sekolah: ${distM}m (Batas: ${cfg.radiusMeters || 100}m • ${cfg.enforceRadius !== false ? 'Dianggap tidak masuk' : 'Peringatan'})`;
       }
-
-      detailEl.innerHTML = `
-        <div class="font-mono text-[11px] text-slate-800">Koordinat: <b>${gps.lat}, ${gps.lng}</b> (±${gps.accuracy}m)</div>
-        <div class="text-[11px] font-bold ${within || !enforceRadius ? 'text-emerald-800' : 'text-rose-800'}">
-          Jarak dari sekolah: <b>${dist ?? '-'} meter</b> (Batas radius: ${maxRadius}m) — ${within ? '✅ Dalam Radius Sekolah' : (enforceRadius ? '❌ Di Luar Radius (Dianggap Tidak Masuk)' : '⚠️ Di Luar Radius')}
-        </div>
-      `;
     }
 
     window.refreshTeacherGpsLocation = async () => {
       const detailEl = document.getElementById('tc-gps-detail');
-      if (detailEl) detailEl.textContent = '⏳ Mengambil titik koordinat GPS terbaru...';
+      if (detailEl) detailEl.textContent = '⏳ Memperbarui koordinat GPS...';
       state.tcCurrentGps = await getCurrentDevicePosition();
       updateTeacherGpsStatusUI();
     };
 
-    window.useCurrentSchoolLocation = async () => {
-      showToast('⏳ Mengambil koordinat lokasi sekolah saat ini...');
-      const pos = await getCurrentDevicePosition();
-      if (pos.error) {
-        return showToast(`Gagal mengambil GPS: ${pos.error}`, 'error');
-      }
-      const latInp = document.getElementById('tc-school-lat');
-      const lngInp = document.getElementById('tc-school-lng');
-      if (latInp) latInp.value = pos.lat;
-      if (lngInp) lngInp.value = pos.lng;
-      showToast(`Lokasi sekolah terdeteksi: ${pos.lat}, ${pos.lng}`);
-    };
-
-    window.saveSchoolRadiusSettings = async (e) => {
-      e.preventDefault();
-      const schoolLat = parseFloat(document.getElementById('tc-school-lat')?.value);
-      const schoolLng = parseFloat(document.getElementById('tc-school-lng')?.value);
-      const radiusMeters = parseInt(document.getElementById('tc-radius-meters')?.value || '100', 10) || 100;
-      const enforceRadius = document.getElementById('tc-enforce-radius')?.checked ?? true;
-
-      if (isNaN(schoolLat) || isNaN(schoolLng)) {
-        return showToast('Latitude dan Longitude sekolah harus berupa angka valid!', 'error');
-      }
-
-      state.attendanceSettings = {
-        ...state.attendanceSettings,
-        schoolLat,
-        schoolLng,
-        radiusMeters,
-        enforceRadius
-      };
-      saveLocalCache();
-
-      if (!IS_PREVIEW && supabase) {
-        try {
-          await supabase.from('settings').upsert({
-            id: 'attendance_config',
-            data: state.attendanceSettings,
-            updated_at: new Date().toISOString()
-          });
-        } catch {}
-      }
-      showToast(`Lokasi & radius sekolah (${radiusMeters}m) berhasil disimpan!`);
-      renderApp();
-    };
-
-    function stopTeacherFaceCameraStream() {
-      if (state.tcFaceStream) {
-        state.tcFaceStream.getTracks().forEach(t => t.stop());
-        state.tcFaceStream = null;
-      }
-    }
-
-    window.closeTeacherFaceModal = () => {
-      stopTeacherFaceCameraStream();
-      state.tcFacePhotoData = '';
-      document.getElementById('modal-teacher-face-att')?.classList.add('hidden');
-    };
-
     window.openTeacherFaceModal = async (actionType = 'in', presetTeacherId = '') => {
-      state.tcFaceActionType = actionType;
+      state.tcFaceActionType = actionType === 'out' ? 'out' : 'in';
       state.tcFacePhotoData = '';
       state.tcCurrentGps = null;
 
       const isGuru = state.currentUser?.role === 'Guru';
+      const defaultId = isGuru
+        ? (state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))?.id || '')
+        : (presetTeacherId || state.teachers[0]?.id || '');
+
       const selWrap = document.getElementById('tc-face-teacher-select-wrap');
       const selEl = document.getElementById('tc-face-teacher-select');
-
       if (selWrap && selEl) {
         if (isGuru) {
           selWrap.classList.add('hidden');
-          const matchedGuru = state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username));
-          selEl.innerHTML = `<option value="${escapeHtml(matchedGuru?.id || state.currentUser.id)}">${escapeHtml(state.currentUser.name)}</option>`;
+          const gObj = state.teachers.find(t => String(t.id) === String(defaultId));
+          selEl.innerHTML = `<option value="${escapeHtml(defaultId)}">${escapeHtml(gObj?.name || state.currentUser.name)}</option>`;
         } else {
           selWrap.classList.remove('hidden');
-          selEl.innerHTML = state.teachers.map(t => `<option value="${escapeHtml(t.id)}" ${String(t.id) === String(presetTeacherId) ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.nip || '-')})</option>`).join('');
+          selEl.innerHTML = state.teachers.map(t => `<option value="${escapeHtml(t.id)}" ${String(t.id) === String(defaultId) ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.nip || '-')})</option>`).join('');
         }
       }
 
+      const gpsBox = document.getElementById('tc-gps-status-box');
+      if (gpsBox) gpsBox.classList.remove('hidden');
+
       const titleEl = document.getElementById('tc-face-modal-title');
       const subEl = document.getElementById('tc-face-modal-sub');
-      if (titleEl) titleEl.textContent = actionType === 'in' ? '🟢 Absen Datang (Wajah & GPS)' : '🔵 Absen Pulang (Wajah & GPS)';
-      if (subEl) subEl.textContent = `Tanggal: ${state.selectedTeacherAttDate || state.todayStr} • Ambil swafoto wajah di area sekolah`;
+      if (titleEl) {
+        titleEl.textContent = state.tcFaceActionType === 'in'
+          ? '🟢 Absen Datang Guru (Wajah & GPS)'
+          : '🔵 Absen Pulang Guru (Wajah & GPS)';
+      }
+      if (subEl) {
+        subEl.textContent = 'Ambil swafoto wajah dan pastikan berada dalam radius lokasi sekolah';
+      }
 
       const vidEl = document.getElementById('tc-face-video');
       const imgEl = document.getElementById('tc-face-preview-img');
@@ -5830,7 +5961,6 @@
       if (imgEl) { imgEl.src = ''; imgEl.classList.add('hidden'); }
 
       document.getElementById('modal-teacher-face-att')?.classList.remove('hidden');
-      updateTeacherGpsStatusUI();
       window.refreshTeacherGpsLocation();
 
       stopTeacherFaceCameraStream();
@@ -5847,18 +5977,56 @@
             vidEl.srcObject = stream;
             await vidEl.play();
           }
-        } catch (err) {
-          const hintEl = document.getElementById('tc-face-hint');
-          if (hintEl) hintEl.textContent = '⚠️ Kamera depan tidak dapat dibuka otomatis. Pastikan izin kamera aktif.';
-        }
+        } catch {}
       }
+    };
+
+    window.useCurrentSchoolLocation = async () => {
+      showToast('⏳ Mengambil koordinat GPS lokasi sekolah saat ini...');
+      const pos = await getCurrentDevicePosition();
+      if (pos.error) return showToast(`Gagal mengambil GPS: ${pos.error}`, 'error');
+      const latInp = document.getElementById('tc-school-lat');
+      const lngInp = document.getElementById('tc-school-lng');
+      if (latInp) latInp.value = pos.lat.toFixed(6);
+      if (lngInp) lngInp.value = pos.lng.toFixed(6);
+      showToast(`📍 Koordinat terdeteksi (${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}). Klik "Simpan" untuk menerapkan.`);
+    };
+
+    window.saveSchoolRadiusSettings = async (e) => {
+      e.preventDefault();
+      const schoolLat = parseFloat(document.getElementById('tc-school-lat')?.value);
+      const schoolLng = parseFloat(document.getElementById('tc-school-lng')?.value);
+      const radiusMeters = parseInt(document.getElementById('tc-radius-meters')?.value || '100', 10) || 100;
+      const enforceRadius = Boolean(document.getElementById('tc-enforce-radius')?.checked);
+
+      if (isNaN(schoolLat) || isNaN(schoolLng)) {
+        return showToast('Latitude dan Longitude sekolah harus berupa angka valid!', 'error');
+      }
+
+      const updated = {
+        ...state.attendanceSettings,
+        schoolLat,
+        schoolLng,
+        radiusMeters,
+        enforceRadius
+      };
+      state.attendanceSettings = updated;
+      saveLocalCache();
+
+      if (!IS_PREVIEW && supabase) {
+        try {
+          await supabase.from('settings').upsert({ id: 'attendance_config', data: updated, updated_at: new Date().toISOString() });
+        } catch {}
+      }
+      showToast(`✅ Lokasi & radius sekolah (${radiusMeters}m) berhasil disimpan!`);
+      renderApp();
     };
 
     window.captureTeacherFaceSnap = () => {
       const vidEl = document.getElementById('tc-face-video');
       const imgEl = document.getElementById('tc-face-preview-img');
       if (!vidEl || vidEl.videoWidth === 0) {
-        return showToast('Kamera belum siap atau tidak aktif!', 'error');
+        return showToast('Kamera wajah belum aktif atau tidak tersedia.', 'error');
       }
       const canvas = document.createElement('canvas');
       canvas.width = 240;
@@ -5870,13 +6038,14 @@
       ctx.drawImage(vidEl, 0, 0, canvas.width, canvas.height);
       ctx.restore();
 
-      state.tcFacePhotoData = canvas.toDataURL('image/jpeg', 0.72);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+      state.tcFacePhotoData = dataUrl;
       if (imgEl) {
-        imgEl.src = state.tcFacePhotoData;
+        imgEl.src = dataUrl;
         imgEl.classList.remove('hidden');
       }
-      vidEl.classList.add('hidden');
-      showToast('Foto wajah berhasil diambil!');
+      if (vidEl) vidEl.classList.add('hidden');
+      showToast('📸 Foto wajah berhasil diambil!');
     };
 
     window.submitTeacherFaceAttendance = async () => {
@@ -5889,11 +6058,35 @@
         ? (state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))?.id || state.currentUser.id)
         : document.getElementById('tc-face-teacher-select')?.value;
 
+      if (state.tcFaceActionType === 'enroll') {
+        const targetEnrollId = selectedId || state.tempFaceTeacherId;
+        await window.saveTeacherFaceEnrollment(targetEnrollId, state.tcFacePhotoData);
+        window.closeTeacherFaceModal();
+        return;
+      }
+
       const tc = state.teachers.find(t => String(t.id) === String(selectedId)) || {
         id: selectedId || state.currentUser.id,
         name: state.currentUser.name,
         nip: state.currentUser.username || ''
       };
+
+      // Cek pencocokan wajah jika saklar ON/OFF aktif
+      let faceScore = null;
+      if (state.faceRecognitionEnabled) {
+        let refDescriptor = tc.faceDescriptor;
+        if (!Array.isArray(refDescriptor) && tc.faceReference) {
+          refDescriptor = await extractFaceFeatureVector(tc.faceReference);
+        }
+        if (!Array.isArray(refDescriptor) || refDescriptor.length === 0) {
+          return showToast(`Wajah ${tc.name} belum didaftarkan! Klik tombol "Daftar Wajah" terlebih dahulu atau matikan saklar ON/OFF.`, 'error');
+        }
+        const liveDescriptor = await extractFaceFeatureVector(state.tcFacePhotoData);
+        faceScore = computeFaceSimilarityScore(refDescriptor, liveDescriptor);
+        if (faceScore !== null && faceScore < Number(state.faceMatchThreshold || 65)) {
+          return showToast(`❌ Wajah tidak cocok (${faceScore}% < ${state.faceMatchThreshold}%). Silakan posisikan wajah sesuai data terdaftar.`, 'error');
+        }
+      }
 
       const cfg = state.attendanceSettings || { lateThreshold: '07:00', schoolLat: -7.0865, schoolLng: 112.4165, radiusMeters: 100, enforceRadius: true };
       const gps = state.tcCurrentGps || await getCurrentDevicePosition();
@@ -5960,7 +6153,8 @@
 
       playBeep();
       window.closeTeacherFaceModal();
-      showToast(`✅ Absen ${state.tcFaceActionType === 'in' ? 'Datang' : 'Pulang'} ${tc.name} (${nowTime}) berhasil dicatat!`);
+      const scoreSuffix = faceScore !== null ? ` (Cocok Wajah: ${faceScore}%)` : '';
+      showToast(`✅ Absen ${state.tcFaceActionType === 'in' ? 'Datang' : 'Pulang'} ${tc.name} (${nowTime}) berhasil dicatat!${scoreSuffix}`);
       renderApp();
     };
 
@@ -6066,11 +6260,17 @@
 
             const faceThumb = (rec?.inPhoto || rec?.outPhoto)
               ? `<img src="${rec.outPhoto || rec.inPhoto}" alt="Wajah" class="w-9 h-9 rounded-full object-cover border border-purple-300 mx-auto" />`
-              : `<div class="w-9 h-9 rounded-full bg-purple-100 text-purple-800 flex items-center justify-center font-bold text-[10px] mx-auto">-</div>`;
+              : (tc.faceReference
+                ? `<img src="${tc.faceReference}" alt="Wajah Terdaftar" class="w-9 h-9 rounded-full object-cover border border-emerald-300 mx-auto" title="Wajah Terdaftar" />`
+                : `<div class="w-9 h-9 rounded-full bg-purple-100 text-purple-800 flex items-center justify-center font-bold text-[10px] mx-auto">-</div>`);
 
             const distLabel = rec?.status === 'Dinas Luar'
               ? `<span class="text-[10px] text-sky-700 font-semibold">${escapeHtml(rec.dlNote || 'Dinas Luar')}</span>`
               : (rec?.inDistanceM != null ? `<span class="text-[10px] text-slate-500">Jarak: ${rec.inDistanceM}m</span>` : `<span class="text-[10px] text-slate-400">-</span>`);
+
+            const hasEnrolledBadge = tc.faceReference
+              ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-bold">Wajah Terdaftar</span>`
+              : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[9px] font-bold">Belum Daftar Wajah</span>`;
 
             return `
               <tr class="border-b border-slate-100 hover:bg-slate-50">
@@ -6078,7 +6278,10 @@
                 <td class="p-3">${faceThumb}</td>
                 <td class="p-3">
                   <div class="font-bold text-slate-900">${escapeHtml(tc.name)}</div>
-                  <div class="text-[10px] text-slate-500 font-mono">NIP: ${escapeHtml(tc.nip || '-')}</div>
+                  <div class="flex items-center gap-1.5 mt-0.5">
+                    <span class="text-[10px] text-slate-500 font-mono">NIP: ${escapeHtml(tc.nip || '-')}</span>
+                    ${hasEnrolledBadge}
+                  </div>
                 </td>
                 <td class="p-3 font-mono text-[11px]">
                   <div>🟢 Datang: <b>${rec?.checkInTime || '--:--'}</b></div>
@@ -6092,6 +6295,7 @@
                   <div class="flex flex-wrap justify-center gap-1">
                     <button type="button" onclick="window.openTeacherFaceModal('in', '${safeIdJs}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold cursor-pointer">Datang</button>
                     <button type="button" onclick="window.openTeacherFaceModal('out', '${safeIdJs}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[10px] font-bold cursor-pointer">Pulang</button>
+                    <button type="button" onclick="window.openEnrollTeacherFaceModal('${safeIdJs}')" class="px-2.5 py-1 bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-lg text-[10px] font-bold cursor-pointer">Daftar Wajah</button>
                     <button type="button" onclick="window.openTeacherDlModal('${safeIdJs}')" class="px-2.5 py-1 bg-sky-100 hover:bg-sky-200 text-sky-900 rounded-lg text-[10px] font-bold cursor-pointer">Dinas Luar</button>
                   </div>
                 </td>
@@ -6107,6 +6311,13 @@
               <p class="text-xs text-slate-500">Radius sekolah aktif: <b>${cfg.radiusMeters || 100} meter</b> (${cfg.enforceRadius !== false ? 'Di luar radius dianggap tidak masuk' : 'Peringatan saja'}).</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-purple-200">
+                <span class="text-[11px] font-bold text-slate-700">Pencocokan Wajah:</span>
+                <button type="button" onclick="window.toggleFaceRecognitionMode()" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold cursor-pointer ${state.faceRecognitionEnabled ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'}">
+                  ${state.faceRecognitionEnabled ? '🟢 ON' : '⚪ OFF'}
+                </button>
+              </div>
+              <button type="button" onclick="window.openEnrollTeacherFaceModal()" class="px-3 py-2 bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-xl text-xs font-bold cursor-pointer">🤳 Daftar Wajah</button>
               <input type="date" value="${activeDate}" onchange="state.selectedTeacherAttDate = this.value; renderApp();" class="p-2 border rounded-xl text-xs font-bold bg-white" />
               <button type="button" onclick="window.openTeacherFaceModal('in')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs">🟢 Absen Datang (Wajah)</button>
               <button type="button" onclick="window.openTeacherFaceModal('out')" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs">🔵 Absen Pulang (Wajah)</button>
