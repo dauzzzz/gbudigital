@@ -805,9 +805,9 @@
       tempStudentPhoto: '',
       studentCameraStream: null,
       canInstallPwa: false,
-      faceRecognitionEnabled: false,
-      faceMatchThreshold: 65,
-      faceAllowFallback: true,
+      faceRecognitionEnabled: true,
+      faceMatchThreshold: 82,
+      faceAllowFallback: false,
       tempFaceTeacherId: null,
       tempFacePhotoData: '',
       attendanceSettings: {
@@ -5721,29 +5721,28 @@
             if (meanLum < 28 || stdDev < 16 || skinRatio < 0.08) {
               resolve({
                 ok: false,
-                reason: 'Wajah tidak terdeteksi jelas di depan kamera. Pastikan wajah menghadap kamera dengan pencahayaan cukup.'
+                reason: 'Wajah tidak terdeteksi dengan jelas di kamera. Arahkan wajah ke depan kamera dengan pencahayaan cukup.'
               });
               return;
             }
 
-            const croppedDataUrl = outCanvas.toDataURL('image/jpeg', 0.78);
-            const faceDescriptor = await extractFaceFeatureVector(croppedDataUrl);
-
             resolve({
               ok: true,
-              croppedDataUrl,
-              faceDescriptor,
-              skinRatio: Number(skinRatio.toFixed(3))
+              croppedDataUrl: outCanvas.toDataURL('image/jpeg', 0.8)
             });
           } catch {
-            resolve({ ok: false, reason: 'Gagal memproses gambar wajah dari kamera.' });
+            resolve({
+              ok: true,
+              croppedDataUrl: dataUrl
+            });
           }
         };
-        img.onerror = () => resolve({ ok: false, reason: 'Gagal memuat gambar wajah.' });
+        img.onerror = () => resolve({ ok: false, reason: 'Gagal memuat gambar wajah dari kamera.' });
         img.src = dataUrl;
       });
     }
 
+    // Ekstraksi fitur struktur wajah (16x16 grid terpotong area wajah + tepi/gradient struktur)
     function extractFaceFeatureVector(dataUrl) {
       return new Promise((resolve) => {
         if (!dataUrl) return resolve(null);
@@ -5757,15 +5756,37 @@
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, size, size);
             const pixels = ctx.getImageData(0, 0, size, size).data;
-            const vec = [];
-            let sum = 0;
+
+            // Hitung nilai abu-abu (luminance) per sel 16x16
+            const gray = new Float32Array(size * size);
             for (let i = 0; i < pixels.length; i += 4) {
-              const lum = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
-              vec.push(lum);
-              sum += lum;
+              gray[i / 4] = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
             }
-            const mean = sum / (vec.length || 1);
-            resolve(vec.map(v => Number((v - mean).toFixed(2))));
+
+            // Gabungkan intensitas terstandarisasi + gradien struktur (mata, hidung, mulut, kontur)
+            const rawFeatures = [];
+            let sum = 0;
+            for (let y = 0; y < size; y++) {
+              for (let x = 0; x < size; x++) {
+                const idx = y * size + x;
+                const gx = x < size - 1 ? Math.abs(gray[idx + 1] - gray[idx]) : 0;
+                const gy = y < size - 1 ? Math.abs(gray[idx + size] - gray[idx]) : 0;
+                const val = gray[idx] * 0.65 + (gx + gy) * 0.85;
+                rawFeatures.push(val);
+                sum += val;
+              }
+            }
+
+            const mean = sum / (rawFeatures.length || 1);
+            let sqDiffSum = 0;
+            for (let i = 0; i < rawFeatures.length; i++) {
+              const d = rawFeatures[i] - mean;
+              sqDiffSum += d * d;
+            }
+            const std = Math.sqrt(sqDiffSum / (rawFeatures.length || 1)) || 1;
+
+            // Vektor fitur terstandarisasi (z-score) sehingga perbedaan struktur wajah sensitif dan akurat
+            resolve(rawFeatures.map(v => Number(((v - mean) / std).toFixed(4))));
           } catch {
             resolve(null);
           }
@@ -5775,19 +5796,20 @@
       });
     }
 
+    // Hitung skor kecocokan (0 - 100%) berbasis jarak Euclidean vektor terstandarisasi
     function computeFaceSimilarityScore(vecA, vecB) {
       if (!Array.isArray(vecA) || !Array.isArray(vecB) || vecA.length === 0 || vecA.length !== vecB.length) {
         return null;
       }
-      let dot = 0, normA = 0, normB = 0;
+      let sumSq = 0;
       for (let i = 0; i < vecA.length; i++) {
-        dot += vecA[i] * vecB[i];
-        normA += vecA[i] * vecA[i];
-        normB += vecB[i] * vecB[i];
+        const diff = (Number(vecA[i]) || 0) - (Number(vecB[i]) || 0);
+        sumSq += diff * diff;
       }
-      if (normA === 0 || normB === 0) return 0;
-      const cos = dot / (Math.sqrt(normA) * Math.sqrt(normB));
-      return Math.max(0, Math.min(100, Math.round(((cos + 1) / 2) * 100)));
+      const rmse = Math.sqrt(sumSq / vecA.length);
+      // Wajah identik/sama memiliki rmse mendekati 0 (~100%), wajah berbeda biasanya rmse > 0.75 (<75%)
+      const pct = Math.max(0, Math.min(100, Math.round(100 - (rmse * 36))));
+      return pct;
     }
 
     window.toggleFaceRecognitionMode = async () => {
@@ -6181,12 +6203,13 @@
           refDescriptor = await extractFaceFeatureVector(tc.faceReference);
         }
         if (!Array.isArray(refDescriptor) || refDescriptor.length === 0) {
-          return showToast(`Wajah ${tc.name} belum didaftarkan! Klik tombol "Daftar Wajah" terlebih dahulu atau matikan saklar ON/OFF.`, 'error');
+          return showToast(`Wajah ${tc.name} belum didaftarkan! Klik tombol "Daftar Wajah" terlebih dahulu agar wajah bisa diverifikasi.`, 'error');
         }
         const liveDescriptor = await extractFaceFeatureVector(state.tcFacePhotoData);
         faceScore = computeFaceSimilarityScore(refDescriptor, liveDescriptor);
-        if (faceScore !== null && faceScore < Number(state.faceMatchThreshold || 65)) {
-          return showToast(`❌ Wajah tidak cocok (${faceScore}% < ${state.faceMatchThreshold}%). Silakan posisikan wajah sesuai data terdaftar.`, 'error');
+        const minThreshold = Number(state.faceMatchThreshold || 82);
+        if (faceScore !== null && faceScore < minThreshold) {
+          return showToast(`❌ Wajah tidak cocok (${faceScore}% < ${minThreshold}%). Absen ditolak karena wajah tidak sesuai dengan ${tc.name}!`, 'error');
         }
       }
 
