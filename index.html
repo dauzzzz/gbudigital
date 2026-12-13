@@ -291,6 +291,53 @@
       </div>
     </div>
 
+    <!-- MODAL CATAT JURNAL KARAKTER (DIISOLASI DI LUAR #root-view & Z-INDEX TINGGI AGAR TIDAK TERTUTUP BOTTOM NAV HP) -->
+    <div id="modal-add-journal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-[1000002] flex items-center justify-center p-3 sm:p-4 no-print">
+      <div class="bg-white max-w-md w-full rounded-3xl p-5 sm:p-6 space-y-3.5 max-h-[88dvh] overflow-y-auto shadow-2xl border border-slate-200 pb-6">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+          <h3 class="font-black text-base text-slate-900">Catat Jurnal Karakter & Bukti Kegiatan</h3>
+          <button type="button" onclick="document.getElementById('modal-add-journal').classList.add('hidden')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">✕</button>
+        </div>
+        <form onsubmit="window.saveJournal(event)" class="space-y-3 text-xs">
+          <div id="jr-student-wrapper">
+            <label class="font-bold block mb-1 text-slate-700">Pilih Siswa</label>
+            <select id="jr-student" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white"></select>
+          </div>
+          <div>
+            <label class="font-bold block mb-1 text-slate-700">7 Kebiasaan Anak Indonesia Hebat</label>
+            <select id="jr-category" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white">
+              <option value="Bangun Pagi">Bangun Pagi</option>
+              <option value="Beribadah">Beribadah</option>
+              <option value="Berolahraga">Berolahraga</option>
+              <option value="Makan Sehat dan Bergizi">Makan Sehat dan Bergizi</option>
+              <option value="Gemar Belajar">Gemar Belajar</option>
+              <option value="Bermasyarakat">Bermasyarakat</option>
+              <option value="Tidur Cepat">Tidur Cepat</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-bold block mb-1 text-slate-700">Judul Kegiatan *</label>
+            <input type="text" id="jr-title" required placeholder="Contoh: Salat Subuh & Merapikan Tempat Tidur" class="w-full p-2.5 border border-slate-300 rounded-xl" />
+          </div>
+          <div>
+            <label class="font-bold block mb-1 text-slate-700">Cerita / Refleksi Singkat *</label>
+            <textarea id="jr-desc" required rows="3" placeholder="Ceritakan pengalaman kegiatan hari ini..." class="w-full p-2.5 border border-slate-300 rounded-xl"></textarea>
+          </div>
+
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+            <label class="font-bold block text-slate-700">Lampiran Bukti Kegiatan (Foto JPG/PNG/WEBP atau PDF, Maks 5MB)</label>
+            <input type="file" id="jr-attachment" accept="image/jpeg,image/png,image/webp,application/pdf" onchange="window.handleJournalFileChange(event)" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-purple-600 file:text-white hover:file:bg-purple-700 cursor-pointer" />
+            <div id="jr-attachment-preview" class="hidden pt-1"></div>
+          </div>
+
+          <div class="sticky bottom-0 bg-white pt-2.5 pb-1 border-t border-slate-100 flex justify-end gap-2">
+            <button type="button" onclick="document.getElementById('modal-add-journal').classList.add('hidden')" class="px-4 py-2.5 border border-slate-300 rounded-xl font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">Batal</button>
+            <button type="submit" id="btn-save-journal" class="px-5 py-2.5 text-white rounded-xl font-bold cursor-pointer shadow-md" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">Simpan Jurnal & Lampiran</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <!-- Modal Pemindai Kamera QR (Diisolasi agar stream kamera tidak terputus saat renderApp) -->
     <div id="modal-camera-scanner" class="hidden fixed inset-0 bg-black/70 backdrop-blur-xs z-[1000000] flex items-center justify-center p-4 no-print">
       <div class="bg-white/95 backdrop-blur-md max-w-md w-full rounded-3xl p-5 sm:p-6 space-y-3.5 text-center max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200">
@@ -1281,6 +1328,13 @@
         }
         return;
       }
+      if (tabId === 'journal') {
+        renderApp();
+        if (!IS_PREVIEW && supabase) {
+          syncAllFromSupabase(true);
+        }
+        return;
+      }
       renderApp();
     };
 
@@ -1305,7 +1359,7 @@
     };
 
     // ============================================================================
-    // LOGIN HYBRID (SUPABASE AUTH UNTUK ADMIN & TABEL DATABASE UNTUK GURU/SISWA)
+    // LOGIN HYBRID (SUPABASE AUTH ADMIN & TABEL DATABASE UNTUK GURU/SISWA)
     // ============================================================================
     window.quickPreviewLogin = (type) => {
       if (!IS_PREVIEW) return;
@@ -1598,9 +1652,6 @@
       }
     }
 
-    // ============================================================================
-    // RENDER DASHBOARD & DATA MURID
-    // ============================================================================
     function renderDashboardView() {
       const isSiswa = state.currentUser?.role === 'Siswa';
       if (isSiswa) {
@@ -1751,8 +1802,8 @@
                 <td class="p-3">${escapeHtml(s.parentName || '-')}</td>
                 <td class="p-3 text-center">
                   <div class="flex items-center justify-center gap-1">
-                    <button type="button" onclick="window.openEditStudentModal('${safeIdJs}')" class="px-2.5 py-1 bg-purple-50 text-purple-700 rounded-lg font-bold text-[11px] cursor-pointer">Edit</button>
-                    <button type="button" onclick="window.deleteStudent('${safeIdJs}')" class="px-2.5 py-1 bg-rose-50 text-rose-600 rounded-lg font-bold text-[11px] cursor-pointer">Hapus</button>
+                    <button type="button" onclick="window.openEditStudentModal('${safeIdJs}')" class="px-2.5 py-1 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-lg font-bold text-[11px] cursor-pointer">Edit</button>
+                    <button type="button" onclick="window.deleteStudent('${safeIdJs}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg font-bold text-[11px] cursor-pointer">Hapus</button>
                   </div>
                 </td>
               </tr>
@@ -4742,38 +4793,6 @@
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">${cards}</div>
-
-          <div id="modal-add-journal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-            <div class="bg-white max-w-md w-full rounded-3xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-              <h3 class="font-black text-base">Catat Jurnal Karakter & Bukti Kegiatan</h3>
-              <form onsubmit="window.saveJournal(event)" class="space-y-3 text-xs">
-                ${!isSiswa ? `<div><label class="font-bold block mb-1">Pilih Siswa</label><select id="jr-student" class="w-full p-2.5 border rounded-xl font-bold">${studentOptions}</select></div>` : ''}
-                <div>
-                  <label class="font-bold block mb-1">7 Kebiasaan Anak Indonesia Hebat</label>
-                  <select id="jr-category" class="w-full p-2.5 border rounded-xl font-bold">${ACTIVITY_CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join('')}</select>
-                </div>
-                <div>
-                  <label class="font-bold block mb-1">Judul Kegiatan *</label>
-                  <input type="text" id="jr-title" required placeholder="Contoh: Salat Subuh & Merapikan Tempat Tidur" class="w-full p-2.5 border rounded-xl" />
-                </div>
-                <div>
-                  <label class="font-bold block mb-1">Cerita / Refleksi Singkat *</label>
-                  <textarea id="jr-desc" required rows="3" placeholder="Ceritakan pengalaman kegiatan hari ini..." class="w-full p-2.5 border rounded-xl"></textarea>
-                </div>
-
-                <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-                  <label class="font-bold block text-slate-700">Lampiran Bukti Kegiatan (Foto JPG/PNG/WEBP atau PDF, Maks 5MB)</label>
-                  <input type="file" id="jr-attachment" accept="image/jpeg,image/png,image/webp,application/pdf" onchange="window.handleJournalFileChange(event)" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-purple-600 file:text-white hover:file:bg-purple-700 cursor-pointer" />
-                  <div id="jr-attachment-preview" class="hidden pt-1"></div>
-                </div>
-
-                <div class="flex justify-end gap-2 pt-2">
-                  <button type="button" onclick="document.getElementById('modal-add-journal').classList.add('hidden')" class="px-4 py-2 border rounded-xl font-bold cursor-pointer">Batal</button>
-                  <button type="submit" id="btn-save-journal" class="px-4 py-2 text-white rounded-xl font-bold cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">Simpan Jurnal & Lampiran</button>
-                </div>
-              </form>
-            </div>
-          </div>
           ${deleteConfirmModal}
         </div>
       `;
@@ -4816,11 +4835,33 @@
 
     window.openAddJournalModal = () => {
       state.tempAttachment = null;
-      document.getElementById('modal-add-journal')?.classList.remove('hidden');
+      const isSiswa = state.currentUser?.role === 'Siswa';
+      const studentWrap = document.getElementById('jr-student-wrapper');
+      const studentSel = document.getElementById('jr-student');
+      if (studentWrap) {
+        if (isSiswa) {
+          studentWrap.classList.add('hidden');
+        } else {
+          studentWrap.classList.remove('hidden');
+          if (studentSel) {
+            studentSel.innerHTML = state.students.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)} (${escapeHtml(s.classId)})</option>`).join('');
+          }
+        }
+      }
+      const titleInp = document.getElementById('jr-title');
+      if (titleInp) titleInp.value = '';
+      const descInp = document.getElementById('jr-desc');
+      if (descInp) descInp.value = '';
       const fileInp = document.getElementById('jr-attachment');
       if (fileInp) fileInp.value = '';
       const prevEl = document.getElementById('jr-attachment-preview');
       if (prevEl) { prevEl.innerHTML = ''; prevEl.classList.add('hidden'); }
+      const saveBtn = document.getElementById('btn-save-journal');
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Simpan Jurnal & Lampiran';
+      }
+      document.getElementById('modal-add-journal')?.classList.remove('hidden');
     };
 
     function compressJournalImageBlob(file) {
@@ -4960,9 +5001,9 @@
 
         const entry = {
           id,
-          studentId: st.id,
+          studentId: String(st.id),
           studentName: st.name,
-          classId: st.classId,
+          classId: st.classId || state.currentUser.classId || 'Kelas 1',
           category: document.getElementById('jr-category').value,
           title: document.getElementById('jr-title').value.trim(),
           description: document.getElementById('jr-desc').value.trim(),
@@ -4977,7 +5018,11 @@
           attachmentSize
         };
 
-        state.journals.unshift(entry);
+        state.journals = [entry, ...state.journals.filter(j => String(j.id) !== String(id))];
+        // Pastikan filter tanggal tidak menyembunyikan jurnal baru yang baru dikirim
+        if (state.filterJournalDate && state.filterJournalDate !== realDateYMD) {
+          state.filterJournalDate = '';
+        }
         saveLocalCache();
 
         if (!IS_PREVIEW && supabase) {
@@ -4985,7 +5030,7 @@
           if (dbErr) throw new Error(dbErr.message);
         }
 
-        document.getElementById('modal-add-journal').classList.add('hidden');
+        document.getElementById('modal-add-journal')?.classList.add('hidden');
         showToast(`Jurnal berhasil tersimpan di Supabase (${formatJournalDateDMY(realDateYMD)} pukul ${realTimeHM} WIB)!`);
         renderApp();
       } catch (err) {
