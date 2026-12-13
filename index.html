@@ -293,44 +293,46 @@
 
     <!-- MODAL CATAT JURNAL KARAKTER (DIISOLASI DI LUAR #root-view & Z-INDEX TINGGI AGAR TIDAK TERTUTUP BOTTOM NAV HP) -->
     <div id="modal-add-journal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-[1000002] flex items-center justify-center p-3 sm:p-4 no-print">
-      <div class="bg-white max-w-md w-full rounded-3xl p-5 sm:p-6 space-y-3.5 max-h-[88dvh] overflow-y-auto shadow-2xl border border-slate-200 pb-6">
-        <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+      <div class="bg-white max-w-md w-full rounded-3xl flex flex-col max-h-[84dvh] overflow-hidden shadow-2xl border border-slate-200">
+        <div class="flex items-center justify-between px-5 pt-4 pb-2.5 border-b border-slate-100 shrink-0">
           <h3 class="font-black text-base text-slate-900">Catat Jurnal Karakter & Bukti Kegiatan</h3>
           <button type="button" onclick="document.getElementById('modal-add-journal').classList.add('hidden')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">✕</button>
         </div>
-        <form onsubmit="window.saveJournal(event)" class="space-y-3 text-xs">
-          <div id="jr-student-wrapper">
-            <label class="font-bold block mb-1 text-slate-700">Pilih Siswa</label>
-            <select id="jr-student" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white"></select>
-          </div>
-          <div>
-            <label class="font-bold block mb-1 text-slate-700">7 Kebiasaan Anak Indonesia Hebat</label>
-            <select id="jr-category" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white">
-              <option value="Bangun Pagi">Bangun Pagi</option>
-              <option value="Beribadah">Beribadah</option>
-              <option value="Berolahraga">Berolahraga</option>
-              <option value="Makan Sehat dan Bergizi">Makan Sehat dan Bergizi</option>
-              <option value="Gemar Belajar">Gemar Belajar</option>
-              <option value="Bermasyarakat">Bermasyarakat</option>
-              <option value="Tidur Cepat">Tidur Cepat</option>
-            </select>
-          </div>
-          <div>
-            <label class="font-bold block mb-1 text-slate-700">Judul Kegiatan *</label>
-            <input type="text" id="jr-title" required placeholder="Contoh: Salat Subuh & Merapikan Tempat Tidur" class="w-full p-2.5 border border-slate-300 rounded-xl" />
-          </div>
-          <div>
-            <label class="font-bold block mb-1 text-slate-700">Cerita / Refleksi Singkat *</label>
-            <textarea id="jr-desc" required rows="3" placeholder="Ceritakan pengalaman kegiatan hari ini..." class="w-full p-2.5 border border-slate-300 rounded-xl"></textarea>
+        <form onsubmit="window.saveJournal(event)" class="flex flex-col flex-1 min-h-0 text-xs">
+          <div id="jr-form-scroll-body" class="flex-1 overflow-y-auto px-5 py-3 space-y-3">
+            <div id="jr-student-wrapper">
+              <label class="font-bold block mb-1 text-slate-700">Pilih Siswa</label>
+              <select id="jr-student" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white"></select>
+            </div>
+            <div>
+              <label class="font-bold block mb-1 text-slate-700">7 Kebiasaan Anak Indonesia Hebat</label>
+              <select id="jr-category" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white">
+                <option value="Bangun Pagi">Bangun Pagi</option>
+                <option value="Beribadah">Beribadah</option>
+                <option value="Berolahraga">Berolahraga</option>
+                <option value="Makan Sehat dan Bergizi">Makan Sehat dan Bergizi</option>
+                <option value="Gemar Belajar">Gemar Belajar</option>
+                <option value="Bermasyarakat">Bermasyarakat</option>
+                <option value="Tidur Cepat">Tidur Cepat</option>
+              </select>
+            </div>
+            <div>
+              <label class="font-bold block mb-1 text-slate-700">Judul Kegiatan *</label>
+              <input type="text" id="jr-title" required placeholder="Contoh: Salat Subuh & Merapikan Tempat Tidur" class="w-full p-2.5 border border-slate-300 rounded-xl" />
+            </div>
+            <div>
+              <label class="font-bold block mb-1 text-slate-700">Cerita / Refleksi Singkat *</label>
+              <textarea id="jr-desc" required rows="2" placeholder="Ceritakan pengalaman kegiatan hari ini..." class="w-full p-2.5 border border-slate-300 rounded-xl"></textarea>
+            </div>
+
+            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+              <label class="font-bold block text-slate-700">Lampiran Bukti Kegiatan (Foto JPG/PNG/WEBP atau PDF, Maks 5MB)</label>
+              <input type="file" id="jr-attachment" accept="image/jpeg,image/png,image/webp,application/pdf" onchange="window.handleJournalFileChange(event)" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-purple-600 file:text-white hover:file:bg-purple-700 cursor-pointer" />
+              <div id="jr-attachment-preview" class="hidden pt-1"></div>
+            </div>
           </div>
 
-          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-            <label class="font-bold block text-slate-700">Lampiran Bukti Kegiatan (Foto JPG/PNG/WEBP atau PDF, Maks 5MB)</label>
-            <input type="file" id="jr-attachment" accept="image/jpeg,image/png,image/webp,application/pdf" onchange="window.handleJournalFileChange(event)" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-purple-600 file:text-white hover:file:bg-purple-700 cursor-pointer" />
-            <div id="jr-attachment-preview" class="hidden pt-1"></div>
-          </div>
-
-          <div class="sticky bottom-0 bg-white pt-2.5 pb-1 border-t border-slate-100 flex justify-end gap-2">
+          <div class="shrink-0 bg-white px-5 py-3 border-t border-slate-200 flex justify-end gap-2">
             <button type="button" onclick="document.getElementById('modal-add-journal').classList.add('hidden')" class="px-4 py-2.5 border border-slate-300 rounded-xl font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">Batal</button>
             <button type="submit" id="btn-save-journal" class="px-5 py-2.5 text-white rounded-xl font-bold cursor-pointer shadow-md" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">Simpan Jurnal & Lampiran</button>
           </div>
@@ -895,6 +897,33 @@
     // SINKRONISASI DATA & REALTIME SUPABASE
     // ============================================================================
     let realtimeChannel = null;
+    let journalLivePollTimer = null;
+
+    function startJournalLivePolling() {
+      if (journalLivePollTimer) clearInterval(journalLivePollTimer);
+      if (IS_PREVIEW || !supabase) return;
+      journalLivePollTimer = setInterval(async () => {
+        if (!state.currentUser || state.activeTab !== 'journal') return;
+        try {
+          const { data } = await supabase
+            .from('journals')
+            .select('*')
+            .order('created_at', { ascending: false });
+          if (Array.isArray(data)) {
+            const incoming = data
+              .map(mapJournalFromDb)
+              .filter(j => !state.deletedJournalIds.has(String(j.id)));
+            const oldSig = state.journals.map(j => `${j.id}:${j.attachmentUrl ? 1 : 0}`).join('|');
+            const newSig = incoming.map(j => `${j.id}:${j.attachmentUrl ? 1 : 0}`).join('|');
+            if (oldSig !== newSig) {
+              state.journals = incoming;
+              saveLocalCache();
+              renderApp();
+            }
+          }
+        } catch {}
+      }, 4000);
+    }
 
     async function syncAllFromSupabase(silent = true) {
       if (IS_PREVIEW || !supabase) return;
@@ -945,6 +974,7 @@
     function startSupabaseRealtime() {
       if (IS_PREVIEW || !supabase) return;
       syncAllFromSupabase(true);
+      startJournalLivePolling();
 
       if (realtimeChannel) {
         supabase.removeChannel(realtimeChannel);
@@ -956,7 +986,25 @@
         .on('postgres_changes', { event: '*', schema: 'public', table: 'teachers' }, () => syncAllFromSupabase(true))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'students' }, () => syncAllFromSupabase(true))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance' }, () => syncAllFromSupabase(true))
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'journals' }, () => syncAllFromSupabase(true))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'journals' }, (payload) => {
+          if (payload?.eventType === 'INSERT' || payload?.eventType === 'UPDATE') {
+            if (payload.new) {
+              const mapped = mapJournalFromDb(payload.new);
+              if (!state.deletedJournalIds.has(String(mapped.id))) {
+                state.journals = [mapped, ...state.journals.filter(j => String(j.id) !== String(mapped.id))];
+                saveLocalCache();
+                renderApp();
+                return;
+              }
+            }
+          } else if (payload?.eventType === 'DELETE' && payload.old?.id) {
+            state.journals = state.journals.filter(j => String(j.id) !== String(payload.old.id));
+            saveLocalCache();
+            renderApp();
+            return;
+          }
+          syncAllFromSupabase(true);
+        })
         .subscribe();
     }
 
@@ -4932,9 +4980,13 @@
         if (prevEl) {
           prevEl.classList.remove('hidden');
           if (file.type.startsWith('image/')) {
-            prevEl.innerHTML = `<img src="${dataUrl}" class="w-full h-32 object-cover rounded-xl border border-slate-200" /><span class="text-[10px] text-emerald-700 font-bold block mt-1">✅ Siap diunggah ke Supabase Storage: ${file.name}</span>`;
+            prevEl.innerHTML = `<img src="${dataUrl}" class="w-full max-h-24 object-cover rounded-xl border border-slate-200" /><span class="text-[10px] text-emerald-700 font-bold block mt-1">✅ Siap diunggah ke Supabase Storage: ${file.name}</span>`;
           } else {
             prevEl.innerHTML = `<div class="p-2 bg-rose-50 border border-rose-200 rounded-xl text-[11px] font-bold text-rose-800">📄 Dokumen PDF siap diunggah ke Supabase Storage: ${file.name}</div>`;
+          }
+          const scrollBody = document.getElementById('jr-form-scroll-body');
+          if (scrollBody) {
+            setTimeout(() => { scrollBody.scrollTop = scrollBody.scrollHeight; }, 60);
           }
         }
       };
