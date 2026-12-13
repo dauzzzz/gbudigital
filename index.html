@@ -5674,6 +5674,76 @@
     // ============================================================================
     // MODUL PRESENSI GURU (DATANG & PULANG, GPS RADIUS SEKOLAH, WAJAH & DL)
     // ============================================================================
+    // Deteksi keberadaan wajah & potong area fokus wajah (menghindari frame kosong/gelap)
+    function detectAndCropFaceDataUrl(dataUrl) {
+      return new Promise((resolve) => {
+        if (!dataUrl) return resolve({ ok: false, reason: 'Foto wajah belum diambil.' });
+        const img = new Image();
+        img.onload = async () => {
+          try {
+            const w = img.width || 240;
+            const h = img.height || 180;
+            // Crop area tengah/wajah (sekitar 52% lebar & 66% tinggi di bagian atas-tengah frame)
+            const cropW = Math.max(40, Math.round(w * 0.52));
+            const cropH = Math.max(40, Math.round(h * 0.66));
+            const sx = Math.max(0, Math.round((w - cropW) / 2));
+            const sy = Math.max(0, Math.round(h * 0.10));
+
+            const outCanvas = document.createElement('canvas');
+            outCanvas.width = 160;
+            outCanvas.height = 160;
+            const ctx = outCanvas.getContext('2d');
+            ctx.drawImage(img, sx, sy, cropW, cropH, 0, 0, 160, 160);
+
+            const pixels = ctx.getImageData(0, 0, 160, 160).data;
+            let sumLum = 0;
+            let sumSqLum = 0;
+            let skinLikeCount = 0;
+            const totalPx = 160 * 160;
+
+            for (let i = 0; i < pixels.length; i += 4) {
+              const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+              const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+              sumLum += lum;
+              sumSqLum += lum * lum;
+              // Deteksi rona kulit manusia (termasuk berbagai pencahayaan & warna kulit)
+              if (r > 45 && g > 25 && b > 15 && r >= g && r >= b && (r - b) > 10 && lum > 35 && lum < 245) {
+                skinLikeCount++;
+              }
+            }
+
+            const meanLum = sumLum / totalPx;
+            const variance = Math.max(0, (sumSqLum / totalPx) - (meanLum * meanLum));
+            const stdDev = Math.sqrt(variance);
+            const skinRatio = skinLikeCount / totalPx;
+
+            // Tolak jika kamera terlalu gelap, terlalu terang polos, tidak ada variasi detail wajah, atau tidak ada rona wajah
+            if (meanLum < 28 || stdDev < 16 || skinRatio < 0.08) {
+              resolve({
+                ok: false,
+                reason: 'Wajah tidak terdeteksi jelas di depan kamera. Pastikan wajah menghadap kamera dengan pencahayaan cukup.'
+              });
+              return;
+            }
+
+            const croppedDataUrl = outCanvas.toDataURL('image/jpeg', 0.78);
+            const faceDescriptor = await extractFaceFeatureVector(croppedDataUrl);
+
+            resolve({
+              ok: true,
+              croppedDataUrl,
+              faceDescriptor,
+              skinRatio: Number(skinRatio.toFixed(3))
+            });
+          } catch {
+            resolve({ ok: false, reason: 'Gagal memproses gambar wajah dari kamera.' });
+          }
+        };
+        img.onerror = () => resolve({ ok: false, reason: 'Gagal memuat gambar wajah.' });
+        img.src = dataUrl;
+      });
+    }
+
     function extractFaceFeatureVector(dataUrl) {
       return new Promise((resolve) => {
         if (!dataUrl) return resolve(null);
@@ -5746,12 +5816,27 @@
 
     window.saveTeacherFaceEnrollment = async (teacherId, photoDataUrl) => {
       const tc = state.teachers.find(t => String(t.id) === String(teacherId));
-      if (!tc || !photoDataUrl) return showToast('Ambil atau unggah foto wajah guru terlebih dahulu!', 'error');
+      if (!tc || !photoDataUrl) {
+        window.showToast('Ambil foto wajah guru terlebih dahulu!', 'error');
+        return false;
+      }
 
-      const descriptor = await extractFaceFeatureVector(photoDataUrl);
+      const faceCheck = await detectAndCropFaceDataUrl(photoDataUrl);
+      if (!faceCheck.ok) {
+        window.showToast(`❌ ${faceCheck.reason}`, 'error');
+        return false;
+      }
+
+      const croppedFaceUrl = faceCheck.croppedDataUrl;
+      const descriptor = await extractFaceFeatureVector(croppedFaceUrl);
+      if (!Array.isArray(descriptor) || descriptor.length === 0) {
+        window.showToast('Gagal mengekstrak fitur wajah. Ulangi pengambilan foto.', 'error');
+        return false;
+      }
+
       const updatedTeacher = {
         ...tc,
-        faceReference: photoDataUrl,
+        faceReference: croppedFaceUrl,
         faceDescriptor: descriptor
       };
 
@@ -5762,15 +5847,19 @@
         const { error } = await supabase
           .from('teachers')
           .update({
-            face_reference: photoDataUrl,
+            face_reference: croppedFaceUrl,
             face_descriptor: descriptor
           })
           .eq('id', teacherId);
-        if (error) return showToast('Gagal menyimpan wajah ke Supabase: ' + error.message, 'error');
+        if (error) {
+          window.showToast('Gagal menyimpan wajah ke Supabase: ' + error.message, 'error');
+          return false;
+        }
       }
 
-      showToast(`✅ Wajah referensi ${tc.name} berhasil didaftarkan!`);
+      window.showToast(`✅ Wajah referensi ${tc.name} berhasil didaftarkan!`);
       renderApp();
+      return true;
     };
 
     window.openEnrollTeacherFaceModal = async (presetTeacherId = '') => {
@@ -6022,7 +6111,7 @@
       renderApp();
     };
 
-    window.captureTeacherFaceSnap = () => {
+    window.captureTeacherFaceSnap = async () => {
       const vidEl = document.getElementById('tc-face-video');
       const imgEl = document.getElementById('tc-face-preview-img');
       if (!vidEl || vidEl.videoWidth === 0) {
@@ -6039,19 +6128,32 @@
       ctx.restore();
 
       const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
-      state.tcFacePhotoData = dataUrl;
+      const faceCheck = await detectAndCropFaceDataUrl(dataUrl);
+      if (!faceCheck.ok) {
+        state.tcFacePhotoData = '';
+        return showToast(`❌ ${faceCheck.reason}`, 'error');
+      }
+
+      state.tcFacePhotoData = faceCheck.croppedDataUrl;
       if (imgEl) {
-        imgEl.src = dataUrl;
+        imgEl.src = faceCheck.croppedDataUrl;
         imgEl.classList.remove('hidden');
       }
       if (vidEl) vidEl.classList.add('hidden');
-      showToast('📸 Foto wajah berhasil diambil!');
+      showToast('📸 Wajah terdeteksi & berhasil diambil!');
     };
 
     window.submitTeacherFaceAttendance = async () => {
       if (!state.tcFacePhotoData) {
-        return showToast('Silakan klik "Ambil Foto Wajah" terlebih dahulu!', 'error');
+        return showToast('Silakan klik "Ambil Foto Wajah" terlebih dahulu (wajah wajib terdeteksi)!', 'error');
       }
+
+      const faceCheck = await detectAndCropFaceDataUrl(state.tcFacePhotoData);
+      if (!faceCheck.ok) {
+        state.tcFacePhotoData = '';
+        return showToast(`❌ ${faceCheck.reason}`, 'error');
+      }
+      state.tcFacePhotoData = faceCheck.croppedDataUrl;
 
       const isGuru = state.currentUser?.role === 'Guru';
       const selectedId = isGuru
@@ -6060,8 +6162,8 @@
 
       if (state.tcFaceActionType === 'enroll') {
         const targetEnrollId = selectedId || state.tempFaceTeacherId;
-        await window.saveTeacherFaceEnrollment(targetEnrollId, state.tcFacePhotoData);
-        window.closeTeacherFaceModal();
+        const enrolled = await window.saveTeacherFaceEnrollment(targetEnrollId, state.tcFacePhotoData);
+        if (enrolled) window.closeTeacherFaceModal();
         return;
       }
 
