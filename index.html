@@ -376,6 +376,9 @@
           <div id="tc-face-hint" class="text-[11px] text-center font-semibold text-slate-600">
             Posisikan wajah di dalam lingkaran lalu ambil foto untuk verifikasi kehadiran.
           </div>
+          <div id="tc-face-reset-wrap" class="hidden text-center pt-1">
+            <button type="button" id="btn-tc-reset-face" onclick="" class="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-[11px] font-bold cursor-pointer">🔄 Reset Wajah Terdaftar Guru Ini</button>
+          </div>
         </div>
 
         <div class="shrink-0 bg-white px-5 py-3 border-t border-slate-200 flex gap-2">
@@ -5884,6 +5887,45 @@
       return true;
     };
 
+    // Reset / hapus data wajah referensi guru yang sudah terdaftar
+    window.resetTeacherFaceEnrollment = async (teacherId) => {
+      if (!teacherId) return;
+      const tc = state.teachers.find(t => String(t.id) === String(teacherId));
+      if (!tc) return window.showToast('Data guru tidak ditemukan!', 'error');
+
+      if (!tc.faceReference && !tc.faceDescriptor) {
+        return window.showToast(`Wajah ${tc.name} memang belum terdaftar.`);
+      }
+
+      const updatedTeacher = {
+        ...tc,
+        faceReference: '',
+        faceDescriptor: null
+      };
+
+      state.teachers = state.teachers.map(t => String(t.id) === String(teacherId) ? updatedTeacher : t);
+      if (state.tempFaceTeacherId === teacherId) {
+        state.tempFacePhotoData = '';
+      }
+      saveLocalCache();
+
+      if (!IS_PREVIEW && supabase) {
+        const { error } = await supabase
+          .from('teachers')
+          .update({
+            face_reference: '',
+            face_descriptor: null
+          })
+          .eq('id', teacherId);
+        if (error) {
+          return window.showToast('Gagal me-reset wajah di Supabase: ' + error.message, 'error');
+        }
+      }
+
+      window.showToast(`🔄 Data wajah referensi ${tc.name} berhasil di-reset.`);
+      renderApp();
+    };
+
     window.openEnrollTeacherFaceModal = async (presetTeacherId = '') => {
       state.tcFaceActionType = 'enroll';
       state.tempFaceTeacherId = presetTeacherId || null;
@@ -5919,151 +5961,20 @@
       const gpsBox = document.getElementById('tc-gps-status-box');
       if (gpsBox) gpsBox.classList.add('hidden');
 
-      const vidEl = document.getElementById('tc-face-video');
-      const imgEl = document.getElementById('tc-face-preview-img');
-      if (vidEl) vidEl.classList.remove('hidden');
-      if (imgEl) { imgEl.src = ''; imgEl.classList.add('hidden'); }
-
-      document.getElementById('modal-teacher-face-att')?.classList.remove('hidden');
-
-      stopTeacherFaceCameraStream();
-      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        try {
-          let stream = null;
-          try {
-            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 } }, audio: false });
-          } catch {
-            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-          }
-          state.tcFaceStream = stream;
-          if (vidEl) {
-            vidEl.srcObject = stream;
-            await vidEl.play();
-          }
-        } catch {}
-      }
-    };
-
-    function stopTeacherFaceCameraStream() {
-      if (state.tcFaceStream) {
-        try { state.tcFaceStream.getTracks().forEach(t => t.stop()); } catch {}
-        state.tcFaceStream = null;
-      }
-    }
-
-    window.closeTeacherFaceModal = () => {
-      stopTeacherFaceCameraStream();
-      state.tcFacePhotoData = '';
-      state.tempFaceTeacherId = null;
-      document.getElementById('modal-teacher-face-att')?.classList.add('hidden');
-    };
-
-    function calculateHaversineMeters(lat1, lng1, lat2, lng2) {
-      if ([lat1, lng1, lat2, lng2].some(v => typeof v !== 'number' || isNaN(v))) return null;
-      const R = 6371000;
-      const toRad = (deg) => (deg * Math.PI) / 180;
-      const dLat = toRad(lat2 - lat1);
-      const dLng = toRad(lng2 - lng1);
-      const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-        Math.sin(dLng / 2) * Math.sin(dLng / 2);
-      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      return Math.round(R * c);
-    }
-
-    function getCurrentDevicePosition() {
-      return new Promise((resolve) => {
-        if (!navigator.geolocation) {
-          resolve({ error: 'Geolocation tidak didukung browser ini.' });
-          return;
-        }
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            resolve({
-              lat: pos.coords.latitude,
-              lng: pos.coords.longitude,
-              accuracy: Math.round(pos.coords.accuracy || 0)
-            });
-          },
-          (err) => {
-            resolve({ error: err?.message || 'Izin lokasi GPS ditolak atau tidak aktif.' });
-          },
-          { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
-        );
-      });
-    }
-
-    function updateTeacherGpsStatusUI() {
-      const detailEl = document.getElementById('tc-gps-detail');
-      const boxEl = document.getElementById('tc-gps-status-box');
-      if (!detailEl || !boxEl) return;
-      const cfg = state.attendanceSettings || { schoolLat: -7.0865, schoolLng: 112.4165, radiusMeters: 100, enforceRadius: true };
-      const gps = state.tcCurrentGps;
-
-      if (!gps) {
-        boxEl.className = 'p-3 rounded-2xl border bg-slate-50 border-slate-200 space-y-1';
-        detailEl.textContent = 'Mendeteksi koordinat lokasi Anda...';
-        return;
-      }
-      if (gps.error) {
-        boxEl.className = 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1';
-        detailEl.textContent = `⚠️ ${gps.error}`;
-        return;
-      }
-      const distM = calculateHaversineMeters(gps.lat, gps.lng, Number(cfg.schoolLat), Number(cfg.schoolLng));
-      const inRadius = distM !== null && distM <= Number(cfg.radiusMeters || 100);
-      if (inRadius) {
-        boxEl.className = 'p-3 rounded-2xl border bg-emerald-50 border-emerald-200 space-y-1';
-        detailEl.textContent = `✅ Dalam radius sekolah: ${distM}m (Batas: ${cfg.radiusMeters || 100}m • Akurasi ±${gps.accuracy || 0}m)`;
-      } else {
-        boxEl.className = 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1';
-        detailEl.textContent = `❌ Di luar radius sekolah: ${distM}m (Batas: ${cfg.radiusMeters || 100}m • ${cfg.enforceRadius !== false ? 'Dianggap tidak masuk' : 'Peringatan'})`;
-      }
-    }
-
-    window.refreshTeacherGpsLocation = async () => {
-      const detailEl = document.getElementById('tc-gps-detail');
-      if (detailEl) detailEl.textContent = '⏳ Memperbarui koordinat GPS...';
-      state.tcCurrentGps = await getCurrentDevicePosition();
-      updateTeacherGpsStatusUI();
-    };
-
-    window.openTeacherFaceModal = async (actionType = 'in', presetTeacherId = '') => {
-      state.tcFaceActionType = actionType === 'out' ? 'out' : 'in';
-      state.tcFacePhotoData = '';
-      state.tcCurrentGps = null;
-
-      const isGuru = state.currentUser?.role === 'Guru';
-      const defaultId = isGuru
-        ? (state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))?.id || '')
-        : (presetTeacherId || state.teachers[0]?.id || '');
-
-      const selWrap = document.getElementById('tc-face-teacher-select-wrap');
-      const selEl = document.getElementById('tc-face-teacher-select');
-      if (selWrap && selEl) {
-        if (isGuru) {
-          selWrap.classList.add('hidden');
-          const gObj = state.teachers.find(t => String(t.id) === String(defaultId));
-          selEl.innerHTML = `<option value="${escapeHtml(defaultId)}">${escapeHtml(gObj?.name || state.currentUser.name)}</option>`;
+      const targetGuruObj = state.teachers.find(t => String(t.id) === String(defaultId));
+      const resetWrap = document.getElementById('tc-face-reset-wrap');
+      const resetBtn = document.getElementById('btn-tc-reset-face');
+      if (resetWrap && resetBtn) {
+        if (targetGuruObj && (targetGuruObj.faceReference || targetGuruObj.faceDescriptor)) {
+          resetWrap.classList.remove('hidden');
+          resetBtn.onclick = () => {
+            window.closeTeacherFaceModal();
+            window.resetTeacherFaceEnrollment(targetGuruObj.id);
+          };
         } else {
-          selWrap.classList.remove('hidden');
-          selEl.innerHTML = state.teachers.map(t => `<option value="${escapeHtml(t.id)}" ${String(t.id) === String(defaultId) ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.nip || '-')})</option>`).join('');
+          resetWrap.classList.add('hidden');
+          resetBtn.onclick = null;
         }
-      }
-
-      const gpsBox = document.getElementById('tc-gps-status-box');
-      if (gpsBox) gpsBox.classList.remove('hidden');
-
-      const titleEl = document.getElementById('tc-face-modal-title');
-      const subEl = document.getElementById('tc-face-modal-sub');
-      if (titleEl) {
-        titleEl.textContent = state.tcFaceActionType === 'in'
-          ? '🟢 Absen Datang Guru (Wajah & GPS)'
-          : '🔵 Absen Pulang Guru (Wajah & GPS)';
-      }
-      if (subEl) {
-        subEl.textContent = 'Ambil swafoto wajah dan pastikan berada dalam radius lokasi sekolah';
       }
 
       const vidEl = document.getElementById('tc-face-video');
@@ -6170,12 +6081,206 @@
         return showToast('Silakan klik "Ambil Foto Wajah" terlebih dahulu (wajah wajib terdeteksi)!', 'error');
       }
 
-      const faceCheck = await detectAndCropFaceDataUrl(state.tcFacePhotoData);
-      if (!faceCheck.ok) {
-        state.tcFacePhotoData = '';
-        return showToast(`❌ ${faceCheck.reason}`, 'error');
+      const isGuru = state.currentUser?.role === 'Guru';
+      const selectedId = isGuru
+        ? (state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))?.id || state.currentUser.id)
+        : document.getElementById('tc-face-teacher-select')?.value;
+
+      if (state.tcFaceActionType === 'enroll') {
+        const targetEnrollId = selectedId || state.tempFaceTeacherId;
+        const enrolled = await window.saveTeacherFaceEnrollment(targetEnrollId, state.tcFacePhotoData);
+        if (enrolled) window.closeTeacherFaceModal();
+        return;
       }
-      state.tcFacePhotoData = faceCheck.croppedDataUrl;
+
+      const tc = state.teachers.find(t => String(t.id) === String(selectedId)) || {
+        id: selectedId || state.currentUser.id,
+        name: state.currentUser.name,
+        nip: state.currentUser.username || ''
+      };
+
+      let faceScore = null;
+      if (state.faceRecognitionEnabled) {
+        let refDescriptor = tc.faceDescriptor;
+        if (!Array.isArray(refDescriptor) && tc.faceReference) {
+          refDescriptor = await extractFaceFeatureVector(tc.faceReference);
+        }
+        if (!Array.isArray(refDescriptor) || refDescriptor.length === 0) {
+          return showToast(`Wajah ${tc.name} belum didaftarkan! Klik tombol "Daftar Wajah" terlebih dahulu agar wajah bisa diverifikasi.`, 'error');
+        }
+        const liveDescriptor = await extractFaceFeatureVector(state.tcFacePhotoData);
+        faceScore = computeFaceSimilarityScore(refDescriptor, liveDescriptor);
+        const minThreshold = Number(state.faceMatchThreshold || 82);
+        if (faceScore !== null && faceScore < minThreshold) {
+          return showToast(`❌ Wajah tidak cocok (${faceScore}% < ${minThreshold}%). Absen ditolak karena wajah tidak sesuai dengan ${tc.name}!`, 'error');
+        }
+      }
+
+      const cfg = state.attendanceSettings || { lateThreshold: '07:00', schoolLat: -7.0865, schoolLng: 112.4165, radiusMeters: 100, enforceRadius: true };
+      const gps = state.tcCurrentGps || await getCurrentDevicePosition();
+      state.tcCurrentGps = gps;
+      updateTeacherGpsStatusUI();
+
+      let distM = null;
+      let isOutsideRadius = false;
+      if (gps && !gps.error) {
+        distM = calculateHaversineMeters(gps.lat, gps.lng, cfg.schoolLat, cfg.schoolLng);
+        if (cfg.enforceRadius !== false && distM !== null && distM > Number(cfg.radiusMeters || 100)) {
+          isOutsideRadius = true;
+        }
+      } else if (cfg.enforceRadius !== false) {
+        return showToast('Lokasi GPS wajib aktif & diizinkan untuk absen di area sekolah!', 'error');
+      }
+
+      if (isOutsideRadius) {
+        showToast(`❌ Di luar radius sekolah (${distM}m > ${cfg.radiusMeters}m)! Absen dianggap tidak masuk.`, 'error');
+        return;
+      }
+
+      const activeDate = state.selectedTeacherAttDate || state.todayStr;
+      const nowTime = new Date().toTimeString().substring(0, 5);
+      const recordId = `tatt_${activeDate}_${tc.id}`;
+      const existing = state.teacherAttendanceRecords.find(r => r.id === recordId || (String(r.teacherId) === String(tc.id) && r.date === activeDate));
+
+      let statusVal = existing?.status || 'Hadir';
+      if (state.tcFaceActionType === 'in') {
+        statusVal = nowTime > (cfg.lateThreshold || '07:00') ? 'Terlambat' : 'Hadir';
+      }
+
+      const updatedRec = {
+        id: recordId,
+        teacherId: tc.id,
+        teacherName: tc.name,
+        nip: tc.nip || '',
+        date: activeDate,
+        checkInTime: state.tcFaceActionType === 'in' ? nowTime : (existing?.checkInTime || ''),
+        checkOutTime: state.tcFaceActionType === 'out' ? nowTime : (existing?.checkOutTime || ''),
+        status: statusVal,
+        inLat: state.tcFaceActionType === 'in' ? (gps?.lat ?? null) : (existing?.inLat ?? null),
+        inLng: state.tcFaceActionType === 'in' ? (gps?.lng ?? null) : (existing?.inLng ?? null),
+        inDistanceM: state.tcFaceActionType === 'in' ? distM : (existing?.inDistanceM ?? null),
+        inPhoto: state.tcFaceActionType === 'in' ? state.tcFacePhotoData : (existing?.inPhoto || ''),
+        outLat: state.tcFaceActionType === 'out' ? (gps?.lat ?? null) : (existing?.outLat ?? null),
+        outLng: state.tcFaceActionType === 'out' ? (gps?.lng ?? null) : (existing?.outLng ?? null),
+        outDistanceM: state.tcFaceActionType === 'out' ? distM : (existing?.outDistanceM ?? null),
+        outPhoto: state.tcFaceActionType === 'out' ? state.tcFacePhotoData : (existing?.outPhoto || ''),
+        dlNote: ''
+      };
+
+      state.teacherAttendanceRecords = [
+        updatedRec,
+        ...state.teacherAttendanceRecords.filter(r => r.id !== recordId)
+      ];
+      saveLocalCache();
+
+      if (!IS_PREVIEW && supabase) {
+        try {
+          await supabase.from('teacher_attendance').upsert(mapTeacherAttToDb(updatedRec));
+        } catch {}
+      }
+
+      playBeep();
+      window.closeTeacherFaceModal();
+      const scoreSuffix = faceScore !== null ? ` (Cocok Wajah: ${faceScore}%)` : '';
+      showToast(`✅ Absen ${state.tcFaceActionType === 'in' ? 'Datang' : 'Pulang'} ${tc.name} (${nowTime}) berhasil dicatat!${scoreSuffix}`);
+      renderApp();
+    };
+
+    function stopTeacherFaceCameraStream() {
+      if (state.tcFaceStream) {
+        state.tcFaceStream.getTracks().forEach(t => t.stop());
+        state.tcFaceStream = null;
+      }
+    }
+
+    window.closeTeacherFaceModal = () => {
+      stopTeacherFaceCameraStream();
+      state.tcFacePhotoData = '';
+      document.getElementById('modal-teacher-face-att')?.classList.add('hidden');
+    };
+
+    function getCurrentDevicePosition() {
+      return new Promise((resolve) => {
+        if (!navigator.geolocation) {
+          resolve({ error: 'Geolocation tidak didukung perangkat ini.' });
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            resolve({
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              accuracy: Math.round(pos.coords.accuracy || 0)
+            });
+          },
+          (err) => {
+            resolve({ error: err?.message || 'Izin lokasi ditolak atau GPS mati.' });
+          },
+          { enableHighAccuracy: true, timeout: 8000, maximumAge: 10000 }
+        );
+      });
+    }
+
+    function calculateHaversineMeters(lat1, lng1, lat2, lng2) {
+      if ([lat1, lng1, lat2, lng2].some(v => typeof v !== 'number' || isNaN(v))) return null;
+      const R = 6371000;
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return Math.round(R * c);
+    }
+
+    function updateTeacherGpsStatusUI() {
+      const box = document.getElementById('tc-gps-status-box');
+      const detail = document.getElementById('tc-gps-detail');
+      if (!box || !detail) return;
+
+      const cfg = state.attendanceSettings || { schoolLat: -7.0865, schoolLng: 112.4165, radiusMeters: 100, enforceRadius: true };
+      const gps = state.tcCurrentGps;
+
+      if (!gps) {
+        box.className = 'p-3 rounded-2xl border bg-slate-50 border-slate-200 space-y-1';
+        detail.textContent = 'Mendeteksi koordinat lokasi Anda...';
+        return;
+      }
+      if (gps.error) {
+        box.className = 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1';
+        detail.textContent = `⚠️ ${gps.error}`;
+        return;
+      }
+
+      const distM = calculateHaversineMeters(gps.lat, gps.lng, cfg.schoolLat, cfg.schoolLng);
+      const maxR = Number(cfg.radiusMeters || 100);
+      const inRadius = distM !== null && distM <= maxR;
+
+      if (inRadius) {
+        box.className = 'p-3 rounded-2xl border bg-emerald-50 border-emerald-200 space-y-1';
+        detail.textContent = `✅ Dalam radius sekolah (${distM}m / maks ${maxR}m • Akurasi ±${gps.accuracy || 0}m)`;
+      } else {
+        box.className = 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1';
+        detail.textContent = `❌ Di luar radius sekolah (${distM}m > maks ${maxR}m • Akurasi ±${gps.accuracy || 0}m)`;
+      }
+    }
+
+    window.refreshTeacherGpsLocation = async () => {
+      state.tcCurrentGps = null;
+      updateTeacherGpsStatusUI();
+      state.tcCurrentGps = await getCurrentDevicePosition();
+      updateTeacherGpsStatusUI();
+    };
+
+    window.openTeacherFaceModal = async (actionType = 'in', presetTeacherId = '') => {
+      state.tcFaceActionType = actionType === 'out' ? 'out' : 'in';
+      state.tcFacePhotoData = '';
+      state.tcCurrentGps = null;
+
+      const resetWrap = document.getElementById('tc-face-reset-wrap');
+      if (resetWrap) resetWrap.classList.add('hidden');
 
       const isGuru = state.currentUser?.role === 'Guru';
       const selectedId = isGuru
@@ -6421,6 +6526,7 @@
                     <button type="button" onclick="window.openTeacherFaceModal('in', '${safeIdJs}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold cursor-pointer">Datang</button>
                     <button type="button" onclick="window.openTeacherFaceModal('out', '${safeIdJs}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[10px] font-bold cursor-pointer">Pulang</button>
                     <button type="button" onclick="window.openEnrollTeacherFaceModal('${safeIdJs}')" class="px-2.5 py-1 bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-lg text-[10px] font-bold cursor-pointer">Daftar Wajah</button>
+                    ${(tc.faceReference || tc.faceDescriptor) ? `<button type="button" onclick="window.resetTeacherFaceEnrollment('${safeIdJs}')" class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[10px] font-bold cursor-pointer">Reset Wajah</button>` : ''}
                     <button type="button" onclick="window.openTeacherDlModal('${safeIdJs}')" class="px-2.5 py-1 bg-sky-100 hover:bg-sky-200 text-sky-900 rounded-lg text-[10px] font-bold cursor-pointer">Dinas Luar</button>
                   </div>
                 </td>
