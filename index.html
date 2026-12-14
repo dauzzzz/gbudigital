@@ -250,6 +250,10 @@
             <label class="font-bold block mb-1 text-slate-700">Alamat Rumah</label>
             <input type="text" id="st-address" class="w-full p-2.5 border border-slate-300 rounded-xl focus:border-purple-500 focus:outline-none" />
           </div>
+          <div>
+            <label class="font-bold block mb-1 text-slate-700">Password Login Siswa (Otomatis: 112233)</label>
+            <input type="text" id="st-password" value="112233" placeholder="112233" class="w-full p-2.5 border border-slate-300 rounded-xl font-mono focus:border-purple-500 focus:outline-none" />
+          </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" onclick="window.closeStudentModal()" class="px-4 py-2 border border-slate-300 rounded-xl font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">Batal</button>
             <button type="submit" id="btn-save-student" class="px-5 py-2 text-white rounded-xl font-bold cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">Simpan</button>
@@ -291,104 +295,17 @@
       </div>
     </div>
 
-    <!-- MODAL CATAT JURNAL KARAKTER (DIISOLASI DI LUAR #root-view & Z-INDEX TINGGI AGAR TIDAK TERTUTUP BOTTOM NAV HP) -->
-    <div id="modal-add-journal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-[1000002] flex items-center justify-center p-3 sm:p-4 no-print">
-      <div class="bg-white max-w-md w-full rounded-3xl flex flex-col max-h-[84dvh] overflow-hidden shadow-2xl border border-slate-200">
-        <div class="flex items-center justify-between px-5 pt-4 pb-2.5 border-b border-slate-100 shrink-0">
-          <h3 class="font-black text-base text-slate-900">Catat Jurnal Karakter & Bukti Kegiatan</h3>
-          <button type="button" onclick="document.getElementById('modal-add-journal').classList.add('hidden')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold cursor-pointer">✕</button>
+    <!-- MODAL KONFIRMASI SET MASSAL PASSWORD 112233 (NON-BLOCKING) -->
+    <div id="modal-bulk-password-confirm" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-[1000001] flex items-center justify-center p-4 no-print">
+      <div class="bg-white max-w-sm w-full rounded-3xl p-6 space-y-4 shadow-2xl border border-slate-200 text-center">
+        <div class="w-12 h-12 rounded-full bg-purple-100 text-purple-700 flex items-center justify-center mx-auto text-xl font-black">🔑</div>
+        <div class="space-y-1">
+          <h3 id="bulk-pass-title" class="font-black text-base text-slate-900">Atur Semua Password ke 112233?</h3>
+          <p id="bulk-pass-desc" class="text-xs text-slate-600">Seluruh akun pada kategori terpilih akan langsung diatur ke 112233.</p>
         </div>
-        <form onsubmit="window.saveJournal(event)" class="flex flex-col flex-1 min-h-0 text-xs">
-          <div id="jr-form-scroll-body" class="flex-1 overflow-y-auto px-5 py-3 space-y-3">
-            <div id="jr-student-wrapper">
-              <label class="font-bold block mb-1 text-slate-700">Pilih Siswa</label>
-              <select id="jr-student" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white"></select>
-            </div>
-            <div>
-              <label class="font-bold block mb-1 text-slate-700">7 Kebiasaan Anak Indonesia Hebat</label>
-              <select id="jr-category" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white">
-                <option value="Bangun Pagi">Bangun Pagi</option>
-                <option value="Beribadah">Beribadah</option>
-                <option value="Berolahraga">Berolahraga</option>
-                <option value="Makan Sehat dan Bergizi">Makan Sehat dan Bergizi</option>
-                <option value="Gemar Belajar">Gemar Belajar</option>
-                <option value="Bermasyarakat">Bermasyarakat</option>
-                <option value="Tidur Cepat">Tidur Cepat</option>
-              </select>
-            </div>
-            <div>
-              <label class="font-bold block mb-1 text-slate-700">Judul Kegiatan *</label>
-              <input type="text" id="jr-title" required placeholder="Contoh: Salat Subuh & Merapikan Tempat Tidur" class="w-full p-2.5 border border-slate-300 rounded-xl" />
-            </div>
-            <div>
-              <label class="font-bold block mb-1 text-slate-700">Cerita / Refleksi Singkat *</label>
-              <textarea id="jr-desc" required rows="2" placeholder="Ceritakan pengalaman kegiatan hari ini..." class="w-full p-2.5 border border-slate-300 rounded-xl"></textarea>
-            </div>
-
-            <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-              <label class="font-bold block text-slate-700">Lampiran Bukti Kegiatan (Foto JPG/PNG/WEBP atau PDF, Maks 5MB)</label>
-              <input type="file" id="jr-attachment" accept="image/jpeg,image/png,image/webp,application/pdf" onchange="window.handleJournalFileChange(event)" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-purple-600 file:text-white hover:file:bg-purple-700 cursor-pointer" />
-              <div id="jr-attachment-preview" class="hidden pt-1"></div>
-            </div>
-          </div>
-
-          <div class="shrink-0 bg-white px-5 py-3 border-t border-slate-200 flex justify-end gap-2">
-            <button type="button" onclick="document.getElementById('modal-add-journal').classList.add('hidden')" class="px-4 py-2.5 border border-slate-300 rounded-xl font-bold text-slate-700 hover:bg-slate-50 cursor-pointer">Batal</button>
-            <button type="submit" id="btn-save-journal" class="px-5 py-2.5 text-white rounded-xl font-bold cursor-pointer shadow-md" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">Simpan Jurnal & Lampiran</button>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <!-- MODAL ABSEN WAJAH & LOKASI GPS GURU (DATANG & PULANG) -->
-    <div id="modal-teacher-face-att" class="hidden fixed inset-0 bg-black/70 backdrop-blur-xs z-[1000003] flex items-center justify-center p-3 sm:p-4 no-print">
-      <div class="bg-white max-w-md w-full rounded-3xl flex flex-col max-h-[90dvh] overflow-hidden shadow-2xl border border-slate-200">
-        <div class="flex items-center justify-between px-5 pt-4 pb-2.5 border-b border-slate-100 shrink-0">
-          <div>
-            <h3 id="tc-face-modal-title" class="font-black text-base text-slate-900">🤳 Absen Guru (GPS + Kunci HP + Selfie)</h3>
-            <p id="tc-face-modal-sub" class="text-[11px] text-slate-500">Verifikasi radius GPS sekolah, kunci perangkat HP & foto selfie bukti</p>
-          </div>
-          <button type="button" onclick="window.closeTeacherFaceModal()" class="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-xl text-xs font-bold cursor-pointer">✕ Tutup</button>
-        </div>
-
-        <div class="flex-1 overflow-y-auto px-5 py-3.5 space-y-3 text-xs">
-          <div id="tc-face-teacher-select-wrap" class="hidden">
-            <label class="font-bold block mb-1 text-slate-700">Pilih Guru / PTK *</label>
-            <select id="tc-face-teacher-select" onchange="window.updateTeacherDeviceStatusUI(this.value)" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white"></select>
-          </div>
-
-          <div id="tc-gps-status-box" class="p-3 rounded-2xl border bg-slate-50 border-slate-200 space-y-1">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-slate-700">📍 Status Lokasi GPS:</span>
-              <button type="button" onclick="window.refreshTeacherGpsLocation()" class="px-2 py-0.5 bg-purple-100 text-purple-800 rounded-lg font-bold text-[10px] cursor-pointer">🔄 Perbarui GPS</button>
-            </div>
-            <div id="tc-gps-detail" class="text-[11px] text-slate-600 font-medium">Mendeteksi koordinat lokasi Anda...</div>
-          </div>
-
-          <div id="tc-device-status-box" class="p-3 rounded-2xl border bg-purple-50/70 border-purple-200 space-y-1">
-            <div class="flex items-center justify-between">
-              <span class="font-bold text-purple-900">📱 Status Kunci Perangkat (HP):</span>
-              <span id="tc-device-id-badge" class="px-2 py-0.5 bg-white text-purple-800 border border-purple-200 rounded-lg font-mono font-bold text-[10px]">-</span>
-            </div>
-            <div id="tc-device-detail" class="text-[11px] text-slate-600 font-medium">Memeriksa identitas perangkat...</div>
-          </div>
-
-          <div class="relative rounded-2xl overflow-hidden bg-slate-900 border border-slate-300 aspect-[4/3] flex items-center justify-center">
-            <video id="tc-face-video" autoplay playsinline muted class="w-full h-full object-cover" style="transform: scaleX(-1);"></video>
-            <img id="tc-face-preview-img" alt="Swafoto Bukti Guru" class="hidden w-full h-full object-cover" />
-            <div class="absolute inset-0 pointer-events-none flex items-center justify-center">
-              <div class="w-40 h-48 rounded-full border-2 border-dashed border-emerald-400/80 shadow-[0_0_0_9999px_rgba(15,23,42,0.28)]"></div>
-            </div>
-          </div>
-
-          <div id="tc-face-hint" class="text-[11px] text-center font-semibold text-slate-600">
-            Ambil foto selfie bukti kehadiran (tanpa AI) — foto otomatis distempel waktu, jarak GPS & ID perangkat.
-          </div>
-        </div>
-
-        <div class="shrink-0 bg-white px-5 py-3 border-t border-slate-200 flex gap-2">
-          <button type="button" id="btn-tc-capture-face" onclick="window.captureTeacherFaceSnap()" class="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl font-bold text-xs cursor-pointer shadow-xs">📸 Ambil Foto Selfie</button>
-          <button type="button" id="btn-tc-submit-face" onclick="window.submitTeacherFaceAttendance()" class="flex-1 py-2.5 text-white rounded-xl font-bold text-xs cursor-pointer shadow-md" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">✅ Kirim Absen</button>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="document.getElementById('modal-bulk-password-confirm').classList.add('hidden')" class="flex-1 py-2.5 border border-slate-300 rounded-xl font-bold text-xs text-slate-700 hover:bg-slate-50 cursor-pointer">Batal</button>
+          <button type="button" id="btn-confirm-bulk-pass" onclick="window.executeConfirmedBulkPassword()" class="flex-1 py-2.5 text-white rounded-xl font-bold text-xs cursor-pointer shadow-sm" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">Ya, Set 112233</button>
         </div>
       </div>
     </div>
@@ -430,6 +347,103 @@
           <div class="flex justify-end gap-2 pt-1">
             <button type="button" onclick="document.getElementById('modal-teacher-dl').classList.add('hidden')" class="px-4 py-2 border rounded-xl font-bold cursor-pointer">Batal</button>
             <button type="submit" class="px-5 py-2 text-white rounded-xl font-bold cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #059669, #047857);">✅ Simpan Dinas Luar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL ABSEN SELFIE + GPS RADIUS + KUNCI PERANGKAT GURU (TANPA AI) -->
+    <div id="modal-teacher-face-att" class="hidden fixed inset-0 bg-black/65 backdrop-blur-xs z-[1000003] flex items-center justify-center p-4 no-print">
+      <div class="bg-white max-w-md w-full rounded-3xl p-5 sm:p-6 space-y-3.5 max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 text-xs">
+        <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+          <div>
+            <h3 id="tc-face-modal-title" class="font-black text-base text-slate-900">🟢 Absen Datang (GPS + Kunci HP + Selfie)</h3>
+            <p id="tc-face-modal-sub" class="text-[11px] text-slate-500 mt-0.5">Foto selfie bukti otomatis berstempel waktu &amp; lokasi</p>
+          </div>
+          <button type="button" onclick="window.closeTeacherFaceModal()" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded-xl font-bold cursor-pointer">✕</button>
+        </div>
+
+        <div id="tc-face-teacher-select-wrap">
+          <label class="font-bold block mb-1 text-slate-700">Pilih Guru / PTK *</label>
+          <select id="tc-face-teacher-select" onchange="window.updateTeacherDeviceStatusUI(this.value)" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white"></select>
+        </div>
+
+        <div id="tc-device-status-box" class="p-3 rounded-2xl border bg-purple-50 border-purple-200 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="font-black text-[11px] text-slate-800">📱 Status Kunci Perangkat (Device Binding)</span>
+            <span id="tc-device-id-badge" class="px-2 py-0.5 rounded-md bg-white border border-purple-200 font-mono font-bold text-[10px] text-purple-800">HP-00000000</span>
+          </div>
+          <div id="tc-device-detail" class="text-[11px] text-slate-700">Memeriksa identitas perangkat...</div>
+        </div>
+
+        <div id="tc-gps-status-box" class="p-3 rounded-2xl border bg-slate-50 border-slate-200 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="font-black text-[11px] text-slate-800">📍 Validasi Lokasi GPS Sekolah</span>
+            <button type="button" onclick="window.refreshTeacherGpsLocation()" class="px-2 py-0.5 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg text-[10px] font-bold cursor-pointer">🔄 Perbarui GPS</button>
+          </div>
+          <div id="tc-gps-detail" class="text-[11px] text-slate-600">Mendeteksi lokasi GPS...</div>
+        </div>
+
+        <div class="space-y-2 text-center">
+          <div class="relative w-full h-52 bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center border border-slate-300">
+            <video id="tc-face-video" autoplay playsinline muted class="w-full h-full object-cover" style="transform: scaleX(-1);"></video>
+            <img id="tc-face-preview-img" src="" alt="Preview Selfie Guru" class="hidden w-full h-full object-cover" />
+          </div>
+          <p id="tc-face-hint" class="text-[11px] text-slate-500">Pastikan wajah terlihat jelas lalu klik tombol ambil foto selfie di bawah.</p>
+          <button type="button" onclick="window.captureTeacherFaceSnap()" class="w-full py-2.5 bg-amber-400 hover:bg-amber-500 text-slate-950 font-black rounded-xl text-xs cursor-pointer shadow-xs">
+            📸 Ambil Foto Selfie Bukti
+          </button>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="window.closeTeacherFaceModal()" class="px-4 py-2.5 border border-slate-300 rounded-xl font-bold text-slate-700 cursor-pointer">Batal</button>
+          <button type="button" onclick="window.submitTeacherFaceAttendance()" class="px-5 py-2.5 text-white rounded-xl font-bold cursor-pointer shadow-md" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">
+            ✅ Simpan Presensi Guru
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL CATAT JURNAL 7 KEBIASAAN ANAK INDONESIA HEBAT -->
+    <div id="modal-add-journal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-[1000003] flex items-center justify-center p-4 no-print">
+      <div class="bg-white max-w-md w-full rounded-3xl p-6 space-y-4 max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 text-xs">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+          <h3 class="font-black text-base text-slate-900">📖 Catat Jurnal Kebiasaan Baik</h3>
+          <button type="button" onclick="document.getElementById('modal-add-journal').classList.add('hidden')" class="px-2.5 py-1 bg-slate-100 rounded-xl font-bold cursor-pointer">✕</button>
+        </div>
+        <form onsubmit="window.saveJournal(event)" class="space-y-3">
+          <div id="jr-student-wrapper">
+            <label class="font-bold block mb-1 text-slate-700">Pilih Peserta Didik *</label>
+            <select id="jr-student" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white"></select>
+          </div>
+          <div>
+            <label class="font-bold block mb-1 text-slate-700">Kategori 7 Kebiasaan *</label>
+            <select id="jr-category" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white">
+              <option value="Bangun Pagi">Bangun Pagi</option>
+              <option value="Beribadah">Beribadah</option>
+              <option value="Berolahraga">Berolahraga</option>
+              <option value="Makan Sehat dan Bergizi">Makan Sehat dan Bergizi</option>
+              <option value="Gemar Belajar">Gemar Belajar</option>
+              <option value="Bermasyarakat">Bermasyarakat</option>
+              <option value="Tidur Cepat">Tidur Cepat</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-bold block mb-1 text-slate-700">Judul Kegiatan *</label>
+            <input type="text" id="jr-title" required placeholder="Contoh: Bangun pukul 04.45 WIB & Salat Subuh" class="w-full p-2.5 border border-slate-300 rounded-xl" />
+          </div>
+          <div>
+            <label class="font-bold block mb-1 text-slate-700">Cerita / Uraian Singkat *</label>
+            <textarea id="jr-desc" rows="3" required placeholder="Tuliskan aktivitas positif yang dilakukan..." class="w-full p-2.5 border border-slate-300 rounded-xl"></textarea>
+          </div>
+          <div>
+            <label class="font-bold block mb-1 text-slate-700">Lampiran Foto / Bukti (Opsional, Maks. 5MB)</label>
+            <input type="file" id="jr-attachment" accept="image/*,.pdf" onchange="window.handleJournalFileChange(event)" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-purple-50 file:text-purple-700 cursor-pointer" />
+            <div id="jr-attachment-preview" class="hidden mt-2"></div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="document.getElementById('modal-add-journal').classList.add('hidden')" class="px-4 py-2 border border-slate-300 rounded-xl font-bold cursor-pointer">Batal</button>
+            <button type="submit" id="btn-save-journal" class="px-4 py-2 text-white rounded-xl font-bold cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">Simpan Jurnal &amp; Lampiran</button>
           </div>
         </form>
       </div>
@@ -646,6 +660,8 @@
     // ============================================================================
     // KONSTANTA & KALENDER LIBUR NASIONAL INDONESIA
     // ============================================================================
+    const DEFAULT_USER_PASSWORD = '112233';
+
     const ACTIVITY_CATEGORIES = [
       'Bangun Pagi', 'Beribadah', 'Berolahraga', 'Makan Sehat dan Bergizi',
       'Gemar Belajar', 'Bermasyarakat', 'Tidur Cepat'
@@ -760,12 +776,12 @@
         { id: 'Kelas 4', name: 'Kelas 4', level: '4', teacher: 'SELLA AYU LUTFIANDI' }
       ] : [],
       teachers: IS_PREVIEW ? [
-        { id: 'T001', name: 'SELLA AYU LUTFIANDI', nip: '0545772673230302', nuptk: '054577267323030', role: 'Guru Kelas', classAssignment: 'Kelas 4', phone: '081234567888', email: 'sheilakmal26@gmail.com', password: '123456', deviceId: '' },
-        { id: 'T002', name: 'Siti Zulaikah', nip: '19910607202321201', nuptk: '993976967013014', role: 'Guru Kelas', classAssignment: 'Kelas 1', phone: '081234567888', email: 'sitizulaikah43@yahoo.com', password: '123456', deviceId: '' }
+        { id: 'T001', name: 'SELLA AYU LUTFIANDI', nip: '0545772673230302', nuptk: '054577267323030', role: 'Guru Kelas', classAssignment: 'Kelas 4', phone: '081234567888', email: 'sheilakmal26@gmail.com', password: '112233', deviceId: '' },
+        { id: 'T002', name: 'Siti Zulaikah', nip: '19910607202321201', nuptk: '993976967013014', role: 'Guru Kelas', classAssignment: 'Kelas 1', phone: '081234567888', email: 'sitizulaikah43@yahoo.com', password: '112233', deviceId: '' }
       ] : [],
       students: IS_PREVIEW ? [
-        { id: 'S101', name: 'MUHAMMAD RIZKI ADITYA', nisn: '3195240210', nis: '20506021', classId: 'Kelas 1', gender: 'Laki-laki', parentName: 'SUHARTINI', address: 'Desa/Kel. Dlanggu', password: '123456', photo: '' },
-        { id: 'S401', name: 'SAFFANA ALYA', nisn: '3163901588', nis: '20506021', classId: 'Kelas 4', gender: 'Perempuan', parentName: 'ARIF FATMAWATI', address: 'Gedongboyountung', password: '123456', photo: '' }
+        { id: 'S101', name: 'MUHAMMAD RIZKI ADITYA', nisn: '3195240210', nis: '20506021', classId: 'Kelas 1', gender: 'Laki-laki', parentName: 'SUHARTINI', address: 'Desa/Kel. Dlanggu', password: '112233', photo: '' },
+        { id: 'S401', name: 'SAFFANA ALYA', nisn: '3163901588', nis: '20506021', classId: 'Kelas 4', gender: 'Perempuan', parentName: 'ARIF FATMAWATI', address: 'Gedongboyountung', password: '112233', photo: '' }
       ] : [],
       attendanceRecords: IS_PREVIEW ? [
         { id: 'att_demo_1', studentId: 'S101', studentName: 'MUHAMMAD RIZKI ADITYA', nisn: '3195240210', classId: 'Kelas 1', date: getLocalTodayStr(), status: 'Hadir', time: '06:45', method: 'QR Scan' }
@@ -799,6 +815,7 @@
       selectedTeacherIds: [],
       teacherImportPreview: [],
       pendingBulkDeleteTarget: null,
+      pendingBulkPasswordTarget: null,
       filterAttClass: 'Semua',
       selectedAttDate: getLocalTodayStr(),
       filterRecapClass: 'Semua',
@@ -829,6 +846,9 @@
         lateThreshold: '07:00',
         endTime: '13:00',
         autoAlpaEnabled: true,
+        teacherStartTime: '06:00',
+        teacherLateThreshold: '07:00',
+        teacherEndTime: '14:00',
         schoolLat: -7.0865,
         schoolLng: 112.4165,
         radiusMeters: 100,
@@ -879,7 +899,7 @@
         classAssignment: r.class_assignment || 'Semua Kelas',
         phone: r.phone || '',
         email: r.email || '',
-        password: r.password || '123456',
+        password: (r.password && String(r.password).trim()) ? String(r.password).trim() : DEFAULT_USER_PASSWORD,
         deviceId: r.device_id || ''
       };
     }
@@ -894,7 +914,7 @@
         class_assignment: t.classAssignment || 'Semua Kelas',
         phone: t.phone || '',
         email: t.email || '',
-        password: t.password || '123456',
+        password: (t.password && String(t.password).trim()) ? String(t.password).trim() : DEFAULT_USER_PASSWORD,
         device_id: t.deviceId || ''
       };
     }
@@ -909,7 +929,7 @@
         gender: r.gender || 'Laki-laki',
         parentName: r.parent_name || '',
         address: r.address || '',
-        password: r.password || '123456',
+        password: (r.password && String(r.password).trim()) ? String(r.password).trim() : DEFAULT_USER_PASSWORD,
         photo: r.photo || ''
       };
     }
@@ -924,7 +944,7 @@
         gender: s.gender || 'Laki-laki',
         parent_name: s.parentName || '',
         address: s.address || '',
-        password: s.password || '123456',
+        password: (s.password && String(s.password).trim()) ? String(s.password).trim() : DEFAULT_USER_PASSWORD,
         photo: s.photo || ''
       };
     }
@@ -1657,11 +1677,11 @@
       } else if (type === 'Guru') {
         window.setLoginRole('AdminGuru');
         document.getElementById('login-username').value = '0545772673230302';
-        document.getElementById('login-password').value = '123456';
+        document.getElementById('login-password').value = DEFAULT_USER_PASSWORD;
       } else {
         window.setLoginRole('Siswa');
         document.getElementById('login-username').value = '3195240210';
-        document.getElementById('login-password').value = '123456';
+        document.getElementById('login-password').value = DEFAULT_USER_PASSWORD;
       }
       document.getElementById('login-form')?.requestSubmit();
     };
@@ -1784,7 +1804,7 @@
           userInput.placeholder = 'Masukkan NISN Siswa';
           userInput.value = IS_PREVIEW ? '3195240210' : '';
         }
-        if (passInput && IS_PREVIEW) passInput.value = '123456';
+        if (passInput && IS_PREVIEW) passInput.value = DEFAULT_USER_PASSWORD;
         if (hintEl) hintEl.textContent = 'Login Siswa menggunakan NISN';
       } else {
         if (userInput) {
@@ -1834,7 +1854,7 @@
           if (!foundStudent) {
             throw new Error('NISN siswa tidak ditemukan di sistem!');
           }
-          const validPass = String(foundStudent.password || '123456');
+          const validPass = (foundStudent.password && String(foundStudent.password).trim()) ? String(foundStudent.password).trim() : DEFAULT_USER_PASSWORD;
           if (password !== validPass) {
             throw new Error('Password siswa salah!');
           }
@@ -1903,7 +1923,7 @@
           if (!foundTeacher) {
             throw new Error('NIP Guru atau Email Admin tidak ditemukan!');
           }
-          const validPass = String(foundTeacher.password || '123456');
+          const validPass = (foundTeacher.password && String(foundTeacher.password).trim()) ? String(foundTeacher.password).trim() : DEFAULT_USER_PASSWORD;
           if (password !== validPass) {
             throw new Error('Password akun tidak sesuai!');
           }
@@ -2626,6 +2646,8 @@
       document.getElementById('st-gender').value = 'Laki-laki';
       document.getElementById('st-parent').value = '';
       document.getElementById('st-address').value = '';
+      const stPassEl = document.getElementById('st-password');
+      if (stPassEl) stPassEl.value = DEFAULT_USER_PASSWORD;
       window.updateStudentPhotoPreviewUI();
       modal.classList.remove('hidden');
     };
@@ -2645,6 +2667,8 @@
       document.getElementById('st-gender').value = st.gender || 'Laki-laki';
       document.getElementById('st-parent').value = st.parentName || '';
       document.getElementById('st-address').value = st.address || '';
+      const stPassEl = document.getElementById('st-password');
+      if (stPassEl) stPassEl.value = (st.password && String(st.password).trim()) ? String(st.password).trim() : DEFAULT_USER_PASSWORD;
       window.updateStudentPhotoPreviewUI();
       modal.classList.remove('hidden');
     };
@@ -2659,6 +2683,7 @@
       const gender = document.getElementById('st-gender').value;
       const parentName = document.getElementById('st-parent').value.trim();
       const address = document.getElementById('st-address').value.trim();
+      const password = (document.getElementById('st-password')?.value || '').trim() || DEFAULT_USER_PASSWORD;
       const photo = state.tempStudentPhoto || '';
 
       if (!name || !nisn) {
@@ -2675,7 +2700,7 @@
         if (editId) {
           const existing = state.students.find(s => String(s.id) === String(editId));
           if (!existing) throw new Error('Data murid tidak ditemukan.');
-          const updated = { ...existing, name, nisn, classId, gender, parentName, address, photo };
+          const updated = { ...existing, name, nisn, classId, gender, parentName, address, password, photo };
           if (!IS_PREVIEW && supabase) {
             const { error } = await supabase.from('students').upsert(mapStudentToDb(updated));
             if (error) throw new Error(error.message);
@@ -2687,7 +2712,7 @@
             throw new Error('NISN sudah terdaftar pada murid lain!');
           }
           const id = 'S' + Date.now();
-          const item = { id, name, nisn, nis: state.schoolInfo.npsn || '20506021', classId, gender, parentName, address, password: '123456', photo };
+          const item = { id, name, nisn, nis: state.schoolInfo.npsn || '20506021', classId, gender, parentName, address, password, photo };
           if (!IS_PREVIEW && supabase) {
             const { error } = await supabase.from('students').upsert(mapStudentToDb(item));
             if (error) throw new Error(error.message);
@@ -2726,13 +2751,13 @@
     window.downloadStudentTemplate = () => {
       if (typeof XLSX !== 'undefined') {
         const wsData = [
-          ["Nama Lengkap Murid", "NISN", "NIS Sekolah", "Kelas", "Jenis Kelamin", "Nama Orang Tua / Wali", "Alamat Rumah"],
-          ["BUDI SANTOSO", "3190001112", "20506021", "Kelas 1", "Laki-laki", "SITI AMINAH", "Gedongboyountung"],
-          ["SITI AISYAH PUTRI", "3190001113", "20506021", "Kelas 2", "Perempuan", "NUR HIDAYAH", "Dlanggu"]
+          ["Nama Lengkap Murid", "NISN", "NIS Sekolah", "Kelas", "Jenis Kelamin", "Nama Orang Tua / Wali", "Alamat Rumah", "Password"],
+          ["BUDI SANTOSO", "3190001112", "20506021", "Kelas 1", "Laki-laki", "SITI AMINAH", "Gedongboyountung", DEFAULT_USER_PASSWORD],
+          ["SITI AISYAH PUTRI", "3190001113", "20506021", "Kelas 2", "Perempuan", "NUR HIDAYAH", "Dlanggu", DEFAULT_USER_PASSWORD]
         ];
         const wb = XLSX.utils.book_new();
         const ws = XLSX.utils.aoa_to_sheet(wsData);
-        ws['!cols'] = [{ wch: 28 }, { wch: 15 }, { wch: 14 }, { wch: 12 }, { wch: 15 }, { wch: 24 }, { wch: 26 }];
+        ws['!cols'] = [{ wch: 28 }, { wch: 15 }, { wch: 14 }, { wch: 12 }, { wch: 15 }, { wch: 24 }, { wch: 26 }, { wch: 14 }];
         XLSX.utils.book_append_sheet(wb, ws, "Data_Murid");
         XLSX.writeFile(wb, "Template_Import_Siswa_SDN_Gedongboyountung.xlsx");
         showToast('Template Excel Siswa (.xlsx) berhasil diunduh!');
@@ -2751,6 +2776,7 @@
               <th>Jenis Kelamin</th>
               <th>Nama Orang Tua / Wali</th>
               <th>Alamat Rumah</th>
+              <th>Password</th>
             </tr>
             <tr>
               <td>BUDI SANTOSO</td>
@@ -2760,6 +2786,7 @@
               <td>Laki-laki</td>
               <td>SITI AMINAH</td>
               <td>Gedongboyountung</td>
+              <td style="mso-number-format:'\\@';">${DEFAULT_USER_PASSWORD}</td>
             </tr>
           </table>
         </body>
@@ -2793,7 +2820,7 @@
 
       // Cari baris header (bisa di baris pertama maupun baris ke-2 jika ada judul kop)
       let headerRowIdx = -1;
-      let colMap = { name: 0, nisn: 1, nis: 2, classId: 3, gender: 4, parent: 5, address: 6 };
+      let colMap = { name: 0, nisn: 1, nis: 2, classId: 3, gender: 4, parent: 5, address: 6, password: 7 };
 
       for (let r = 0; r < Math.min(rows.length, 5); r++) {
         const lowerCells = rows[r].map(c => String(c || '').toLowerCase().trim());
@@ -2808,6 +2835,7 @@
           const idxGender = lowerCells.findIndex(c => c.includes('kelamin') || c === 'l/p' || c.includes('gender') || c === 'jk');
           const idxParent = lowerCells.findIndex(c => c.includes('wali') || c.includes('orang tua') || c.includes('ortu'));
           const idxAddr = lowerCells.findIndex(c => c.includes('alamat'));
+          const idxPass = lowerCells.findIndex(c => c.includes('password') || c.includes('sandi') || c === 'pin');
           if (idxName >= 0) colMap.name = idxName;
           if (idxNisn >= 0) colMap.nisn = idxNisn;
           if (idxNis >= 0) colMap.nis = idxNis;
@@ -2815,6 +2843,7 @@
           if (idxGender >= 0) colMap.gender = idxGender;
           if (idxParent >= 0) colMap.parent = idxParent;
           if (idxAddr >= 0) colMap.address = idxAddr;
+          if (idxPass >= 0) colMap.password = idxPass;
           break;
         }
       }
@@ -2847,6 +2876,8 @@
           if (!isNaN(nVal)) rawNis = nVal.toFixed(0);
         }
 
+        const rawPass = String(cols[colMap.password] || '').replace(/['"\s<>]/g, '').trim();
+
         parsed.push({
           id: `S_IMP_${Date.now()}_${i}`,
           name,
@@ -2856,7 +2887,7 @@
           gender,
           parentName: String(cols[colMap.parent] || '').replace(/[<>]/g, '').trim(),
           address: String(cols[colMap.address] || '').replace(/[<>]/g, '').trim(),
-          password: '123456',
+          password: rawPass || DEFAULT_USER_PASSWORD,
           photo: ''
         });
       });
@@ -2954,9 +2985,9 @@
     };
 
     window.exportStudentsExcel = () => {
-      let rows = `<tr style="background:#1e3a8a;color:#fff;font-weight:bold;"><th>No</th><th>Nama Lengkap</th><th>NISN</th><th>NIS</th><th>Kelas</th><th>Jenis Kelamin</th><th>Nama Wali</th><th>Alamat</th></tr>`;
+      let rows = `<tr style="background:#1e3a8a;color:#fff;font-weight:bold;"><th>No</th><th>Nama Lengkap</th><th>NISN</th><th>NIS</th><th>Kelas</th><th>Jenis Kelamin</th><th>Nama Wali</th><th>Alamat</th><th>Password</th></tr>`;
       state.students.forEach((s, i) => {
-        rows += `<tr><td>${i+1}</td><td>${escapeHtml(s.name)}</td><td style="mso-number-format:'\\@';">${escapeHtml(s.nisn)}</td><td style="mso-number-format:'\\@';">${escapeHtml(s.nis || '20506021')}</td><td>${escapeHtml(s.classId)}</td><td>${escapeHtml(s.gender)}</td><td>${escapeHtml(s.parentName || '-')}</td><td>${escapeHtml(s.address || '-')}</td></tr>`;
+        rows += `<tr><td>${i+1}</td><td>${escapeHtml(s.name)}</td><td style="mso-number-format:'\\@';">${escapeHtml(s.nisn)}</td><td style="mso-number-format:'\\@';">${escapeHtml(s.nis || '20506021')}</td><td>${escapeHtml(s.classId)}</td><td>${escapeHtml(s.gender)}</td><td>${escapeHtml(s.parentName || '-')}</td><td>${escapeHtml(s.address || '-')}</td><td style="mso-number-format:'\\@';">${escapeHtml(s.password || DEFAULT_USER_PASSWORD)}</td></tr>`;
       });
       const blob = new Blob([`<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table border="1">${rows}</table></body></html>`], { type: 'application/vnd.ms-excel' });
       const a = document.createElement('a');
@@ -3086,6 +3117,10 @@
                     <input type="email" id="tc-email" placeholder="guru@email.com" class="w-full p-2.5 border rounded-xl" />
                   </div>
                 </div>
+                <div>
+                  <label class="font-bold block mb-1">Password Login Guru (Otomatis: 112233)</label>
+                  <input type="text" id="tc-password" value="112233" placeholder="112233" class="w-full p-2.5 border rounded-xl font-mono" />
+                </div>
                 <div class="flex justify-end gap-2 pt-2">
                   <button type="button" onclick="document.getElementById('modal-add-teacher').classList.add('hidden')" class="px-4 py-2 border rounded-xl font-bold cursor-pointer">Batal</button>
                   <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-xl font-bold cursor-pointer">Simpan</button>
@@ -3130,6 +3165,8 @@
       document.getElementById('tc-class').value = 'Kelas 1';
       document.getElementById('tc-phone').value = '';
       document.getElementById('tc-email').value = '';
+      const tcPassEl = document.getElementById('tc-password');
+      if (tcPassEl) tcPassEl.value = DEFAULT_USER_PASSWORD;
       document.getElementById('modal-add-teacher')?.classList.remove('hidden');
     };
 
@@ -3145,6 +3182,8 @@
       document.getElementById('tc-class').value = tc.classAssignment || 'Semua Kelas';
       document.getElementById('tc-phone').value = tc.phone || '';
       document.getElementById('tc-email').value = tc.email || '';
+      const tcPassEl = document.getElementById('tc-password');
+      if (tcPassEl) tcPassEl.value = (tc.password && String(tc.password).trim()) ? String(tc.password).trim() : DEFAULT_USER_PASSWORD;
       document.getElementById('modal-add-teacher')?.classList.remove('hidden');
     };
 
@@ -3158,10 +3197,11 @@
       const classAssignment = document.getElementById('tc-class').value;
       const phone = document.getElementById('tc-phone').value.trim();
       const email = document.getElementById('tc-email').value.trim();
+      const password = (document.getElementById('tc-password')?.value || '').trim() || DEFAULT_USER_PASSWORD;
 
       if (editId) {
         const existing = state.teachers.find(t => String(t.id) === String(editId));
-        const updated = { ...existing, name, nip, nuptk, role, classAssignment, phone, email };
+        const updated = { ...existing, name, nip, nuptk, role, classAssignment, phone, email, password };
         state.teachers = state.teachers.map(t => String(t.id) === String(editId) ? updated : t);
         if (!IS_PREVIEW && supabase) {
           await supabase.from('teachers').upsert(mapTeacherToDb(updated));
@@ -3169,7 +3209,7 @@
         showToast(`Data Guru ${name} berhasil diperbarui!`);
       } else {
         const id = 'T' + Date.now();
-        const item = { id, name, nip, nuptk, role, classAssignment, phone, email, password: '123456', deviceId: '' };
+        const item = { id, name, nip, nuptk, role, classAssignment, phone, email, password, deviceId: '' };
         state.teachers.push(item);
         if (!IS_PREVIEW && supabase) {
           await supabase.from('teachers').upsert(mapTeacherToDb(item));
@@ -3194,13 +3234,13 @@
     window.downloadTeacherTemplate = () => {
       if (typeof XLSX !== 'undefined') {
         const wsData = [
-          ["Nama Lengkap & Gelar", "NIP", "NUPTK", "Jabatan", "Penugasan Kelas", "No HP / WA", "Email"],
-          ["ALFIAN FIRDAUS S.Pd", "198809022023211005", "3234766667110023", "Guru Kelas", "Kelas 5", "081234567888", "alfian@sdngedong.sch.id"],
-          ["DONY RIYANTORO S.Pd", "198605062023211001", "0838764665130250", "Guru Kelas", "Kelas 6", "081234567889", "dony@sdngedong.sch.id"]
+          ["Nama Lengkap & Gelar", "NIP", "NUPTK", "Jabatan", "Penugasan Kelas", "No HP / WA", "Email", "Password"],
+          ["ALFIAN FIRDAUS S.Pd", "198809022023211005", "3234766667110023", "Guru Kelas", "Kelas 5", "081234567888", "alfian@sdngedong.sch.id", DEFAULT_USER_PASSWORD],
+          ["DONY RIYANTORO S.Pd", "198605062023211001", "0838764665130250", "Guru Kelas", "Kelas 6", "081234567889", "dony@sdngedong.sch.id", DEFAULT_USER_PASSWORD]
         ];
         const wb = XLSX.utils.book_new();
         const ws = XLSX.utils.aoa_to_sheet(wsData);
-        ws['!cols'] = [{ wch: 28 }, { wch: 22 }, { wch: 20 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 26 }];
+        ws['!cols'] = [{ wch: 28 }, { wch: 22 }, { wch: 20 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 26 }, { wch: 14 }];
         XLSX.utils.book_append_sheet(wb, ws, "Data_Guru");
         XLSX.writeFile(wb, "Template_Import_Guru_SDN_Gedongboyountung.xlsx");
         showToast('Template Excel Guru (.xlsx) berhasil diunduh!');
@@ -3219,6 +3259,7 @@
               <th>Penugasan Kelas</th>
               <th>No HP / WA</th>
               <th>Email</th>
+              <th>Password</th>
             </tr>
             <tr>
               <td>ALFIAN FIRDAUS S.Pd</td>
@@ -3228,6 +3269,7 @@
               <td>Kelas 5</td>
               <td style="mso-number-format:'\\@';">081234567888</td>
               <td>alfian@sdngedong.sch.id</td>
+              <td style="mso-number-format:'\\@';">${DEFAULT_USER_PASSWORD}</td>
             </tr>
           </table>
         </body>
@@ -3260,6 +3302,7 @@
         let classAssignment = String(cols[4] || 'Semua Kelas').trim();
         const numMatch = classAssignment.match(/([1-6])/);
         if (numMatch) classAssignment = `Kelas ${numMatch[1]}`;
+        const rawPass = String(cols[7] || '').replace(/['"\s<>]/g, '').trim();
         parsed.push({
           id: `T_IMP_${Date.now()}_${i}`,
           name,
@@ -3269,7 +3312,8 @@
           classAssignment,
           phone: String(cols[5] || '').replace(/['"\s<>]/g, '').trim(),
           email: String(cols[6] || '').trim(),
-          password: '123456'
+          password: rawPass || DEFAULT_USER_PASSWORD,
+          deviceId: ''
         });
       });
       return parsed;
@@ -5277,7 +5321,8 @@
         deviceId: ''
       };
 
-      const cfg = state.attendanceSettings || { lateThreshold: '07:00', schoolLat: -7.0865, schoolLng: 112.4165, radiusMeters: 100, enforceRadius: true, deviceBindingEnabled: true };
+      const cfg = state.attendanceSettings || { lateThreshold: '07:00', teacherLateThreshold: '07:00', schoolLat: -7.0865, schoolLng: 112.4165, radiusMeters: 100, enforceRadius: true, deviceBindingEnabled: true };
+      const teacherLateLimit = cfg.teacherLateThreshold || cfg.lateThreshold || '07:00';
       const myDeviceId = getOrCreateDeviceId();
 
       // 1. Validasi Kunci Perangkat (Device Binding) jika aktif
@@ -5336,7 +5381,7 @@
 
       let statusVal = existing?.status || 'Hadir';
       if (state.tcFaceActionType === 'in') {
-        statusVal = nowTime > (cfg.lateThreshold || '07:00') ? 'Terlambat' : 'Hadir';
+        statusVal = nowTime > teacherLateLimit ? 'Terlambat' : 'Hadir';
       }
 
       const updatedRec = {
@@ -5345,9 +5390,9 @@
         teacherName: tc.name,
         nip: tc.nip || '',
         date: activeDate,
-        checkInTime: state.tcFaceActionType === 'in' ? nowTime : (existing?.checkInTime || ''),
+        checkInTime: state.tcFaceActionType === 'in' ? nowTime : (existing?.checkInTime || nowTime),
         checkOutTime: state.tcFaceActionType === 'out' ? nowTime : (existing?.checkOutTime || ''),
-        status: statusVal,
+        status: existing?.status === 'Dinas Luar' ? 'Dinas Luar' : statusVal,
         inLat: state.tcFaceActionType === 'in' ? (gps?.lat ?? null) : (existing?.inLat ?? null),
         inLng: state.tcFaceActionType === 'in' ? (gps?.lng ?? null) : (existing?.inLng ?? null),
         inDistanceM: state.tcFaceActionType === 'in' ? distM : (existing?.inDistanceM ?? null),
@@ -5356,46 +5401,53 @@
         outLng: state.tcFaceActionType === 'out' ? (gps?.lng ?? null) : (existing?.outLng ?? null),
         outDistanceM: state.tcFaceActionType === 'out' ? distM : (existing?.outDistanceM ?? null),
         outPhoto: state.tcFaceActionType === 'out' ? state.tcFacePhotoData : (existing?.outPhoto || ''),
-        dlNote: ''
+        dlNote: existing?.dlNote || ''
       };
 
+      playBeep();
       state.teacherAttendanceRecords = [
         updatedRec,
-        ...state.teacherAttendanceRecords.filter(r => r.id !== recordId && !(String(r.teacherId) === String(tc.id) && r.date === activeDate))
+        ...state.teacherAttendanceRecords.filter(r => !(r.id === recordId || (String(r.teacherId) === String(tc.id) && r.date === activeDate)))
       ];
+      if (activeDate && activeDate.length >= 7) {
+        state.filterRecapMonthYear = activeDate.substring(0, 7);
+      }
       saveLocalCache();
-
-      playBeep();
-      window.closeTeacherFaceModal();
-      renderApp();
-      showToast(`✅ Absen ${state.tcFaceActionType === 'in' ? 'Datang' : 'Pulang'} ${tc.name} (${nowTime}) berhasil dicatat!${newlyBoundDevice ? ` (HP ${myDeviceId} terkunci)` : ''}`);
 
       if (!IS_PREVIEW && supabase) {
         try {
           await supabase.from('teacher_attendance').upsert(mapTeacherAttToDb(updatedRec));
         } catch {}
       }
+
+      window.closeTeacherFaceModal();
+      const bindNote = newlyBoundDevice ? ` • Perangkat ${myDeviceId} otomatis dikunci` : '';
+      showToast(
+        state.tcFaceActionType === 'in'
+          ? `✅ Absen Datang ${tc.name} (${nowTime} WIB • ${statusVal}${distM != null ? ` • ${distM}m` : ''}${bindNote})`
+          : `✅ Absen Pulang ${tc.name} (${nowTime} WIB${distM != null ? ` • ${distM}m` : ''})`
+      );
+      renderApp();
     };
 
     window.openTeacherDlModal = (presetTeacherId = '') => {
       const isGuru = state.currentUser?.role === 'Guru';
-      const wrapEl = document.getElementById('tc-dl-teacher-wrap');
-      const selEl = document.getElementById('tc-dl-teacher-select');
+      const wrap = document.getElementById('tc-dl-teacher-wrap');
+      const sel = document.getElementById('tc-dl-teacher-select');
       const dateEl = document.getElementById('tc-dl-date');
       const noteEl = document.getElementById('tc-dl-note');
-
-      if (wrapEl && selEl) {
-        if (isGuru) {
-          wrapEl.classList.add('hidden');
-          const matchedGuru = state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username));
-          selEl.innerHTML = `<option value="${escapeHtml(matchedGuru?.id || state.currentUser.id)}">${escapeHtml(state.currentUser.name)}</option>`;
-        } else {
-          wrapEl.classList.remove('hidden');
-          selEl.innerHTML = state.teachers.map(t => `<option value="${escapeHtml(t.id)}" ${String(t.id) === String(presetTeacherId) ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.nip || '-')})</option>`).join('');
-        }
-      }
       if (dateEl) dateEl.value = state.selectedTeacherAttDate || state.todayStr;
       if (noteEl) noteEl.value = '';
+      if (wrap && sel) {
+        if (isGuru) {
+          wrap.classList.add('hidden');
+          const matchedGuru = state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username));
+          sel.innerHTML = `<option value="${escapeHtml(matchedGuru?.id || state.currentUser.id)}">${escapeHtml(state.currentUser.name)}</option>`;
+        } else {
+          wrap.classList.remove('hidden');
+          sel.innerHTML = state.teachers.map(t => `<option value="${escapeHtml(t.id)}" ${String(t.id) === String(presetTeacherId) ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.nip || '-')})</option>`).join('');
+        }
+      }
       document.getElementById('modal-teacher-dl')?.classList.remove('hidden');
     };
 
@@ -5405,17 +5457,16 @@
       const selectedId = isGuru
         ? (state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))?.id || state.currentUser.id)
         : document.getElementById('tc-dl-teacher-select')?.value;
-
       const tc = state.teachers.find(t => String(t.id) === String(selectedId)) || {
         id: selectedId || state.currentUser.id,
         name: state.currentUser.name,
         nip: state.currentUser.username || ''
       };
-
-      const targetDate = document.getElementById('tc-dl-date')?.value || state.todayStr;
+      const targetDate = document.getElementById('tc-dl-date')?.value || state.selectedTeacherAttDate || state.todayStr;
       const dlNote = (document.getElementById('tc-dl-note')?.value || '').trim() || 'Dinas Luar';
       const nowTime = new Date().toTimeString().substring(0, 5);
       const recordId = `tatt_${targetDate}_${tc.id}`;
+      const existing = state.teacherAttendanceRecords.find(r => r.id === recordId || (String(r.teacherId) === String(tc.id) && r.date === targetDate));
 
       const dlRec = {
         id: recordId,
@@ -5423,99 +5474,142 @@
         teacherName: tc.name,
         nip: tc.nip || '',
         date: targetDate,
-        checkInTime: nowTime,
-        checkOutTime: '',
+        checkInTime: existing?.checkInTime || nowTime,
+        checkOutTime: existing?.checkOutTime || '',
         status: 'Dinas Luar',
-        inLat: null,
-        inLng: null,
-        inDistanceM: null,
-        inPhoto: '',
-        outLat: null,
-        outLng: null,
-        outDistanceM: null,
-        outPhoto: '',
+        inLat: existing?.inLat ?? null,
+        inLng: existing?.inLng ?? null,
+        inDistanceM: existing?.inDistanceM ?? null,
+        inPhoto: existing?.inPhoto || '',
+        outLat: existing?.outLat ?? null,
+        outLng: existing?.outLng ?? null,
+        outDistanceM: existing?.outDistanceM ?? null,
+        outPhoto: existing?.outPhoto || '',
         dlNote
       };
 
       state.teacherAttendanceRecords = [
         dlRec,
-        ...state.teacherAttendanceRecords.filter(r => r.id !== recordId && !(String(r.teacherId) === String(tc.id) && r.date === targetDate))
+        ...state.teacherAttendanceRecords.filter(r => !(r.id === recordId || (String(r.teacherId) === String(tc.id) && r.date === targetDate)))
       ];
+      if (targetDate && targetDate.length >= 7) {
+        state.filterRecapMonthYear = targetDate.substring(0, 7);
+      }
       saveLocalCache();
-
-      playBeep();
-      document.getElementById('modal-teacher-dl')?.classList.add('hidden');
-      renderApp();
-      showToast(`🚗 Dinas Luar ${tc.name} (${targetDate}) tercatat sebagai Hadir (DL)!`);
 
       if (!IS_PREVIEW && supabase) {
         try {
           await supabase.from('teacher_attendance').upsert(mapTeacherAttToDb(dlRec));
         } catch {}
       }
+
+      document.getElementById('modal-teacher-dl')?.classList.add('hidden');
+      showToast(`🚗 Dinas Luar untuk ${tc.name} (${targetDate}) berhasil disimpan!`);
+      renderApp();
+    };
+
+    window.saveTeacherAttendanceTimeSettings = async (e) => {
+      e.preventDefault();
+      const teacherStartTime = document.getElementById('tc-set-start')?.value || '06:00';
+      const teacherLateThreshold = document.getElementById('tc-set-late')?.value || '07:00';
+      const teacherEndTime = document.getElementById('tc-set-end')?.value || '14:00';
+
+      state.attendanceSettings = {
+        ...state.attendanceSettings,
+        teacherStartTime,
+        teacherLateThreshold,
+        teacherEndTime
+      };
+      saveLocalCache();
+
+      if (!IS_PREVIEW && supabase) {
+        try {
+          await supabase.from('settings').upsert({
+            id: 'attendance_config',
+            data: state.attendanceSettings,
+            updated_at: new Date().toISOString()
+          });
+        } catch {}
+      }
+      showToast(`Jam Presensi Guru disimpan (Masuk: ${teacherStartTime}, Batas Telat: >${teacherLateThreshold}, Pulang: ${teacherEndTime})!`);
+      renderApp();
     };
 
     function renderTeacherAttendanceView() {
-      const cfg = state.attendanceSettings || { schoolLat: -7.0865, schoolLng: 112.4165, radiusMeters: 100, enforceRadius: true, deviceBindingEnabled: true };
+      const cfg = state.attendanceSettings || { startTime: '06:00', lateThreshold: '07:00', endTime: '13:00', teacherStartTime: '06:00', teacherLateThreshold: '07:00', teacherEndTime: '14:00', schoolLat: -7.0865, schoolLng: 112.4165, radiusMeters: 100, enforceRadius: true, deviceBindingEnabled: true };
+      const tcStart = cfg.teacherStartTime || cfg.startTime || '06:00';
+      const tcLate = cfg.teacherLateThreshold || cfg.lateThreshold || '07:00';
+      const tcEnd = cfg.teacherEndTime || '14:00';
       const isGuru = state.currentUser?.role === 'Guru';
       const activeDate = state.selectedTeacherAttDate || state.todayStr;
       const bindingOn = cfg.deviceBindingEnabled !== false;
       const myDeviceId = getOrCreateDeviceId();
 
       const listTeachers = isGuru
-        ? state.teachers.filter(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))
+        ? (state.teachers.filter(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username)).length > 0
+            ? state.teachers.filter(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))
+            : [{ id: state.currentUser.id, name: state.currentUser.name, nip: state.currentUser.username || '-', role: 'Guru', deviceId: '' }])
         : state.teachers;
 
       const rows = listTeachers.length === 0
-        ? `<tr><td colspan="6" class="p-6 text-center text-slate-400 font-bold">Belum ada data guru.</td></tr>`
+        ? `<tr><td colspan="6" class="p-6 text-center text-slate-400 font-bold">Belum ada data guru / PTK.</td></tr>`
         : listTeachers.map((tc, idx) => {
-            const rec = state.teacherAttendanceRecords.find(r => (String(r.teacherId) === String(tc.id) || (tc.nip && String(r.nip) === String(tc.nip))) && r.date === activeDate);
             const safeIdJs = escapeJsStr(tc.id);
+            const rec = state.teacherAttendanceRecords.find(r =>
+              (String(r.teacherId) === String(tc.id) || (tc.nip && String(r.nip) === String(tc.nip))) &&
+              r.date === activeDate
+            );
+
+            const photoThumbHtml = (rec?.inPhoto || rec?.outPhoto)
+              ? `<div class="flex items-center justify-center gap-1">
+                  ${rec.inPhoto ? `<img src="${rec.inPhoto}" onclick="window.openTeacherPhotoZoom('${rec.inPhoto}', 'Selfie Datang — ${escapeJsStr(tc.name)} (${rec.checkInTime || '-'})')" title="Klik untuk perbesar foto datang" class="w-9 h-9 rounded-lg object-cover border border-emerald-300 cursor-pointer hover:scale-105 transition-transform" />` : ''}
+                  ${rec.outPhoto ? `<img src="${rec.outPhoto}" onclick="window.openTeacherPhotoZoom('${rec.outPhoto}', 'Selfie Pulang — ${escapeJsStr(tc.name)} (${rec.checkOutTime || '-'})')" title="Klik untuk perbesar foto pulang" class="w-9 h-9 rounded-lg object-cover border border-blue-300 cursor-pointer hover:scale-105 transition-transform" />` : ''}
+                </div>`
+              : `<span class="text-[10px] text-slate-400">-</span>`;
+
+            const deviceBadgeHtml = tc.deviceId
+              ? `<div class="flex flex-wrap items-center gap-1 mt-1">
+                  <span class="px-2 py-0.5 rounded-md bg-purple-50 text-purple-800 border border-purple-200 font-mono text-[10px] font-bold">🔒 ${escapeHtml(tc.deviceId)}</span>
+                  ${!isGuru ? `<button type="button" onclick="window.resetTeacherDeviceBinding('${safeIdJs}')" class="px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold cursor-pointer">🔓 Reset HP</button>` : ''}
+                </div>`
+              : `<span class="inline-block mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[10px] font-semibold">Belum Terkunci HP</span>`;
+
             const statusBadge = !rec
-              ? `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">Belum Absen</span>`
+              ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">Belum Absen</span>`
               : rec.status === 'Dinas Luar'
-                ? `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800">🚗 Dinas Luar (DL)</span>`
+                ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800">🚗 Dinas Luar (DL)</span>`
                 : rec.status === 'Terlambat'
-                  ? `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">⏰ Terlambat</span>`
-                  : `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">✅ Hadir</span>`;
+                  ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">⏰ Terlambat</span>`
+                  : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">✅ Hadir</span>`;
 
-            const activePhoto = rec?.outPhoto || rec?.inPhoto || '';
-            const safePhotoCaption = escapeJsStr(`${tc.name} (${activeDate})`);
-            const faceThumb = activePhoto
-              ? `<img src="${activePhoto}" alt="Selfie Bukti" onclick="window.openTeacherPhotoZoom(this.src, '${safePhotoCaption}')" title="Klik untuk memperbesar foto bukti" class="w-10 h-10 rounded-full object-cover border-2 border-purple-300 mx-auto cursor-pointer hover:scale-105 transition-transform shadow-2xs" />`
-              : `<div class="w-10 h-10 rounded-full bg-purple-100 text-purple-800 flex items-center justify-center font-bold text-[10px] mx-auto">-</div>`;
-
-            const distLabel = rec?.status === 'Dinas Luar'
-              ? `<span class="text-[10px] text-sky-700 font-semibold">${escapeHtml(rec.dlNote || 'Dinas Luar')}</span>`
-              : (rec?.inDistanceM != null ? `<span class="text-[10px] text-slate-500">Jarak: ${rec.inDistanceM}m</span>` : `<span class="text-[10px] text-slate-400">-</span>`);
-
-            const deviceBadge = tc.deviceId
-              ? `<span class="inline-block mt-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-[9px] font-bold">🔒 HP: ${escapeHtml(tc.deviceId)}</span>`
-              : `<span class="inline-block mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[9px] font-semibold">🔓 HP Belum Terkunci</span>`;
+            const distInfo = !rec
+              ? ''
+              : rec.status === 'Dinas Luar'
+                ? `<div class="text-[10px] text-sky-700 font-medium mt-0.5">${escapeHtml(rec.dlNote || 'Dinas Luar')}</div>`
+                : `<div class="text-[10px] text-slate-500 font-mono mt-0.5">GPS: ${rec.inDistanceM != null ? rec.inDistanceM + 'm' : '-'}${rec.outDistanceM != null ? ' / ' + rec.outDistanceM + 'm' : ''}</div>`;
 
             return `
               <tr class="border-b border-slate-100 hover:bg-slate-50">
                 <td class="p-3">${idx + 1}</td>
-                <td class="p-3">${faceThumb}</td>
+                <td class="p-3 text-center">${photoThumbHtml}</td>
                 <td class="p-3">
                   <div class="font-bold text-slate-900">${escapeHtml(tc.name)}</div>
-                  <div class="text-[10px] text-slate-500 font-mono">NIP: ${escapeHtml(tc.nip || '-')}</div>
-                  <div>${deviceBadge}</div>
+                  <div class="text-[10px] font-mono text-slate-500">NIP: ${escapeHtml(tc.nip || '-')}</div>
+                  ${deviceBadgeHtml}
                 </td>
-                <td class="p-3 font-mono text-[11px]">
-                  <div>🟢 Datang: <b>${rec?.checkInTime || '--:--'}</b></div>
-                  <div>🔵 Pulang: <b>${rec?.checkOutTime || '--:--'}</b></div>
+                <td class="p-3 font-mono text-xs">
+                  <div>Datang: <b class="text-emerald-700">${escapeHtml(rec?.checkInTime || '--:--')}</b></div>
+                  <div>Pulang: <b class="text-blue-700">${escapeHtml(rec?.checkOutTime || '--:--')}</b></div>
                 </td>
                 <td class="p-3">
-                  <div>${statusBadge}</div>
-                  <div class="mt-0.5">${distLabel}</div>
+                  ${statusBadge}
+                  ${distInfo}
                 </td>
                 <td class="p-3 text-center">
-                  <div class="flex flex-wrap justify-center gap-1">
-                    <button type="button" onclick="window.openTeacherFaceModal('in', '${safeIdJs}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold cursor-pointer">Datang</button>
-                    <button type="button" onclick="window.openTeacherFaceModal('out', '${safeIdJs}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[10px] font-bold cursor-pointer">Pulang</button>
-                    <button type="button" onclick="window.openTeacherDlModal('${safeIdJs}')" class="px-2.5 py-1 bg-sky-100 hover:bg-sky-200 text-sky-900 rounded-lg text-[10px] font-bold cursor-pointer">Dinas Luar</button>
-                    ${!isGuru && tc.deviceId ? `<button type="button" onclick="window.resetTeacherDeviceBinding('${safeIdJs}')" title="Reset kunci perangkat jika guru ganti HP" class="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-lg text-[10px] font-bold cursor-pointer">🔓 Reset HP</button>` : ''}
+                  <div class="flex flex-wrap items-center justify-center gap-1">
+                    <button type="button" onclick="window.openTeacherFaceModal('in', '${safeIdJs}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[10px] cursor-pointer">🟢 Datang</button>
+                    <button type="button" onclick="window.openTeacherFaceModal('out', '${safeIdJs}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-[10px] cursor-pointer">🔵 Pulang</button>
+                    <button type="button" onclick="window.openTeacherDlModal('${safeIdJs}')" class="px-2.5 py-1 bg-sky-100 hover:bg-sky-200 text-sky-900 rounded-lg font-bold text-[10px] cursor-pointer">🚗 DL</button>
                   </div>
                 </td>
               </tr>
@@ -5524,27 +5618,53 @@
 
       return `
         <div class="space-y-4">
-          <div class="glass-surface p-5 rounded-3xl flex flex-wrap items-center justify-between gap-3">
+          <div class="glass-surface p-5 rounded-3xl flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
               <h3 class="font-black text-base text-slate-900">🤳 Presensi Guru (GPS Radius + Kunci HP + Selfie Bukti)</h3>
               <p class="text-xs text-slate-500">
-                Radius sekolah: <b>${cfg.radiusMeters || 100}m</b> • Kunci Perangkat: <b>${bindingOn ? 'AKTIF (1 Akun = 1 HP)' : 'NONAKTIF'}</b> • ID HP Anda: <span class="font-mono font-bold text-purple-700">${myDeviceId}</span>
+                Jam Guru: <b>${tcStart}–${tcLate} WIB</b> (Telat &gt; <b>${tcLate}</b>, Pulang: <b>${tcEnd}</b>) • Radius: <b>${cfg.radiusMeters || 100}m</b> • Kunci HP: <b>${bindingOn ? 'AKTIF' : 'OFF'}</b> • ID HP Anda: <span class="font-mono font-bold text-purple-700">${myDeviceId}</span>
               </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <input type="date" value="${activeDate}" onchange="window.updateTeacherAttDate(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-white" />
               ${!isGuru ? `
-                <button type="button" onclick="window.toggleDeviceBindingMode()" class="px-3 py-2 rounded-xl text-xs font-bold cursor-pointer border ${bindingOn ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-slate-100 text-slate-600 border-slate-300'}">
+                <button type="button" onclick="window.toggleDeviceBindingMode()" class="px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer ${bindingOn ? 'bg-purple-100 text-purple-900 border-purple-300' : 'bg-slate-100 text-slate-700 border-slate-300'}">
                   ${bindingOn ? '🔒 Kunci HP: ON' : '🔓 Kunci HP: OFF'}
                 </button>
               ` : ''}
-              <input type="date" value="${activeDate}" onchange="window.updateTeacherAttDate(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-white" />
-              <button type="button" onclick="window.openTeacherFaceModal('in')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs">🟢 Absen Datang (Selfie)</button>
-              <button type="button" onclick="window.openTeacherFaceModal('out')" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs">🔵 Absen Pulang (Selfie)</button>
-              <button type="button" onclick="window.openTeacherDlModal()" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs">🚗 Dinas Luar (DL)</button>
+              <button type="button" onclick="window.openTeacherFaceModal('in')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs">🟢 Absen Datang</button>
+              <button type="button" onclick="window.openTeacherFaceModal('out')" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs">🔵 Absen Pulang</button>
+              <button type="button" onclick="window.openTeacherDlModal()" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs">🚗 Dinas Luar</button>
             </div>
           </div>
 
           ${!isGuru ? `
+            <div class="bg-purple-50/80 p-4 rounded-2xl border border-purple-200 space-y-2.5 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-black text-purple-950">⏰ Pengaturan Jam Masuk, Batas Terlambat &amp; Jam Pulang Guru (Terpisah dari Murid)</span>
+                <span class="text-[11px] text-purple-800 font-semibold">Berlaku otomatis untuk status Hadir / Terlambat Guru</span>
+              </div>
+              <form onsubmit="window.saveTeacherAttendanceTimeSettings(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
+                <div class="bg-white p-2.5 rounded-xl border border-purple-200">
+                  <label class="text-[10px] font-bold text-slate-500 block mb-1">🟢 Jam Mulai Masuk Guru</label>
+                  <input type="time" id="tc-set-start" value="${tcStart}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
+                </div>
+                <div class="bg-white p-2.5 rounded-xl border border-amber-300">
+                  <label class="text-[10px] font-bold text-amber-800 block mb-1">🟡 Batas Tepat Waktu (Mulai Telat)</label>
+                  <input type="time" id="tc-set-late" value="${tcLate}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
+                </div>
+                <div class="bg-white p-2.5 rounded-xl border border-blue-300">
+                  <label class="text-[10px] font-bold text-blue-800 block mb-1">🔵 Jam Pulang Guru</label>
+                  <input type="time" id="tc-set-end" value="${tcEnd}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
+                </div>
+                <div>
+                  <button type="submit" class="w-full py-3 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">
+                    💾 Simpan Jam Guru
+                  </button>
+                </div>
+              </form>
+            </div>
+
             <div class="glass-surface p-4 rounded-2xl space-y-2.5 text-xs">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <span class="font-black text-purple-950">📍 Pengaturan Titik Koordinat & Radius Lokasi Sekolah</span>
@@ -6154,23 +6274,70 @@
     window.updateCredRoleFilter = (v) => { state.filterCredRole = v; renderApp(); };
     window.updateCredSearch = (v) => { state.filterCredSearch = v; renderApp(); };
 
+    window.openBulkPasswordConfirm = (targetType) => {
+      state.pendingBulkPasswordTarget = targetType;
+      const label = targetType === 'teacher' ? 'Guru' : 'Murid';
+      const titleEl = document.getElementById('bulk-pass-title');
+      const descEl = document.getElementById('bulk-pass-desc');
+      if (titleEl) titleEl.textContent = `Atur Semua Password ${label} ke ${DEFAULT_USER_PASSWORD}?`;
+      if (descEl) descEl.textContent = `Seluruh akun ${label} akan langsung diisi password ${DEFAULT_USER_PASSWORD} tanpa perlu input ulang satu per satu.`;
+      document.getElementById('modal-bulk-password-confirm')?.classList.remove('hidden');
+    };
+
+    window.executeConfirmedBulkPassword = async () => {
+      const targetType = state.pendingBulkPasswordTarget;
+      if (!targetType) return;
+      const label = targetType === 'teacher' ? 'Guru' : 'Murid';
+      const btn = document.getElementById('btn-confirm-bulk-pass');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Memproses...'; }
+
+      try {
+        if (targetType === 'teacher') {
+          state.teachers = state.teachers.map(t => ({ ...t, password: DEFAULT_USER_PASSWORD }));
+          saveLocalCache();
+          if (!IS_PREVIEW && supabase && state.teachers.length > 0) {
+            const { error } = await supabase
+              .from('teachers')
+              .upsert(state.teachers.map(mapTeacherToDb));
+            if (error) throw new Error(error.message);
+          }
+        } else {
+          state.students = state.students.map(s => ({ ...s, password: DEFAULT_USER_PASSWORD }));
+          saveLocalCache();
+          if (!IS_PREVIEW && supabase && state.students.length > 0) {
+            const { error } = await supabase
+              .from('students')
+              .upsert(state.students.map(mapStudentToDb));
+            if (error) throw new Error(error.message);
+          }
+        }
+        document.getElementById('modal-bulk-password-confirm')?.classList.add('hidden');
+        state.pendingBulkPasswordTarget = null;
+        showToast(`Semua password ${label} berhasil diatur ke ${DEFAULT_USER_PASSWORD}!`);
+        renderApp();
+      } catch (err) {
+        showToast(`Gagal memperbarui password massal: ${err?.message || 'Error database'}`, 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Ya, Set 112233'; }
+      }
+    };
+
     window.updateAccountPassword = async (type, id, newPass) => {
-      const cleanPass = String(newPass || '').trim();
-      if (!cleanPass) return showToast('Password tidak boleh kosong!', 'error');
+      const cleanPass = String(newPass || '').trim() || DEFAULT_USER_PASSWORD;
       if (type === 'Guru') {
         const tc = state.teachers.find(t => String(t.id) === String(id));
         if (!tc) return;
         const updated = { ...tc, password: cleanPass };
         state.teachers = state.teachers.map(t => String(t.id) === String(id) ? updated : t);
         if (!IS_PREVIEW && supabase) await supabase.from('teachers').upsert(mapTeacherToDb(updated));
-        showToast(`Password akun Guru ${tc.name} diperbarui!`);
+        showToast(`Password akun Guru ${tc.name} disimpan (${cleanPass})!`);
       } else {
         const st = state.students.find(s => String(s.id) === String(id));
         if (!st) return;
         const updated = { ...st, password: cleanPass };
         state.students = state.students.map(s => String(s.id) === String(id) ? updated : s);
         if (!IS_PREVIEW && supabase) await supabase.from('students').upsert(mapStudentToDb(updated));
-        showToast(`Password akun Siswa ${st.name} diperbarui!`);
+        showToast(`Password akun Siswa ${st.name} disimpan (${cleanPass})!`);
       }
       saveLocalCache();
       renderApp();
@@ -6180,12 +6347,12 @@
       const q = state.filterCredSearch.toLowerCase();
       const teacherRows = (state.filterCredRole === 'Semua' || state.filterCredRole === 'Guru')
         ? state.teachers.filter(t => !q || String(t.name || '').toLowerCase().includes(q) || String(t.nip || '').includes(q)).map(t => ({
-            type: 'Guru', id: t.id, name: t.name, username: t.nip || '-', sub: t.classAssignment || '-', password: t.password || '123456'
+            type: 'Guru', id: t.id, name: t.name, username: t.nip || '-', sub: t.classAssignment || '-', password: (t.password && String(t.password).trim()) ? String(t.password).trim() : DEFAULT_USER_PASSWORD
           }))
         : [];
       const studentRows = (state.filterCredRole === 'Semua' || state.filterCredRole === 'Siswa')
         ? state.students.filter(s => !q || String(s.name || '').toLowerCase().includes(q) || String(s.nisn || '').includes(q)).map(s => ({
-            type: 'Siswa', id: s.id, name: s.name, username: s.nisn || '-', sub: s.classId || '-', password: s.password || '123456'
+            type: 'Siswa', id: s.id, name: s.name, username: s.nisn || '-', sub: s.classId || '-', password: (s.password && String(s.password).trim()) ? String(s.password).trim() : DEFAULT_USER_PASSWORD
           }))
         : [];
       const combined = [...teacherRows, ...studentRows];
@@ -6213,6 +6380,23 @@
 
       return `
         <div class="space-y-4">
+          <div class="bg-purple-50 border border-purple-200 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <div class="text-xs text-purple-950 space-y-1">
+              <p class="font-black text-sm">3 Cara Mengatur Password Guru &amp; Murid (Terisi Otomatis: <span class="font-mono bg-white px-2 py-0.5 rounded border border-purple-300 text-purple-800">112233</span>)</p>
+              <p>1. <b>Menu Akun Login:</b> Kolom sandi otomatis terisi <b>112233</b> (ubah per baris atau gunakan tombol isi massal di samping).</p>
+              <p>2. <b>Menu Data Guru / Data Murid:</b> Saat tambah atau edit data, kolom password otomatis terisi <b>112233</b>.</p>
+              <p>3. <b>Impor Excel (.xlsx):</b> Gunakan kolom <code>Password</code> pada template Excel (otomatis terisi <b>112233</b>).</p>
+            </div>
+            <div class="flex flex-wrap gap-2 shrink-0">
+              <button type="button" onclick="window.openBulkPasswordConfirm('teacher')" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer">
+                🔑 Set Semua Guru: 112233
+              </button>
+              <button type="button" onclick="window.openBulkPasswordConfirm('student')" class="px-3.5 py-2 bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer">
+                🔑 Set Semua Murid: 112233
+              </button>
+            </div>
+          </div>
+
           <div class="glass-surface p-4 rounded-2xl flex flex-wrap justify-between items-center gap-3">
             <h3 class="font-black text-sm text-slate-900">🔑 Manajemen Akun Login Guru & Siswa</h3>
             <div class="flex flex-wrap items-center gap-2">
