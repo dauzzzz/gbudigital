@@ -5597,6 +5597,70 @@
     window.updateRecapPeriod = (v) => { state.filterRecapPeriod = v; renderApp(); };
     window.updateRecapMonthYear = (v) => { if (v) { state.filterRecapMonthYear = v; renderApp(); } };
 
+    window.downloadTeacherRecapExcel = () => {
+      const monthStr = state.filterRecapMonthYear || state.todayStr.substring(0, 7);
+      const isGuru = state.currentUser?.role === 'Guru';
+      const list = isGuru
+        ? state.teachers.filter(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))
+        : state.teachers;
+
+      const parts = monthStr.split('-');
+      const year = parseInt(parts[0], 10) || 2026;
+      const month = parseInt(parts[1], 10) || 12;
+      const daysInMonth = new Date(year, month, 0).getDate();
+
+      let headerDays = '';
+      for (let d = 1; d <= daysInMonth; d++) {
+        headerDays += `<th>${d}</th>`;
+      }
+
+      let rows = `<tr><th colspan="${daysInMonth + 7}" style="background:#1e3a8a;color:#fff;font-size:14px;">REKAP PRESENSI GURU (JAM DATANG &amp; PULANG) PERIODE ${monthStr} - ${escapeHtml((state.schoolInfo.name || 'SDN GEDONGBOYOUNTUNG').toUpperCase())}</th></tr>`;
+      rows += `<tr style="background:#e2e8f0;font-weight:bold;"><th>No</th><th>Nama Guru / PTK</th><th>NIP</th><th>Ket</th>${headerDays}<th>H</th><th>T</th><th>DL</th></tr>`;
+
+      list.forEach((tc, idx) => {
+        const recs = state.teacherAttendanceRecords.filter(r =>
+          (String(r.teacherId) === String(tc.id) || (tc.nip && String(r.nip) === String(tc.nip))) &&
+          String(r.date || '').startsWith(monthStr)
+        );
+        const h = recs.filter(r => r.status === 'Hadir').length;
+        const t = recs.filter(r => r.status === 'Terlambat').length;
+        const dl = recs.filter(r => r.status === 'Dinas Luar').length;
+
+        let inCells = '';
+        let outCells = '';
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const hol = window.getHolidayInfo(dateKey);
+          const rec = recs.find(r => r.date === dateKey);
+          if (rec) {
+            if (rec.status === 'Dinas Luar') {
+              inCells += `<td>DL</td>`;
+              outCells += `<td>DL</td>`;
+            } else {
+              inCells += `<td style="mso-number-format:'\\@';">${escapeHtml(rec.checkInTime || '-')}</td>`;
+              outCells += `<td style="mso-number-format:'\\@';">${escapeHtml(rec.checkOutTime || '-')}</td>`;
+            }
+          } else if (hol) {
+            inCells += `<td style="color:#be123c;">L</td>`;
+            outCells += `<td style="color:#be123c;">L</td>`;
+          } else {
+            inCells += `<td></td>`;
+            outCells += `<td></td>`;
+          }
+        }
+
+        rows += `<tr><td rowspan="2">${idx + 1}</td><td rowspan="2">${escapeHtml(tc.name)}</td><td rowspan="2" style="mso-number-format:'\\@';">${escapeHtml(tc.nip || '-')}</td><td>Datang</td>${inCells}<td rowspan="2">${h}</td><td rowspan="2">${t}</td><td rowspan="2">${dl}</td></tr>`;
+        rows += `<tr><td>Pulang</td>${outCells}</tr>`;
+      });
+
+      const blob = new Blob([`<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table border="1">${rows}</table></body></html>`], { type: 'application/vnd.ms-excel' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Rekap_Presensi_Guru_${monthStr}.xls`;
+      a.click();
+      showToast(`Rekap Presensi Guru periode ${monthStr} berhasil diunduh!`);
+    };
+
     function renderTeacherRecapSubView() {
       const monthStr = state.filterRecapMonthYear || state.todayStr.substring(0, 7);
       const isGuru = state.currentUser?.role === 'Guru';
@@ -5604,31 +5668,200 @@
         ? state.teachers.filter(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))
         : state.teachers;
 
-      const rows = list.length === 0
-        ? `<tr><td colspan="7" class="p-6 text-center text-slate-400 font-bold">Belum ada data guru.</td></tr>`
-        : list.map((tc, idx) => {
-            const recs = state.teacherAttendanceRecords.filter(r =>
-              (String(r.teacherId) === String(tc.id) || (tc.nip && String(r.nip) === String(tc.nip))) &&
-              String(r.date || '').startsWith(monthStr)
-            );
-            const h = recs.filter(r => r.status === 'Hadir').length;
-            const t = recs.filter(r => r.status === 'Terlambat').length;
-            const dl = recs.filter(r => r.status === 'Dinas Luar').length;
-            const totalPulang = recs.filter(r => r.checkOutTime).length;
-            return `
-              <tr class="text-center">
-                <td class="border border-slate-600 p-2">${idx + 1}</td>
-                <td class="border border-slate-600 p-2 text-left font-bold">${escapeHtml(tc.name)}</td>
-                <td class="border border-slate-600 p-2 font-mono">${escapeHtml(tc.nip || '-')}</td>
-                <td class="border border-slate-600 p-2 font-bold text-emerald-700">${h}</td>
-                <td class="border border-slate-600 p-2 font-bold text-amber-700">${t}</td>
-                <td class="border border-slate-600 p-2 font-bold text-sky-700">${dl}</td>
-                <td class="border border-slate-600 p-2 font-bold text-blue-700">${totalPulang}</td>
-              </tr>
-            `;
-          }).join('');
+      const parts = monthStr.split('-');
+      const year = parseInt(parts[0], 10) || 2026;
+      const month = parseInt(parts[1], 10) || 12;
+      const daysInMonth = new Date(year, month, 0).getDate();
+
+      const monthNames = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+      const monthNameStr = monthNames[month] || monthStr;
+
+      const todayParts = String(state.todayStr || '').split('-');
+      const formattedSignatureDate = todayParts.length === 3
+        ? `${parseInt(todayParts[2], 10)} ${monthNames[parseInt(todayParts[1], 10)] || todayParts[1]} ${todayParts[0]}`
+        : state.todayStr;
 
       const currentRecapSet = state.printSettings.recap || { paper: 'F4', orientation: 'landscape' };
+      const isDetailMode = state.filterRecapType !== 'Rekap Jumlah';
+
+      let tableContentHtml = '';
+
+      if (isDetailMode) {
+        let headerDaysHtml = '';
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const isHol = window.getHolidayInfo(dateKey);
+          headerDaysHtml += `<th class="border border-slate-600 p-0.5 text-[7pt] ${isHol ? 'bg-rose-100 text-rose-700' : ''}" title="${escapeHtml(isHol ? isHol.name : '')}">${d}</th>`;
+        }
+
+        const dailyTeacherRows = list.length === 0
+          ? `<tr><td colspan="${daysInMonth + 6}" class="p-6 text-center text-slate-400 font-bold">Belum ada data guru.</td></tr>`
+          : list.map((tc, idx) => {
+              const recs = state.teacherAttendanceRecords.filter(r =>
+                (String(r.teacherId) === String(tc.id) || (tc.nip && String(r.nip) === String(tc.nip))) &&
+                String(r.date || '').startsWith(monthStr)
+              );
+              const countH = recs.filter(r => r.status === 'Hadir').length;
+              const countT = recs.filter(r => r.status === 'Terlambat').length;
+              const countDL = recs.filter(r => r.status === 'Dinas Luar').length;
+
+              let inDayCells = '';
+              let outDayCells = '';
+
+              for (let d = 1; d <= daysInMonth; d++) {
+                const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const holInfo = window.getHolidayInfo(dateKey);
+                const rec = recs.find(r => r.date === dateKey);
+
+                if (rec) {
+                  if (rec.status === 'Dinas Luar') {
+                    inDayCells += `<td class="border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-sky-700 bg-sky-50/70" title="${escapeHtml(rec.dlNote || 'Dinas Luar')}">DL</td>`;
+                    outDayCells += `<td class="border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-sky-700 bg-sky-50/70">DL</td>`;
+                  } else {
+                    const inCls = rec.status === 'Terlambat' ? 'text-amber-700 bg-amber-50/70' : 'text-emerald-700 bg-emerald-50/40';
+                    const outCls = rec.checkOutTime ? 'text-blue-700 bg-blue-50/40' : 'text-slate-300';
+                    inDayCells += `<td class="border border-slate-600 p-0.5 text-center font-mono font-bold text-[6pt] ${inCls}">${escapeHtml(rec.checkInTime || '-')}</td>`;
+                    outDayCells += `<td class="border border-slate-600 p-0.5 text-center font-mono font-bold text-[6pt] ${outCls}">${escapeHtml(rec.checkOutTime || '-')}</td>`;
+                  }
+                } else if (holInfo) {
+                  inDayCells += `<td class="border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-rose-600 bg-rose-50/60" title="${escapeHtml(holInfo.name)}">L</td>`;
+                  outDayCells += `<td class="border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-rose-600 bg-rose-50/60">L</td>`;
+                } else {
+                  inDayCells += `<td class="border border-slate-600 p-0.5 text-center text-[6.5pt] text-slate-300"></td>`;
+                  outDayCells += `<td class="border border-slate-600 p-0.5 text-center text-[6.5pt] text-slate-300"></td>`;
+                }
+              }
+
+              return `
+                <tr>
+                  <td rowspan="2" class="border border-slate-600 p-1 text-center font-bold">${idx + 1}</td>
+                  <td rowspan="2" class="student-name-cell border border-slate-600 px-1.5 py-1 text-left">
+                    <div class="font-bold text-slate-900 leading-tight">${escapeHtml(tc.name)}</div>
+                    <div class="text-[6.5pt] text-slate-500 font-mono leading-tight">${escapeHtml(tc.nip || '-')}</div>
+                  </td>
+                  <td class="border border-slate-600 px-1 py-0.5 text-center font-bold text-[6.5pt] text-emerald-700 bg-emerald-50/60">Datang</td>
+                  ${inDayCells}
+                  <td rowspan="2" class="border border-slate-600 p-0.5 text-center font-bold text-emerald-700">${countH}</td>
+                  <td rowspan="2" class="border border-slate-600 p-0.5 text-center font-bold text-amber-700">${countT}</td>
+                  <td rowspan="2" class="border border-slate-600 p-0.5 text-center font-bold text-sky-700">${countDL}</td>
+                </tr>
+                <tr>
+                  <td class="border border-slate-600 px-1 py-0.5 text-center font-bold text-[6.5pt] text-blue-700 bg-blue-50/60">Pulang</td>
+                  ${outDayCells}
+                </tr>
+              `;
+            }).join('');
+
+        tableContentHtml = `
+          <table class="daily-recap-table w-full text-[7pt] border-collapse border border-slate-600">
+            <thead>
+              <tr class="bg-slate-100 font-bold text-center">
+                <th rowspan="2" class="border border-slate-600 p-1 w-7">No</th>
+                <th rowspan="2" class="border border-slate-600 px-1.5 py-1 text-left min-w-[130px]">Nama Guru / NIP</th>
+                <th rowspan="2" class="border border-slate-600 p-1 w-11">Jam</th>
+                <th colspan="${daysInMonth}" class="border border-slate-600 p-0.5">Tanggal (1 - ${daysInMonth}) — Jam Datang &amp; Jam Pulang</th>
+                <th colspan="3" class="border border-slate-600 p-0.5">Jumlah</th>
+              </tr>
+              <tr class="bg-slate-100 font-bold text-center">
+                ${headerDaysHtml}
+                <th class="border border-slate-600 p-0.5 w-6">H</th>
+                <th class="border border-slate-600 p-0.5 w-6">T</th>
+                <th class="border border-slate-600 p-0.5 w-7">DL</th>
+              </tr>
+            </thead>
+            <tbody>${dailyTeacherRows}</tbody>
+          </table>
+          <div class="text-[10px] text-slate-500 flex flex-wrap gap-3 pt-1">
+            <span><b class="text-emerald-700">Datang</b> = Jam Scan Masuk</span>
+            <span><b class="text-blue-700">Pulang</b> = Jam Scan Pulang</span>
+            <span><b class="text-amber-700">T</b> = Terlambat</span>
+            <span><b class="text-sky-700">DL</b> = Dinas Luar</span>
+            <span><b class="text-rose-600">L</b> = Hari Libur</span>
+          </div>
+        `;
+      } else {
+        const summaryRows = list.length === 0
+          ? `<tr><td colspan="7" class="p-6 text-center text-slate-400 font-bold">Belum ada data guru.</td></tr>`
+          : list.map((tc, idx) => {
+              const recs = state.teacherAttendanceRecords.filter(r =>
+                (String(r.teacherId) === String(tc.id) || (tc.nip && String(r.nip) === String(tc.nip))) &&
+                String(r.date || '').startsWith(monthStr)
+              );
+              const h = recs.filter(r => r.status === 'Hadir').length;
+              const t = recs.filter(r => r.status === 'Terlambat').length;
+              const dl = recs.filter(r => r.status === 'Dinas Luar').length;
+              const totalPulang = recs.filter(r => r.checkOutTime).length;
+              return `
+                <tr class="text-center">
+                  <td class="border border-slate-600 p-2">${idx + 1}</td>
+                  <td class="border border-slate-600 p-2 text-left font-bold">${escapeHtml(tc.name)}</td>
+                  <td class="border border-slate-600 p-2 font-mono">${escapeHtml(tc.nip || '-')}</td>
+                  <td class="border border-slate-600 p-2 font-bold text-emerald-700">${h}</td>
+                  <td class="border border-slate-600 p-2 font-bold text-amber-700">${t}</td>
+                  <td class="border border-slate-600 p-2 font-bold text-sky-700">${dl}</td>
+                  <td class="border border-slate-600 p-2 font-bold text-blue-700">${totalPulang}</td>
+                </tr>
+              `;
+            }).join('');
+
+        const allowedIds = new Set(list.map(t => String(t.id)));
+        const allowedNips = new Set(list.map(t => String(t.nip || '')).filter(Boolean));
+        const monthlyLogs = state.teacherAttendanceRecords
+          .filter(r =>
+            String(r.date || '').startsWith(monthStr) &&
+            (allowedIds.has(String(r.teacherId)) || (r.nip && allowedNips.has(String(r.nip))))
+          )
+          .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(a.teacherName || '').localeCompare(String(b.teacherName || '')));
+
+        const logRows = monthlyLogs.length === 0
+          ? `<tr><td colspan="7" class="p-4 text-center text-slate-400 font-bold">Belum ada catatan jam datang/pulang pada bulan ${monthNameStr} ${year}.</td></tr>`
+          : monthlyLogs.map((r, i) => `
+              <tr class="text-center">
+                <td class="border border-slate-600 p-1.5">${i + 1}</td>
+                <td class="border border-slate-600 p-1.5 font-mono font-bold">${escapeHtml(r.date)}</td>
+                <td class="border border-slate-600 p-1.5 text-left font-bold">${escapeHtml(r.teacherName || '-')}</td>
+                <td class="border border-slate-600 p-1.5 font-mono font-bold text-emerald-700">${escapeHtml(r.checkInTime || '--:--')}</td>
+                <td class="border border-slate-600 p-1.5 font-mono font-bold text-blue-700">${escapeHtml(r.checkOutTime || '--:--')}</td>
+                <td class="border border-slate-600 p-1.5 font-bold">${escapeHtml(r.status || 'Hadir')}</td>
+                <td class="border border-slate-600 p-1.5 text-left text-[11px]">${r.status === 'Dinas Luar' ? escapeHtml(r.dlNote || 'Dinas Luar') : (r.inDistanceM != null ? `Jarak: ${r.inDistanceM}m` : '-')}</td>
+              </tr>
+            `).join('');
+
+        tableContentHtml = `
+          <table class="w-full text-xs border-collapse border border-slate-600">
+            <thead>
+              <tr class="bg-slate-100 font-bold text-center">
+                <th class="border border-slate-600 p-2">No</th>
+                <th class="border border-slate-600 p-2 text-left">Nama Guru / PTK</th>
+                <th class="border border-slate-600 p-2">NIP</th>
+                <th class="border border-slate-600 p-2">Hadir</th>
+                <th class="border border-slate-600 p-2">Terlambat</th>
+                <th class="border border-slate-600 p-2">Dinas Luar (DL)</th>
+                <th class="border border-slate-600 p-2">Absen Pulang</th>
+              </tr>
+            </thead>
+            <tbody>${summaryRows}</tbody>
+          </table>
+
+          <div class="pt-2 space-y-2">
+            <h4 class="text-xs font-black text-slate-800 uppercase">Rincian Jam Datang &amp; Jam Pulang Guru (${monthNameStr} ${year})</h4>
+            <table class="w-full text-xs border-collapse border border-slate-600">
+              <thead>
+                <tr class="bg-slate-100 font-bold text-center">
+                  <th class="border border-slate-600 p-1.5 w-10">No</th>
+                  <th class="border border-slate-600 p-1.5">Tanggal</th>
+                  <th class="border border-slate-600 p-1.5 text-left">Nama Guru / PTK</th>
+                  <th class="border border-slate-600 p-1.5">Jam Datang</th>
+                  <th class="border border-slate-600 p-1.5">Jam Pulang</th>
+                  <th class="border border-slate-600 p-1.5">Status</th>
+                  <th class="border border-slate-600 p-1.5 text-left">Keterangan / Jarak</th>
+                </tr>
+              </thead>
+              <tbody>${logRows}</tbody>
+            </table>
+          </div>
+        `;
+      }
 
       return `
         <div class="space-y-4">
@@ -5638,41 +5871,58 @@
                 <button type="button" onclick="window.updateRecapMode('Murid')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-purple-900 cursor-pointer">👨‍🎓 Rekap Murid</button>
                 <button type="button" onclick="window.updateRecapMode('Guru')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-700 text-white shadow-2xs cursor-pointer">🎓 Rekap Guru (Datang & Pulang)</button>
               </div>
+              <select onchange="window.updateRecapType(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-amber-50 text-amber-900 border-amber-200">
+                <option value="Detail Harian" ${isDetailMode ? 'selected' : ''}>📊 Detail Harian (Jam Datang &amp; Pulang)</option>
+                <option value="Rekap Jumlah" ${!isDetailMode ? 'selected' : ''}>📄 Rekap Jumlah &amp; Log Jam</option>
+              </select>
               <input type="month" value="${monthStr}" onchange="window.updateRecapMonthYear(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-white" />
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <select onchange="window.updatePrintSetting('recap', 'paper', this.value)" class="p-1.5 border border-purple-200 rounded-xl text-xs font-bold bg-white text-purple-900 cursor-pointer">
-                <option value="F4" ${currentRecapSet.paper === 'F4' ? 'selected' : ''}>F4 / Folio</option>
-                <option value="A4" ${currentRecapSet.paper === 'A4' ? 'selected' : ''}>A4</option>
-              </select>
-              <button type="button" onclick="window.triggerUniversalPrint('Rekap Presensi Guru - SDN Gedongboyountung', 'recap', false)" class="px-4 py-2 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">🖨️ Cetak Rekap Guru</button>
+              <button type="button" onclick="window.downloadTeacherRecapExcel()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer">📥 Unduh Excel Guru</button>
             </div>
           </div>
 
-          <div id="printable-area" class="bg-white p-8 rounded-3xl border border-slate-200 space-y-6 mx-auto overflow-x-auto">
-            <div class="border-b-2 border-slate-900 pb-4 flex items-center gap-4">
-              <div class="shrink-0">${renderSchoolLogoHtml("w-14 h-14", "text-sm")}</div>
+          <div class="bg-purple-50/80 border border-purple-200 p-3.5 rounded-2xl flex flex-wrap items-center justify-between gap-3 no-print">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-black text-purple-900">⚙️ Pengaturan Cetak:</span>
+              <label class="text-xs font-bold text-slate-700 ml-2">Jenis Kertas:</label>
+              <select onchange="window.updatePrintSetting('recap', 'paper', this.value)" class="p-1.5 border border-purple-200 rounded-xl text-xs font-bold bg-white text-purple-900 cursor-pointer">
+                <option value="F4" ${currentRecapSet.paper === 'F4' ? 'selected' : ''}>F4 / Folio</option>
+                <option value="A4" ${currentRecapSet.paper === 'A4' ? 'selected' : ''}>A4</option>
+                <option value="Letter" ${currentRecapSet.paper === 'Letter' ? 'selected' : ''}>Letter</option>
+                <option value="Legal" ${currentRecapSet.paper === 'Legal' ? 'selected' : ''}>Legal</option>
+              </select>
+              <label class="text-xs font-bold text-slate-700 ml-2">Orientasi:</label>
+              <select onchange="window.updatePrintSetting('recap', 'orientation', this.value)" class="p-1.5 border border-purple-200 rounded-xl text-xs font-bold bg-white text-purple-900 cursor-pointer">
+                <option value="landscape" ${currentRecapSet.orientation === 'landscape' ? 'selected' : ''}>Landscape (Mendatar)</option>
+                <option value="portrait" ${currentRecapSet.orientation === 'portrait' ? 'selected' : ''}>Portrait (Tegak)</option>
+              </select>
+            </div>
+            <button type="button" onclick="window.triggerUniversalPrint('Rekap Presensi Guru - SDN Gedongboyountung', 'recap', ${isDetailMode})" class="px-5 py-2.5 text-white rounded-xl text-xs font-bold cursor-pointer shadow-md flex items-center gap-1.5" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">
+              🖨️ Cetak Rekap Guru
+            </button>
+          </div>
+
+          <div id="printable-area" class="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 recap-print-container space-y-5 mx-auto overflow-x-auto">
+            <div class="border-b-2 border-slate-900 pb-3 flex items-center gap-4">
+              <div class="shrink-0">${renderSchoolLogoHtml("w-12 h-12", "text-xs")}</div>
               <div class="flex-1 text-center">
-                <h2 class="text-sm font-black uppercase text-slate-900">PEMERINTAH KABUPATEN LAMONGAN</h2>
-                <h3 class="text-base font-black uppercase text-blue-900">${escapeHtml(state.schoolInfo.name || 'SDN GEDONGBOYOUNTUNG')}</h3>
-                <p class="text-[11px] text-slate-600">${escapeHtml(state.schoolInfo.address || '')}</p>
-                <p class="text-xs font-bold text-slate-800 mt-1 uppercase">REKAPITULASI PRESENSI GURU — PERIODE ${monthStr}</p>
+                <h2 class="text-xs sm:text-sm font-black uppercase text-slate-900 leading-tight">PEMERINTAH KABUPATEN LAMONGAN</h2>
+                <h3 class="text-sm sm:text-base font-black uppercase text-blue-900 leading-tight">${escapeHtml(state.schoolInfo.name || 'SDN GEDONGBOYOUNTUNG')}</h3>
+                <p class="text-[10px] text-slate-600 leading-tight">${escapeHtml(state.schoolInfo.address || '')} • NPSN: ${escapeHtml(state.schoolInfo.npsn || '20506021')}</p>
+                <p class="text-[11px] font-bold text-slate-800 mt-1 uppercase">REKAPITULASI PRESENSI GURU (JAM DATANG &amp; PULANG) — BULAN ${monthNameStr.toUpperCase()} ${year}</p>
               </div>
             </div>
-            <table class="w-full text-xs border-collapse border border-slate-600">
-              <thead>
-                <tr class="bg-slate-100 font-bold text-center">
-                  <th class="border border-slate-600 p-2">No</th>
-                  <th class="border border-slate-600 p-2 text-left">Nama Guru / PTK</th>
-                  <th class="border border-slate-600 p-2">NIP</th>
-                  <th class="border border-slate-600 p-2">Hadir</th>
-                  <th class="border border-slate-600 p-2">Terlambat</th>
-                  <th class="border border-slate-600 p-2">Dinas Luar (DL)</th>
-                  <th class="border border-slate-600 p-2">Absen Pulang</th>
-                </tr>
-              </thead>
-              <tbody>${rows}</tbody>
-            </table>
+
+            ${tableContentHtml}
+
+            <div class="recap-signature-section pt-4 flex justify-end text-xs text-center font-bold">
+              <div style="width: 240px;">
+                <p class="mb-14">Lamongan, ${formattedSignatureDate}<br/>Kepala Sekolah</p>
+                <p class="underline font-bold">${escapeHtml(state.schoolInfo.principal || '-')}</p>
+                <p class="font-normal font-mono text-[11px]">NIP. ${escapeHtml(state.schoolInfo.principalNip || '-')}</p>
+              </div>
+            </div>
           </div>
         </div>
       `;
