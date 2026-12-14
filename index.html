@@ -1091,31 +1091,73 @@
     // ============================================================================
     let realtimeChannel = null;
     let journalLivePollTimer = null;
+    let liveVisibilityListenerBound = false;
+
+    async function fetchLatestTeacherAttendance(forceRender = false) {
+      if (IS_PREVIEW || !supabase || !state.currentUser) return;
+      try {
+        const { data, error } = await supabase
+          .from('teacher_attendance')
+          .select('*');
+        if (error || !Array.isArray(data)) return;
+        const incoming = data.map(mapTeacherAttFromDb);
+        const makeSig = (arr) =>
+          [...arr]
+            .sort((a, b) => String(a.id).localeCompare(String(b.id)))
+            .map(r => `${r.id}|${r.checkInTime}|${r.checkOutTime}|${r.status}|${r.dlNote}|${r.inDistanceM}|${r.outDistanceM}|${r.inPhoto ? 1 : 0}|${r.outPhoto ? 1 : 0}`)
+            .join(';;');
+        if (forceRender || makeSig(state.teacherAttendanceRecords) !== makeSig(incoming)) {
+          state.teacherAttendanceRecords = incoming;
+          saveLocalCache();
+          renderApp();
+        }
+      } catch {}
+    }
 
     function startJournalLivePolling() {
       if (journalLivePollTimer) clearInterval(journalLivePollTimer);
       if (IS_PREVIEW || !supabase) return;
-      journalLivePollTimer = setInterval(async () => {
-        if (!state.currentUser || state.activeTab !== 'journal') return;
-        try {
-          const { data } = await supabase
-            .from('journals')
-            .select('*')
-            .order('created_at', { ascending: false });
-          if (Array.isArray(data)) {
-            const incoming = data
-              .map(mapJournalFromDb)
-              .filter(j => !state.deletedJournalIds.has(String(j.id)));
-            const oldSig = state.journals.map(j => `${j.id}:${j.attachmentUrl ? 1 : 0}`).join('|');
-            const newSig = incoming.map(j => `${j.id}:${j.attachmentUrl ? 1 : 0}`).join('|');
-            if (oldSig !== newSig) {
-              state.journals = incoming;
-              saveLocalCache();
-              renderApp();
-            }
+
+      if (!liveVisibilityListenerBound) {
+        liveVisibilityListenerBound = true;
+        const onReturnToApp = () => {
+          if (document.visibilityState === 'hidden' || !state.currentUser) return;
+          if (state.activeTab === 'teacher_attendance' || (state.activeTab === 'recap' && state.filterRecapMode === 'Guru')) {
+            fetchLatestTeacherAttendance(false);
           }
-        } catch {}
-      }, 4000);
+        };
+        document.addEventListener('visibilitychange', onReturnToApp);
+        window.addEventListener('focus', onReturnToApp);
+      }
+
+      journalLivePollTimer = setInterval(async () => {
+        if (!state.currentUser) return;
+        if (state.activeTab === 'journal') {
+          try {
+            const { data } = await supabase
+              .from('journals')
+              .select('*')
+              .order('created_at', { ascending: false });
+            if (Array.isArray(data)) {
+              const incoming = data
+                .map(mapJournalFromDb)
+                .filter(j => !state.deletedJournalIds.has(String(j.id)));
+              const oldSig = state.journals.map(j => `${j.id}:${j.attachmentUrl ? 1 : 0}`).join('|');
+              const newSig = incoming.map(j => `${j.id}:${j.attachmentUrl ? 1 : 0}`).join('|');
+              if (oldSig !== newSig) {
+                state.journals = incoming;
+                saveLocalCache();
+                renderApp();
+              }
+            }
+          } catch {}
+        } else if (
+          state.activeTab === 'teacher_attendance' ||
+          (state.activeTab === 'recap' && state.filterRecapMode === 'Guru')
+        ) {
+          await fetchLatestTeacherAttendance(false);
+        }
+      }, 3500);
     }
 
     async function syncAllFromSupabase(silent = true) {
@@ -1189,7 +1231,26 @@
         .on('postgres_changes', { event: '*', schema: 'public', table: 'teachers' }, () => syncAllFromSupabase(true))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'students' }, () => syncAllFromSupabase(true))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance' }, () => syncAllFromSupabase(true))
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'teacher_attendance' }, () => syncAllFromSupabase(true))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'teacher_attendance' }, (payload) => {
+          if ((payload?.eventType === 'INSERT' || payload?.eventType === 'UPDATE') && payload.new) {
+            const mapped = mapTeacherAttFromDb(payload.new);
+            state.teacherAttendanceRecords = [
+              mapped,
+              ...state.teacherAttendanceRecords.filter(r =>
+                !(String(r.id) === String(mapped.id) || (String(r.teacherId) === String(mapped.teacherId) && r.date === mapped.date))
+              )
+            ];
+            saveLocalCache();
+            renderApp();
+            return;
+          } else if (payload?.eventType === 'DELETE' && payload.old?.id) {
+            state.teacherAttendanceRecords = state.teacherAttendanceRecords.filter(r => String(r.id) !== String(payload.old.id));
+            saveLocalCache();
+            renderApp();
+            return;
+          }
+          fetchLatestTeacherAttendance(false);
+        })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'journals' }, (payload) => {
           if (payload?.eventType === 'INSERT' || payload?.eventType === 'UPDATE') {
             if (payload.new) {
@@ -6449,7 +6510,10 @@
       const activeDate = state.selectedTeacherAttDate || state.todayStr;
       const nowTime = new Date().toTimeString().substring(0, 5);
       const recordId = `tatt_${activeDate}_${tc.id}`;
-      const existing = state.teacherAttendanceRecords.find(r => r.id === recordId || (String(r.teacherId) === String(tc.id) && r.date === activeDate));
+      const existing = state.teacherAttendanceRecords.find(r =>
+        r.id === recordId ||
+        ((String(r.teacherId) === String(tc.id) || (tc.nip && r.nip && String(r.nip).trim() === String(tc.nip).trim())) && r.date === activeDate)
+      );
 
       let statusVal = existing?.status || 'Hadir';
       if (state.tcFaceActionType === 'in') {
@@ -6476,23 +6540,36 @@
         dlNote: ''
       };
 
+      const actionLabel = state.tcFaceActionType === 'in' ? 'Datang' : 'Pulang';
+
+      // Perbarui state lokal & tampilan secara instan tanpa menunggu reload browser
       state.teacherAttendanceRecords = [
         updatedRec,
-        ...state.teacherAttendanceRecords.filter(r => r.id !== recordId)
+        ...state.teacherAttendanceRecords.filter(r =>
+          !(r.id === recordId || (String(r.teacherId) === String(tc.id) && r.date === activeDate))
+        )
       ];
-      saveLocalCache();
-
-      if (!IS_PREVIEW && supabase) {
-        try {
-          await supabase.from('teacher_attendance').upsert(mapTeacherAttToDb(updatedRec));
-        } catch {}
+      if (activeDate && activeDate.length >= 7) {
+        state.filterRecapMonthYear = activeDate.substring(0, 7);
       }
+      saveLocalCache();
 
       playBeep();
       window.closeTeacherFaceModal();
       const scoreSuffix = faceScore !== null ? ` (Kecocokan Biometrik: ${faceScore}%)` : '';
-      showToast(`✅ Absen ${state.tcFaceActionType === 'in' ? 'Datang' : 'Pulang'} ${tc.name} (${nowTime}) berhasil dicatat!${scoreSuffix}`);
+      showToast(`✅ Absen ${actionLabel} ${tc.name} (${nowTime}) berhasil dicatat!${scoreSuffix}`);
       renderApp();
+
+      if (!IS_PREVIEW && supabase) {
+        try {
+          const { error } = await supabase.from('teacher_attendance').upsert(mapTeacherAttToDb(updatedRec));
+          if (error) {
+            showToast(`⚠️ Absen tampil lokal, tetapi gagal kirim ke Supabase: ${error.message}`, 'error');
+          }
+        } catch (err) {
+          showToast(`⚠️ Koneksi Supabase terganggu saat menyimpan absen guru.`, 'error');
+        }
+      }
     };
 
     function stopTeacherFaceCameraStream() {
@@ -6722,20 +6799,34 @@
 
       state.teacherAttendanceRecords = [
         dlRec,
-        ...state.teacherAttendanceRecords.filter(r => r.id !== recordId)
+        ...state.teacherAttendanceRecords.filter(r =>
+          !(r.id === recordId || (String(r.teacherId) === String(tc.id) && r.date === targetDate))
+        )
       ];
-      saveLocalCache();
-
-      if (!IS_PREVIEW && supabase) {
-        try {
-          await supabase.from('teacher_attendance').upsert(mapTeacherAttToDb(dlRec));
-        } catch {}
+      if (targetDate && targetDate.length >= 7) {
+        state.filterRecapMonthYear = targetDate.substring(0, 7);
       }
+      saveLocalCache();
 
       playBeep();
       document.getElementById('modal-teacher-dl')?.classList.add('hidden');
       showToast(`🚗 Dinas Luar ${tc.name} (${targetDate}) tercatat sebagai Hadir (DL)!`);
       renderApp();
+
+      if (!IS_PREVIEW && supabase) {
+        try {
+          const { error } = await supabase.from('teacher_attendance').upsert(mapTeacherAttToDb(dlRec));
+          if (error) showToast(`⚠️ Gagal sinkron Dinas Luar ke Supabase: ${error.message}`, 'error');
+        } catch {}
+      }
+    };
+
+    window.updateTeacherAttDate = (val) => {
+      if (!val) return;
+      state.selectedTeacherAttDate = val;
+      if (val.length >= 7) state.filterRecapMonthYear = val.substring(0, 7);
+      renderApp();
+      if (!IS_PREVIEW && supabase) fetchLatestTeacherAttendance(false);
     };
 
     function renderTeacherAttendanceView() {
@@ -6821,7 +6912,7 @@
                 </button>
               </div>
               <button type="button" onclick="window.openEnrollTeacherFaceModal()" class="px-3 py-2 bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-xl text-xs font-bold cursor-pointer">🤳 Daftar Wajah</button>
-              <input type="date" value="${activeDate}" onchange="state.selectedTeacherAttDate = this.value; renderApp();" class="p-2 border rounded-xl text-xs font-bold bg-white" />
+              <input type="date" value="${activeDate}" onchange="window.updateTeacherAttDate(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-white" />
               <button type="button" onclick="window.openTeacherFaceModal('in')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs">🟢 Absen Datang (Wajah)</button>
               <button type="button" onclick="window.openTeacherFaceModal('out')" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs">🔵 Absen Pulang (Wajah)</button>
               <button type="button" onclick="window.openTeacherDlModal()" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs">🚗 Dinas Luar (DL)</button>
