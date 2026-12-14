@@ -5695,13 +5695,21 @@
     ];
     let faceApiModelsPromise = null;
     let faceLivenessLoopTimer = null;
+    let faceLivenessSessionId = 0;
     let faceClosedEyeStreak = 0;
+    let faceEarWindow = [];
+    let faceMinDipEar = 1;
 
     async function ensureFaceApiModelsLoaded() {
       if (typeof faceapi === 'undefined') {
         throw new Error('Pustaka @vladmandic/face-api belum termuat. Periksa koneksi internet.');
       }
-      if (faceapi.nets.ssdMobilenetv1.isLoaded && faceapi.nets.faceLandmark68Net.isLoaded && faceapi.nets.faceRecognitionNet.isLoaded) {
+      if (
+        faceapi.nets.tinyFaceDetector.isLoaded &&
+        faceapi.nets.ssdMobilenetv1.isLoaded &&
+        faceapi.nets.faceLandmark68Net.isLoaded &&
+        faceapi.nets.faceRecognitionNet.isLoaded
+      ) {
         return true;
       }
       if (!faceApiModelsPromise) {
@@ -5710,6 +5718,7 @@
           for (const baseUrl of FACE_API_MODEL_URLS) {
             try {
               await Promise.all([
+                faceapi.nets.tinyFaceDetector.loadFromUri(baseUrl),
                 faceapi.nets.ssdMobilenetv1.loadFromUri(baseUrl),
                 faceapi.nets.faceLandmark68Net.loadFromUri(baseUrl),
                 faceapi.nets.faceRecognitionNet.loadFromUri(baseUrl)
@@ -5771,18 +5780,24 @@
     }
 
     function stopFaceLivenessMonitor() {
+      faceLivenessSessionId++;
       if (faceLivenessLoopTimer) {
-        clearInterval(faceLivenessLoopTimer);
+        clearTimeout(faceLivenessLoopTimer);
         faceLivenessLoopTimer = null;
       }
       faceClosedEyeStreak = 0;
+      faceEarWindow = [];
+      faceMinDipEar = 1;
     }
 
     function startFaceLivenessMonitor(videoEl) {
       stopFaceLivenessMonitor();
+      const mySession = faceLivenessSessionId;
       state.tcBlinkDetected = false;
       state.tcLiveDescriptor128 = null;
       faceClosedEyeStreak = 0;
+      faceEarWindow = [];
+      faceMinDipEar = 1;
       updateFaceLivenessUI('Menyiapkan detektor kedipan mata (EAR) & landmark wajah...', false);
 
       if (!state.faceBlinkRequired) {
@@ -5792,40 +5807,83 @@
 
       ensureFaceApiModelsLoaded()
         .then(() => {
+          if (mySession !== faceLivenessSessionId) return;
           updateFaceLivenessUI('Kamera siap — kedipkan mata 1× secara alami di depan kamera.', state.tcBlinkDetected);
-          faceLivenessLoopTimer = setInterval(async () => {
-            if (!videoEl || videoEl.classList.contains('hidden') || videoEl.readyState < 2 || videoEl.videoWidth === 0) return;
-            try {
-              const detection = await faceapi
-                .detectSingleFace(videoEl, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.45 }))
-                .withFaceLandmarks()
-                .withFaceDescriptor();
 
-              if (!detection) {
-                faceClosedEyeStreak = 0;
-                if (!state.tcBlinkDetected) {
-                  updateFaceLivenessUI('Wajah belum terdeteksi penuh di kamera — arahkan wajah ke tengah.', false);
+          const detectorOpts = faceapi.nets.tinyFaceDetector.isLoaded
+            ? new faceapi.TinyFaceDetectorOptions({ inputSize: 256, scoreThreshold: 0.35 })
+            : new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4 });
+
+          const runLivenessStep = async () => {
+            if (mySession !== faceLivenessSessionId) return;
+            if (!videoEl || videoEl.classList.contains('hidden')) return;
+
+            if (videoEl.readyState >= 2 && videoEl.videoWidth > 0 && !state.tcBlinkDetected) {
+              try {
+                // Jalankan deteksi wajah ringan + 68 landmark mata dengan interval cepat
+                const detection = await faceapi
+                  .detectSingleFace(videoEl, detectorOpts)
+                  .withFaceLandmarks();
+
+                if (mySession !== faceLivenessSessionId) return;
+
+                if (!detection || !detection.landmarks) {
+                  faceClosedEyeStreak = 0;
+                  updateFaceLivenessUI('Wajah belum terdeteksi penuh di kamera — arahkan wajah ke tengah lingkaran.', false);
+                } else {
+                  const leftEye = detection.landmarks.getLeftEye();
+                  const rightEye = detection.landmarks.getRightEye();
+                  const avgEar = (calcEyeAspectRatio(leftEye) + calcEyeAspectRatio(rightEye)) / 2;
+
+                  // Simpan riwayat 18 frame terakhir (~1.5 detik) agar baseline mata terbuka tidak ikut turun saat berkedip
+                  faceEarWindow.push(avgEar);
+                  if (faceEarWindow.length > 18) faceEarWindow.shift();
+
+                  const sortedWindow = [...faceEarWindow].sort((a, b) => a - b);
+                  const openRefIdx = Math.min(sortedWindow.length - 1, Math.floor((sortedWindow.length - 1) * 0.85));
+                  const recentOpenEar = sortedWindow[openRefIdx] || avgEar;
+
+                  const blinkTargetEar = Math.min(0.285, recentOpenEar * 0.90);
+                  const dipDrop = recentOpenEar - avgEar;
+
+                  const isEyeDipping =
+                    faceEarWindow.length >= 3 &&
+                    ((avgEar <= blinkTargetEar && dipDrop >= 0.022) || dipDrop >= 0.030 || avgEar < 0.23);
+
+                  if (isEyeDipping) {
+                    faceClosedEyeStreak++;
+                    if (avgEar < faceMinDipEar) faceMinDipEar = avgEar;
+                    updateFaceLivenessUI(
+                      `Mata menutup terdeteksi (EAR: ${avgEar.toFixed(2)}) — buka kembali mata Anda...`,
+                      false
+                    );
+                  } else {
+                    if (faceClosedEyeStreak >= 1 && (avgEar >= faceMinDipEar + 0.015 || avgEar >= recentOpenEar * 0.93)) {
+                      state.tcBlinkDetected = true;
+                      playBeep();
+                      updateFaceLivenessUI(
+                        `Kedipan mata terverifikasi (EAR: ${faceMinDipEar.toFixed(2)} → ${avgEar.toFixed(2)})! Silakan klik "Ambil Foto Wajah".`,
+                        true
+                      );
+                      return;
+                    }
+                    faceClosedEyeStreak = 0;
+                    faceMinDipEar = 1;
+                    updateFaceLivenessUI(
+                      `Wajah terdeteksi (EAR: ${avgEar.toFixed(2)} | Target kedip < ${blinkTargetEar.toFixed(2)}) — pejamkan mata sejenak lalu buka.`,
+                      false
+                    );
+                  }
                 }
-                return;
-              }
+              } catch {}
+            }
 
-              state.tcLiveDescriptor128 = Array.from(detection.descriptor).map(v => Number(Number(v).toFixed(6)));
-              const landmarks = detection.landmarks;
-              const leftEye = landmarks.getLeftEye();
-              const rightEye = landmarks.getRightEye();
-              const avgEar = (calcEyeAspectRatio(leftEye) + calcEyeAspectRatio(rightEye)) / 2;
+            if (mySession === faceLivenessSessionId && !state.tcBlinkDetected) {
+              faceLivenessLoopTimer = setTimeout(runLivenessStep, 40);
+            }
+          };
 
-              if (avgEar < 0.21) {
-                faceClosedEyeStreak++;
-              } else {
-                if (faceClosedEyeStreak >= 1 && avgEar >= 0.22) {
-                  state.tcBlinkDetected = true;
-                  updateFaceLivenessUI('Kedipan mata terverifikasi! Wajah hidup terdeteksi.', true);
-                }
-                faceClosedEyeStreak = 0;
-              }
-            } catch {}
-          }, 220);
+          runLivenessStep();
         })
         .catch((err) => {
           updateFaceLivenessUI(`⚠️ ${err?.message || 'Model face-api belum siap'}`, false);
