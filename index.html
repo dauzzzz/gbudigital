@@ -817,8 +817,8 @@
       studentCameraStream: null,
       canInstallPwa: false,
       faceRecognitionEnabled: true,
-      faceMatchThreshold: 82,
-      faceMaxEuclideanDistance: 0.44,
+      faceMatchThreshold: 64,
+      faceMaxEuclideanDistance: 0.36,
       faceBlinkRequired: true,
       faceAllowFallback: false,
       tempFaceTeacherId: null,
@@ -5957,7 +5957,7 @@
         if (String(other.id) === String(targetTeacherId)) continue;
         if (!Array.isArray(other.faceDescriptor) || other.faceDescriptor.length !== 128) continue;
         const dist = computeEuclideanDistance128(descriptor128, other.faceDescriptor);
-        if (dist !== null && dist <= 0.44) {
+        if (dist !== null && dist <= 0.38) {
           return { teacher: other, distance: dist };
         }
       }
@@ -6169,11 +6169,11 @@
         return false;
       }
 
-      // Tolak pendaftaran wajah yang sama pada dua akun guru berbeda (Euclidean Distance <= 0.44)
+      // Tolak pendaftaran wajah yang sama pada dua akun guru berbeda (Euclidean Distance <= 0.38)
       const duplicateMatch = findDuplicateTeacherFace(teacherId, descriptor128);
       if (duplicateMatch) {
         window.showToast(
-          `❌ Wajah ini sudah terdaftar pada akun guru "${duplicateMatch.teacher.name}" (Jarak: ${duplicateMatch.distance.toFixed(2)} ≤ 0.44). Pendaftaran duplikat ditolak!`,
+          `❌ Wajah ini sudah terdaftar pada akun guru "${duplicateMatch.teacher.name}" (Jarak: ${duplicateMatch.distance.toFixed(2)} ≤ 0.38). Pendaftaran duplikat ditolak!`,
           'error'
         );
         return false;
@@ -6476,14 +6476,16 @@
         }
 
         const euDist = computeEuclideanDistance128(refDesc, liveDesc128);
-        const maxDist = Number(state.faceMaxEuclideanDistance ?? 0.44);
-        if (euDist === null || euDist > maxDist) {
+        const maxDist = Math.min(0.36, Number(state.faceMaxEuclideanDistance ?? 0.36));
+        const rawMatchPct = euDist !== null ? Math.max(0, Math.min(100, Math.round((1 - euDist) * 100))) : 0;
+        const minMatchPct = Math.round((1 - maxDist) * 100);
+        if (euDist === null || euDist > maxDist || rawMatchPct < minMatchPct) {
           return showToast(
-            `❌ Wajah tidak cocok (Jarak Euclidean: ${euDist !== null ? euDist.toFixed(2) : '-'} > ${maxDist.toFixed(2)}). Absen ditolak karena wajah tidak sesuai dengan ${tc.name}!`,
+            `❌ Wajah TIDAK COCOK dengan ${tc.name}! (Kecocokan: ${rawMatchPct}% < Min. ${minMatchPct}% • Jarak: ${euDist !== null ? euDist.toFixed(2) : '-'} > ${maxDist.toFixed(2)}). Absen ditolak.`,
             'error'
           );
         }
-        faceScore = Math.max(1, Math.min(100, Math.round((1 - (euDist / (maxDist * 1.6))) * 100)));
+        faceScore = rawMatchPct;
       }
 
       const cfg = state.attendanceSettings || { lateThreshold: '07:00', schoolLat: -7.0865, schoolLng: 112.4165, radiusMeters: 100, enforceRadius: true };
@@ -6902,7 +6904,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 class="font-black text-base text-slate-900">🤳 Presensi Guru (Datang, Pulang, GPS Wajah & Dinas Luar)</h3>
-              <p class="text-xs text-slate-500">Radius sekolah aktif: <b>${cfg.radiusMeters || 100} meter</b> • Biometrik 128-Dimensi (Jarak ≤ <b>${(state.faceMaxEuclideanDistance ?? 0.44).toFixed(2)}</b>) & Kedipan Mata (EAR).</p>
+              <p class="text-xs text-slate-500">Radius sekolah aktif: <b>${cfg.radiusMeters || 100} meter</b> • Biometrik 128-Dimensi (Min. Cocok <b>${Math.round((1 - Math.min(0.36, Number(state.faceMaxEuclideanDistance ?? 0.36))) * 100)}%</b> / Jarak ≤ <b>${Math.min(0.36, Number(state.faceMaxEuclideanDistance ?? 0.36)).toFixed(2)}</b>) & Kedipan Mata (EAR).</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-purple-200">
