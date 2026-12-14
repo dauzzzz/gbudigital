@@ -4184,25 +4184,27 @@
             </div>
           </div>
 
-          <table class="daily-recap-table w-full text-[7.5pt] border-collapse border border-slate-600" style="table-layout: fixed; width: 100%; min-width: 780px;">
-            ${colGroupHtml}
-            <thead>
-              <tr class="bg-slate-100 font-bold text-center">
-                <th rowspan="2" class="border border-slate-600 p-1">No.</th>
-                <th rowspan="2" class="border border-slate-600 px-1.5 py-1 text-left">Nama Siswa</th>
-                <th colspan="${daysInMonth}" class="border border-slate-600 p-0.5">Tanggal (1 - ${daysInMonth})</th>
-                <th colspan="4" class="border border-slate-600 p-0.5">Jumlah</th>
-              </tr>
-              <tr class="bg-slate-100 font-bold text-center">
-                ${headerDaysHtml}
-                <th class="border border-slate-600 p-0.5">H</th>
-                <th class="border border-slate-600 p-0.5">I</th>
-                <th class="border border-slate-600 p-0.5">S</th>
-                <th class="border border-slate-600 p-0.5">A</th>
-              </tr>
-            </thead>
-            <tbody>${dailyRows}</tbody>
-          </table>
+          <div class="w-full max-w-full overflow-x-auto overscroll-x-contain pb-1" style="-webkit-overflow-scrolling: touch; touch-action: pan-x pan-y;">
+            <table class="daily-recap-table w-full text-[7.5pt] border-collapse border border-slate-600" style="table-layout: fixed; width: 100%; min-width: 780px;">
+              ${colGroupHtml}
+              <thead>
+                <tr class="bg-slate-100 font-bold text-center">
+                  <th rowspan="2" class="border border-slate-600 p-1">No.</th>
+                  <th rowspan="2" class="border border-slate-600 px-1.5 py-1 text-left">Nama Siswa</th>
+                  <th colspan="${daysInMonth}" class="border border-slate-600 p-0.5">Tanggal (1 - ${daysInMonth})</th>
+                  <th colspan="4" class="border border-slate-600 p-0.5">Jumlah</th>
+                </tr>
+                <tr class="bg-slate-100 font-bold text-center">
+                  ${headerDaysHtml}
+                  <th class="border border-slate-600 p-0.5">H</th>
+                  <th class="border border-slate-600 p-0.5">I</th>
+                  <th class="border border-slate-600 p-0.5">S</th>
+                  <th class="border border-slate-600 p-0.5">A</th>
+                </tr>
+              </thead>
+              <tbody>${dailyRows}</tbody>
+            </table>
+          </div>
 
           <div class="recap-signature-section pt-4 flex justify-between text-xs text-center font-bold">
             <div style="width: 220px;">
@@ -4251,21 +4253,23 @@
             </div>
           </div>
 
-          <table class="recap-table w-full text-xs border-collapse border border-slate-600">
-            <thead>
-              <tr class="bg-slate-100 font-bold text-center">
-                <th style="width: 32px;" class="border border-slate-600 p-1.5">No</th>
-                <th style="width: 85px;" class="border border-slate-600 p-1.5">NISN</th>
-                <th class="border border-slate-600 p-1.5 text-left">Nama Siswa</th>
-                <th style="width: 65px;" class="border border-slate-600 p-1.5">Kelas</th>
-                <th style="width: 50px;" class="border border-slate-600 p-1.5">Hadir</th>
-                <th style="width: 55px;" class="border border-slate-600 p-1.5">Terlambat</th>
-                <th style="width: 60px;" class="border border-slate-600 p-1.5">Sakit/Izin</th>
-                <th style="width: 45px;" class="border border-slate-600 p-1.5">Alpa</th>
-              </tr>
-            </thead>
-            <tbody>${rows}</tbody>
-          </table>
+          <div class="w-full max-w-full overflow-x-auto overscroll-x-contain pb-1" style="-webkit-overflow-scrolling: touch; touch-action: pan-x pan-y;">
+            <table class="recap-table w-full text-xs border-collapse border border-slate-600" style="min-width: 560px;">
+              <thead>
+                <tr class="bg-slate-100 font-bold text-center">
+                  <th style="width: 32px;" class="border border-slate-600 p-1.5">No</th>
+                  <th style="width: 85px;" class="border border-slate-600 p-1.5">NISN</th>
+                  <th class="border border-slate-600 p-1.5 text-left">Nama Siswa</th>
+                  <th style="width: 65px;" class="border border-slate-600 p-1.5">Kelas</th>
+                  <th style="width: 50px;" class="border border-slate-600 p-1.5">Hadir</th>
+                  <th style="width: 55px;" class="border border-slate-600 p-1.5">Terlambat</th>
+                  <th style="width: 60px;" class="border border-slate-600 p-1.5">Sakit/Izin</th>
+                  <th style="width: 45px;" class="border border-slate-600 p-1.5">Alpa</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
 
           <div class="recap-signature-section pt-8 flex justify-between text-xs text-center font-bold">
             <div style="width: 220px;">
@@ -4316,6 +4320,9 @@
               <button type="button" onclick="window.downloadRecapMonthly()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer">📥 Unduh Bulanan</button>
               <button type="button" onclick="window.downloadRecapSemester()" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold cursor-pointer">📥 Unduh Semester</button>
               <button type="button" onclick="window.downloadRecapYearly()" class="px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold cursor-pointer">📥 Unduh Tahunan</button>
+            </div>
+          </div>
+
           <div class="bg-purple-50/80 border border-purple-200 p-3.5 rounded-2xl flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 no-print">
             <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
               <span class="col-span-2 sm:col-span-1 text-xs font-black text-purple-900 inline-flex items-center gap-1.5">${renderIcon('settings', 'w-3.5 h-3.5')}<span>Pengaturan Cetak:</span></span>
@@ -4341,7 +4348,11 @@
             </button>
           </div>
 
-          <div id="printable-area" class="bg-white p-8 rounded-3xl border border-slate-200 recap-print-container space-y-6 mx-auto overflow-x-auto">
+          <div class="md:hidden text-[11px] font-bold text-purple-800 bg-purple-50 border border-purple-200 px-3 py-2 rounded-xl flex items-center justify-between no-print">
+            <span>↔️ Geser tabel ke kiri/kanan untuk melihat tanggal 1–${daysInMonth} &amp; jumlah</span>
+          </div>
+
+          <div id="printable-area" class="bg-white p-4 sm:p-8 rounded-3xl border border-slate-200 recap-print-container space-y-6 w-full max-w-full overflow-hidden">
             ${printContainerContent}
           </div>
         </div>
@@ -6044,25 +6055,27 @@
             }).join('');
 
         tableContentHtml = `
-          <table class="daily-recap-table w-full text-[7pt] border-collapse border border-slate-600" style="table-layout: fixed; width: 100%; min-width: 980px;">
-            ${colGroupHtml}
-            <thead>
-              <tr class="bg-slate-100 font-bold text-center">
-                <th rowspan="2" class="border border-slate-600 p-1">No</th>
-                <th rowspan="2" class="border border-slate-600 px-1.5 py-1 text-left">Nama Guru / NIP</th>
-                <th rowspan="2" class="border border-slate-600 p-1">Jam</th>
-                <th colspan="${daysInMonth}" class="border border-slate-600 p-0.5">Tanggal (1 - ${daysInMonth}) — Jam Datang &amp; Jam Pulang</th>
-                <th colspan="3" class="border border-slate-600 p-0.5">Jumlah</th>
-              </tr>
-              <tr class="bg-slate-100 font-bold text-center">
-                ${headerDaysHtml}
-                <th class="border border-slate-600 p-0.5">H</th>
-                <th class="border border-slate-600 p-0.5">T</th>
-                <th class="border border-slate-600 p-0.5">DL</th>
-              </tr>
-            </thead>
-            <tbody>${dailyTeacherRows}</tbody>
-          </table>
+          <div class="w-full max-w-full overflow-x-auto overscroll-x-contain pb-1" style="-webkit-overflow-scrolling: touch; touch-action: pan-x pan-y;">
+            <table class="daily-recap-table w-full text-[7pt] border-collapse border border-slate-600" style="table-layout: fixed; width: 100%; min-width: 980px;">
+              ${colGroupHtml}
+              <thead>
+                <tr class="bg-slate-100 font-bold text-center">
+                  <th rowspan="2" class="border border-slate-600 p-1">No</th>
+                  <th rowspan="2" class="border border-slate-600 px-1.5 py-1 text-left">Nama Guru / NIP</th>
+                  <th rowspan="2" class="border border-slate-600 p-1">Jam</th>
+                  <th colspan="${daysInMonth}" class="border border-slate-600 p-0.5">Tanggal (1 - ${daysInMonth}) — Jam Datang &amp; Jam Pulang</th>
+                  <th colspan="3" class="border border-slate-600 p-0.5">Jumlah</th>
+                </tr>
+                <tr class="bg-slate-100 font-bold text-center">
+                  ${headerDaysHtml}
+                  <th class="border border-slate-600 p-0.5">H</th>
+                  <th class="border border-slate-600 p-0.5">T</th>
+                  <th class="border border-slate-600 p-0.5">DL</th>
+                </tr>
+              </thead>
+              <tbody>${dailyTeacherRows}</tbody>
+            </table>
+          </div>
           <div class="text-[10px] text-slate-500 flex flex-wrap gap-3 pt-1">
             <span><b class="text-emerald-700">Datang</b> = Jam Scan Masuk</span>
             <span><b class="text-blue-700">Pulang</b> = Jam Scan Pulang</span>
@@ -6129,38 +6142,42 @@
             }).join('');
 
         tableContentHtml = `
-          <table class="w-full text-xs border-collapse border border-slate-600">
-            <thead>
-              <tr class="bg-slate-100 font-bold text-center">
-                <th class="border border-slate-600 p-2">No</th>
-                <th class="border border-slate-600 p-2 text-left">Nama Guru / PTK</th>
-                <th class="border border-slate-600 p-2">NIP</th>
-                <th class="border border-slate-600 p-2">Hadir</th>
-                <th class="border border-slate-600 p-2">Terlambat</th>
-                <th class="border border-slate-600 p-2">Dinas Luar (DL)</th>
-                <th class="border border-slate-600 p-2">Absen Pulang</th>
-                <th class="border border-slate-600 p-2 text-rose-700">Pulang Cepat</th>
-              </tr>
-            </thead>
-            <tbody>${summaryRows}</tbody>
-          </table>
+          <div class="w-full max-w-full overflow-x-auto overscroll-x-contain pb-1" style="-webkit-overflow-scrolling: touch; touch-action: pan-x pan-y;">
+            <table class="w-full text-xs border-collapse border border-slate-600" style="min-width: 640px;">
+              <thead>
+                <tr class="bg-slate-100 font-bold text-center">
+                  <th class="border border-slate-600 p-2">No</th>
+                  <th class="border border-slate-600 p-2 text-left">Nama Guru / PTK</th>
+                  <th class="border border-slate-600 p-2">NIP</th>
+                  <th class="border border-slate-600 p-2">Hadir</th>
+                  <th class="border border-slate-600 p-2">Terlambat</th>
+                  <th class="border border-slate-600 p-2">Dinas Luar (DL)</th>
+                  <th class="border border-slate-600 p-2">Absen Pulang</th>
+                  <th class="border border-slate-600 p-2 text-rose-700">Pulang Cepat</th>
+                </tr>
+              </thead>
+              <tbody>${summaryRows}</tbody>
+            </table>
+          </div>
 
           <div class="pt-2 space-y-2">
             <h4 class="text-xs font-black text-slate-800 uppercase">Rincian Jam Datang &amp; Jam Pulang Guru (${monthNameStr} ${year})</h4>
-            <table class="w-full text-xs border-collapse border border-slate-600">
-              <thead>
-                <tr class="bg-slate-100 font-bold text-center">
-                  <th class="border border-slate-600 p-1.5 w-10">No</th>
-                  <th class="border border-slate-600 p-1.5">Tanggal</th>
-                  <th class="border border-slate-600 p-1.5 text-left">Nama Guru / PTK</th>
-                  <th class="border border-slate-600 p-1.5">Jam Datang</th>
-                  <th class="border border-slate-600 p-1.5">Jam Pulang</th>
-                  <th class="border border-slate-600 p-1.5">Status</th>
-                  <th class="border border-slate-600 p-1.5 text-left">Keterangan / Jarak</th>
-                </tr>
-              </thead>
-              <tbody>${logRows}</tbody>
-            </table>
+            <div class="w-full max-w-full overflow-x-auto overscroll-x-contain pb-1" style="-webkit-overflow-scrolling: touch; touch-action: pan-x pan-y;">
+              <table class="w-full text-xs border-collapse border border-slate-600" style="min-width: 640px;">
+                <thead>
+                  <tr class="bg-slate-100 font-bold text-center">
+                    <th class="border border-slate-600 p-1.5 w-10">No</th>
+                    <th class="border border-slate-600 p-1.5">Tanggal</th>
+                    <th class="border border-slate-600 p-1.5 text-left">Nama Guru / PTK</th>
+                    <th class="border border-slate-600 p-1.5">Jam Datang</th>
+                    <th class="border border-slate-600 p-1.5">Jam Pulang</th>
+                    <th class="border border-slate-600 p-1.5">Status</th>
+                    <th class="border border-slate-600 p-1.5 text-left">Keterangan / Jarak</th>
+                  </tr>
+                </thead>
+                <tbody>${logRows}</tbody>
+              </table>
+            </div>
           </div>
         `;
       }
@@ -6180,6 +6197,10 @@
               <input type="month" value="${monthStr}" onchange="window.updateRecapMonthYear(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-white" />
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="window.downloadTeacherRecapExcel()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer">📥 Unduh Excel Guru</button>
+            </div>
+          </div>
+
           <div class="bg-purple-50/80 border border-purple-200 p-3.5 rounded-2xl flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 no-print">
             <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
               <span class="col-span-2 sm:col-span-1 text-xs font-black text-purple-900 inline-flex items-center gap-1.5">${renderIcon('settings', 'w-3.5 h-3.5')}<span>Pengaturan Cetak:</span></span>
@@ -6205,7 +6226,11 @@
             </button>
           </div>
 
-          <div id="printable-area" class="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 recap-print-container space-y-5 mx-auto overflow-x-auto">
+          <div class="md:hidden text-[11px] font-bold text-purple-800 bg-purple-50 border border-purple-200 px-3 py-2 rounded-xl flex items-center justify-between no-print">
+            <span>↔️ Geser tabel ke kiri/kanan untuk melihat tanggal 1–${daysInMonth} &amp; jumlah</span>
+          </div>
+
+          <div id="printable-area" class="bg-white p-4 sm:p-8 rounded-3xl border border-slate-200 recap-print-container space-y-5 w-full max-w-full overflow-hidden">
             <div class="border-b-2 border-slate-900 pb-3 flex items-center gap-4">
               <div class="shrink-0">${renderSchoolLogoHtml("w-12 h-12", "text-xs")}</div>
               <div class="flex-1 text-center">
