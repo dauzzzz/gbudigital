@@ -1348,8 +1348,10 @@
             .no-print { display: none !important; }
             .recap-print-container { width: 100% !important; margin: 0 auto !important; background: #ffffff !important; box-sizing: border-box !important; }
             .daily-recap-table { width: 100% !important; table-layout: fixed !important; border-collapse: collapse !important; font-size: 7.5pt !important; }
-            .daily-recap-table th { font-size: 7.5pt !important; background-color: #f1f5f9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; border: 1px solid #000 !important; padding: 2px 1px !important; text-align: center !important; line-height: 1.15 !important; }
-            .daily-recap-table td { border: 1px solid #000 !important; padding: 2px 2px !important; vertical-align: middle !important; line-height: 1.15 !important; }
+            .daily-recap-table th { font-size: 7pt !important; background-color: #f1f5f9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; border: 1px solid #000 !important; padding: 2px 1px !important; text-align: center !important; line-height: 1.15 !important; }
+            .daily-recap-table td { border: 1px solid #000 !important; padding: 1.5px 1px !important; vertical-align: middle !important; line-height: 1.15 !important; }
+            .daily-recap-table td.time-cell { font-size: 5.5pt !important; padding: 1.5px 0px !important; white-space: nowrap !important; letter-spacing: -0.03em !important; }
+            .daily-recap-table td.ket-cell { font-size: 6pt !important; padding: 1.5px 1px !important; white-space: nowrap !important; }
             .daily-recap-table td.student-name-cell { text-align: left !important; padding: 2px 4px !important; white-space: normal !important; word-break: normal !important; overflow-wrap: break-word !important; }
             .daily-recap-table tr { break-inside: avoid !important; page-break-inside: avoid !important; }
             thead { display: table-header-group !important; }
@@ -5687,12 +5689,23 @@
       let tableContentHtml = '';
 
       if (isDetailMode) {
+        const noColPct = 2.5;
+        const nameColPct = 17.5;
+        const ketColPct = 4.2;
+        const hColPct = 2.1;
+        const tColPct = 2.1;
+        const dlColPct = 2.4;
+        const dayColPct = ((100 - noColPct - nameColPct - ketColPct - hColPct - tColPct - dlColPct) / daysInMonth).toFixed(3);
+
+        let colGroupHtml = `<colgroup><col style="width: ${noColPct}%;" /><col style="width: ${nameColPct}%;" /><col style="width: ${ketColPct}%;" />`;
         let headerDaysHtml = '';
         for (let d = 1; d <= daysInMonth; d++) {
           const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
           const isHol = window.getHolidayInfo(dateKey);
+          colGroupHtml += `<col style="width: ${dayColPct}%;" />`;
           headerDaysHtml += `<th class="border border-slate-600 p-0.5 text-[7pt] ${isHol ? 'bg-rose-100 text-rose-700' : ''}" title="${escapeHtml(isHol ? isHol.name : '')}">${d}</th>`;
         }
+        colGroupHtml += `<col style="width: ${hColPct}%;" /><col style="width: ${tColPct}%;" /><col style="width: ${dlColPct}%;" /></colgroup>`;
 
         const dailyTeacherRows = list.length === 0
           ? `<tr><td colspan="${daysInMonth + 6}" class="p-6 text-center text-slate-400 font-bold">Belum ada data guru.</td></tr>`
@@ -5715,58 +5728,59 @@
 
                 if (rec) {
                   if (rec.status === 'Dinas Luar') {
-                    inDayCells += `<td class="border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-sky-700 bg-sky-50/70" title="${escapeHtml(rec.dlNote || 'Dinas Luar')}">DL</td>`;
-                    outDayCells += `<td class="border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-sky-700 bg-sky-50/70">DL</td>`;
+                    inDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-sky-700 bg-sky-50/70" title="${escapeHtml(rec.dlNote || 'Dinas Luar')}">DL</td>`;
+                    outDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-sky-700 bg-sky-50/70">DL</td>`;
                   } else {
                     const inCls = rec.status === 'Terlambat' ? 'text-amber-700 bg-amber-50/70' : 'text-emerald-700 bg-emerald-50/40';
                     const outCls = rec.checkOutTime ? 'text-blue-700 bg-blue-50/40' : 'text-slate-300';
-                    inDayCells += `<td class="border border-slate-600 p-0.5 text-center font-mono font-bold text-[6pt] ${inCls}">${escapeHtml(rec.checkInTime || '-')}</td>`;
-                    outDayCells += `<td class="border border-slate-600 p-0.5 text-center font-mono font-bold text-[6pt] ${outCls}">${escapeHtml(rec.checkOutTime || '-')}</td>`;
+                    inDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-mono font-bold text-[6pt] ${inCls}">${escapeHtml(rec.checkInTime || '-')}</td>`;
+                    outDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-mono font-bold text-[6pt] ${outCls}">${escapeHtml(rec.checkOutTime || '-')}</td>`;
                   }
                 } else if (holInfo) {
-                  inDayCells += `<td class="border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-rose-600 bg-rose-50/60" title="${escapeHtml(holInfo.name)}">L</td>`;
-                  outDayCells += `<td class="border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-rose-600 bg-rose-50/60">L</td>`;
+                  inDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-rose-600 bg-rose-50/60" title="${escapeHtml(holInfo.name)}">L</td>`;
+                  outDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-rose-600 bg-rose-50/60">L</td>`;
                 } else {
-                  inDayCells += `<td class="border border-slate-600 p-0.5 text-center text-[6.5pt] text-slate-300"></td>`;
-                  outDayCells += `<td class="border border-slate-600 p-0.5 text-center text-[6.5pt] text-slate-300"></td>`;
+                  inDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center text-[6.5pt] text-slate-300"></td>`;
+                  outDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center text-[6.5pt] text-slate-300"></td>`;
                 }
               }
 
               return `
                 <tr>
                   <td rowspan="2" class="border border-slate-600 p-1 text-center font-bold">${idx + 1}</td>
-                  <td rowspan="2" class="student-name-cell border border-slate-600 px-1.5 py-1 text-left">
+                  <td rowspan="2" class="student-name-cell border border-slate-600 px-1.5 py-1 text-left" style="white-space: normal; word-break: normal; overflow-wrap: break-word;">
                     <div class="font-bold text-slate-900 leading-tight">${escapeHtml(tc.name)}</div>
-                    <div class="text-[6.5pt] text-slate-500 font-mono leading-tight">${escapeHtml(tc.nip || '-')}</div>
+                    <div class="text-[6.5pt] text-slate-500 font-mono leading-tight mt-0.5">${escapeHtml(tc.nip || '-')}</div>
                   </td>
-                  <td class="border border-slate-600 px-1 py-0.5 text-center font-bold text-[6.5pt] text-emerald-700 bg-emerald-50/60">Datang</td>
+                  <td class="ket-cell border border-slate-600 px-1 py-0.5 text-center font-bold text-[6.5pt] text-emerald-700 bg-emerald-50/60">Datang</td>
                   ${inDayCells}
                   <td rowspan="2" class="border border-slate-600 p-0.5 text-center font-bold text-emerald-700">${countH}</td>
                   <td rowspan="2" class="border border-slate-600 p-0.5 text-center font-bold text-amber-700">${countT}</td>
                   <td rowspan="2" class="border border-slate-600 p-0.5 text-center font-bold text-sky-700">${countDL}</td>
                 </tr>
                 <tr>
-                  <td class="border border-slate-600 px-1 py-0.5 text-center font-bold text-[6.5pt] text-blue-700 bg-blue-50/60">Pulang</td>
+                  <td class="ket-cell border border-slate-600 px-1 py-0.5 text-center font-bold text-[6.5pt] text-blue-700 bg-blue-50/60">Pulang</td>
                   ${outDayCells}
                 </tr>
               `;
             }).join('');
 
         tableContentHtml = `
-          <table class="daily-recap-table w-full text-[7pt] border-collapse border border-slate-600">
+          <table class="daily-recap-table w-full text-[7pt] border-collapse border border-slate-600" style="table-layout: fixed; width: 100%; min-width: 980px;">
+            ${colGroupHtml}
             <thead>
               <tr class="bg-slate-100 font-bold text-center">
-                <th rowspan="2" class="border border-slate-600 p-1 w-7">No</th>
-                <th rowspan="2" class="border border-slate-600 px-1.5 py-1 text-left min-w-[130px]">Nama Guru / NIP</th>
-                <th rowspan="2" class="border border-slate-600 p-1 w-11">Jam</th>
+                <th rowspan="2" class="border border-slate-600 p-1">No</th>
+                <th rowspan="2" class="border border-slate-600 px-1.5 py-1 text-left">Nama Guru / NIP</th>
+                <th rowspan="2" class="border border-slate-600 p-1">Jam</th>
                 <th colspan="${daysInMonth}" class="border border-slate-600 p-0.5">Tanggal (1 - ${daysInMonth}) — Jam Datang &amp; Jam Pulang</th>
                 <th colspan="3" class="border border-slate-600 p-0.5">Jumlah</th>
               </tr>
               <tr class="bg-slate-100 font-bold text-center">
                 ${headerDaysHtml}
-                <th class="border border-slate-600 p-0.5 w-6">H</th>
-                <th class="border border-slate-600 p-0.5 w-6">T</th>
-                <th class="border border-slate-600 p-0.5 w-7">DL</th>
+                <th class="border border-slate-600 p-0.5">H</th>
+                <th class="border border-slate-600 p-0.5">T</th>
+                <th class="border border-slate-600 p-0.5">DL</th>
               </tr>
             </thead>
             <tbody>${dailyTeacherRows}</tbody>
