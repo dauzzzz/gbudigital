@@ -17,7 +17,6 @@
   <script defer src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -346,8 +345,8 @@
       <div class="bg-white max-w-md w-full rounded-3xl flex flex-col max-h-[90dvh] overflow-hidden shadow-2xl border border-slate-200">
         <div class="flex items-center justify-between px-5 pt-4 pb-2.5 border-b border-slate-100 shrink-0">
           <div>
-            <h3 id="tc-face-modal-title" class="font-black text-base text-slate-900">🤳 Absen Wajah & Lokasi GPS</h3>
-            <p id="tc-face-modal-sub" class="text-[11px] text-slate-500">Verifikasi swafoto wajah dan radius lokasi sekolah</p>
+            <h3 id="tc-face-modal-title" class="font-black text-base text-slate-900">🤳 Absen Guru (GPS + Kunci HP + Selfie)</h3>
+            <p id="tc-face-modal-sub" class="text-[11px] text-slate-500">Verifikasi radius GPS sekolah, kunci perangkat HP & foto selfie bukti</p>
           </div>
           <button type="button" onclick="window.closeTeacherFaceModal()" class="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-xl text-xs font-bold cursor-pointer">✕ Tutup</button>
         </div>
@@ -355,7 +354,7 @@
         <div class="flex-1 overflow-y-auto px-5 py-3.5 space-y-3 text-xs">
           <div id="tc-face-teacher-select-wrap" class="hidden">
             <label class="font-bold block mb-1 text-slate-700">Pilih Guru / PTK *</label>
-            <select id="tc-face-teacher-select" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white"></select>
+            <select id="tc-face-teacher-select" onchange="window.updateTeacherDeviceStatusUI(this.value)" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white"></select>
           </div>
 
           <div id="tc-gps-status-box" class="p-3 rounded-2xl border bg-slate-50 border-slate-200 space-y-1">
@@ -366,41 +365,42 @@
             <div id="tc-gps-detail" class="text-[11px] text-slate-600 font-medium">Mendeteksi koordinat lokasi Anda...</div>
           </div>
 
+          <div id="tc-device-status-box" class="p-3 rounded-2xl border bg-purple-50/70 border-purple-200 space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-purple-900">📱 Status Kunci Perangkat (HP):</span>
+              <span id="tc-device-id-badge" class="px-2 py-0.5 bg-white text-purple-800 border border-purple-200 rounded-lg font-mono font-bold text-[10px]">-</span>
+            </div>
+            <div id="tc-device-detail" class="text-[11px] text-slate-600 font-medium">Memeriksa identitas perangkat...</div>
+          </div>
+
           <div class="relative rounded-2xl overflow-hidden bg-slate-900 border border-slate-300 aspect-[4/3] flex items-center justify-center">
             <video id="tc-face-video" autoplay playsinline muted class="w-full h-full object-cover" style="transform: scaleX(-1);"></video>
-            <img id="tc-face-preview-img" alt="Swafoto Guru" class="hidden w-full h-full object-cover" />
+            <img id="tc-face-preview-img" alt="Swafoto Bukti Guru" class="hidden w-full h-full object-cover" />
             <div class="absolute inset-0 pointer-events-none flex items-center justify-center">
               <div class="w-40 h-48 rounded-full border-2 border-dashed border-emerald-400/80 shadow-[0_0_0_9999px_rgba(15,23,42,0.28)]"></div>
             </div>
           </div>
 
           <div id="tc-face-hint" class="text-[11px] text-center font-semibold text-slate-600">
-            Posisikan wajah di dalam lingkaran lalu ambil foto untuk verifikasi kehadiran.
-          </div>
-          <div id="tc-liveness-status-box" class="p-2.5 rounded-2xl border bg-amber-50/90 border-amber-200 text-[11px] space-y-1">
-            <div class="flex items-center justify-between font-bold text-amber-950">
-              <span>👁️ Anti-Spoof Kedipan Mata (EAR):</span>
-              <span id="tc-blink-badge" class="px-2 py-0.5 rounded-md bg-white border border-amber-300 text-amber-900 font-extrabold text-[10px]">Menunggu Kedipan (0/1)</span>
-            </div>
-            <div id="tc-liveness-detail" class="text-[10px] text-slate-600">Kedipkan mata 1× di depan kamera sebelum menjepret foto (mencegah foto/layar HP).</div>
-          </div>
-          <div id="tc-enroll-progress-box" class="hidden p-2.5 rounded-2xl border bg-purple-50/90 border-purple-200 text-[11px] space-y-1.5">
-            <div class="flex items-center justify-between font-bold text-purple-950">
-              <span>🎯 Pendaftaran Akurat 3-Sampel:</span>
-              <span id="tc-enroll-step-badge" class="px-2 py-0.5 rounded-md bg-white border border-purple-300 text-purple-900 font-extrabold text-[10px]">Sampel 0/3</span>
-            </div>
-            <div id="tc-enroll-step-guide" class="text-[10px] text-purple-800 font-semibold">Langkah 1/3: Hadap lurus ke depan kamera dengan pencahayaan terang.</div>
-            <div id="tc-enroll-thumbs" class="flex items-center gap-2 pt-0.5"></div>
-          </div>
-          <div id="tc-face-reset-wrap" class="hidden text-center pt-1">
-            <button type="button" id="btn-tc-reset-face" onclick="" class="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-[11px] font-bold cursor-pointer">🔄 Reset Wajah Terdaftar Guru Ini</button>
+            Ambil foto selfie bukti kehadiran (tanpa AI) — foto otomatis distempel waktu, jarak GPS & ID perangkat.
           </div>
         </div>
 
         <div class="shrink-0 bg-white px-5 py-3 border-t border-slate-200 flex gap-2">
-          <button type="button" id="btn-tc-capture-face" onclick="window.captureTeacherFaceSnap()" class="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl font-bold text-xs cursor-pointer shadow-xs">📸 Ambil Foto Wajah</button>
+          <button type="button" id="btn-tc-capture-face" onclick="window.captureTeacherFaceSnap()" class="flex-1 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl font-bold text-xs cursor-pointer shadow-xs">📸 Ambil Foto Selfie</button>
           <button type="button" id="btn-tc-submit-face" onclick="window.submitTeacherFaceAttendance()" class="flex-1 py-2.5 text-white rounded-xl font-bold text-xs cursor-pointer shadow-md" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">✅ Kirim Absen</button>
         </div>
+      </div>
+    </div>
+
+    <!-- MODAL PRATINJAU FOTO SELFIE BUKTI GURU -->
+    <div id="modal-teacher-photo-zoom" onclick="this.classList.add('hidden')" class="hidden fixed inset-0 bg-black/80 backdrop-blur-xs z-[1000004] flex items-center justify-center p-4 no-print">
+      <div onclick="event.stopPropagation()" class="bg-white max-w-md w-full rounded-3xl p-4 space-y-3 shadow-2xl border border-slate-200">
+        <div class="flex items-center justify-between">
+          <h4 id="tc-zoom-caption" class="font-black text-xs text-slate-900 truncate pr-2">Foto Selfie Bukti Kehadiran</h4>
+          <button type="button" onclick="document.getElementById('modal-teacher-photo-zoom').classList.add('hidden')" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold cursor-pointer">✕ Tutup</button>
+        </div>
+        <img id="tc-zoom-img" src="" alt="Bukti Selfie Guru" class="w-full rounded-2xl border border-slate-200 object-contain bg-slate-900 max-h-[65vh]" />
       </div>
     </div>
 
@@ -760,8 +760,8 @@
         { id: 'Kelas 4', name: 'Kelas 4', level: '4', teacher: 'SELLA AYU LUTFIANDI' }
       ] : [],
       teachers: IS_PREVIEW ? [
-        { id: 'T001', name: 'SELLA AYU LUTFIANDI', nip: '0545772673230302', nuptk: '054577267323030', role: 'Guru Kelas', classAssignment: 'Kelas 4', phone: '081234567888', email: 'sheilakmal26@gmail.com', password: '123456' },
-        { id: 'T002', name: 'Siti Zulaikah', nip: '19910607202321201', nuptk: '993976967013014', role: 'Guru Kelas', classAssignment: 'Kelas 1', phone: '081234567888', email: 'sitizulaikah43@yahoo.com', password: '123456' }
+        { id: 'T001', name: 'SELLA AYU LUTFIANDI', nip: '0545772673230302', nuptk: '054577267323030', role: 'Guru Kelas', classAssignment: 'Kelas 4', phone: '081234567888', email: 'sheilakmal26@gmail.com', password: '123456', deviceId: '' },
+        { id: 'T002', name: 'Siti Zulaikah', nip: '19910607202321201', nuptk: '993976967013014', role: 'Guru Kelas', classAssignment: 'Kelas 1', phone: '081234567888', email: 'sitizulaikah43@yahoo.com', password: '123456', deviceId: '' }
       ] : [],
       students: IS_PREVIEW ? [
         { id: 'S101', name: 'MUHAMMAD RIZKI ADITYA', nisn: '3195240210', nis: '20506021', classId: 'Kelas 1', gender: 'Laki-laki', parentName: 'SUHARTINI', address: 'Desa/Kel. Dlanggu', password: '123456', photo: '' },
@@ -824,17 +824,6 @@
       tempStudentPhoto: '',
       studentCameraStream: null,
       canInstallPwa: false,
-      faceRecognitionEnabled: true,
-      faceMatchThreshold: 70,
-      faceMaxEuclideanDistance: 0.30,
-      faceMinCosineSimilarity: 0.90,
-      faceBlinkRequired: true,
-      faceAllowFallback: false,
-      tempFaceTeacherId: null,
-      tempFacePhotoData: '',
-      tcBlinkDetected: false,
-      tcLiveDescriptor128: null,
-      tcEnrollSamples: [],
       attendanceSettings: {
         startTime: '06:00',
         lateThreshold: '07:00',
@@ -843,7 +832,8 @@
         schoolLat: -7.0865,
         schoolLng: 112.4165,
         radiusMeters: 100,
-        enforceRadius: true
+        enforceRadius: true,
+        deviceBindingEnabled: true
       },
       teacherAttendanceRecords: IS_PREVIEW ? [
         {
@@ -890,8 +880,7 @@
         phone: r.phone || '',
         email: r.email || '',
         password: r.password || '123456',
-        faceReference: r.face_reference || '',
-        faceDescriptor: Array.isArray(r.face_descriptor) ? r.face_descriptor : null
+        deviceId: r.device_id || ''
       };
     }
 
@@ -906,8 +895,7 @@
         phone: t.phone || '',
         email: t.email || '',
         password: t.password || '123456',
-        face_reference: t.faceReference || '',
-        face_descriptor: Array.isArray(t.faceDescriptor) ? t.faceDescriptor : null
+        device_id: t.deviceId || ''
       };
     }
 
@@ -1101,45 +1089,10 @@
     // ============================================================================
     let realtimeChannel = null;
     let journalLivePollTimer = null;
-    let liveVisibilityListenerBound = false;
-
-    async function fetchLatestTeacherAttendance(forceRender = false) {
-      if (IS_PREVIEW || !supabase || !state.currentUser) return;
-      try {
-        const { data, error } = await supabase
-          .from('teacher_attendance')
-          .select('*');
-        if (error || !Array.isArray(data)) return;
-        const incoming = data.map(mapTeacherAttFromDb);
-        const makeSig = (arr) =>
-          [...arr]
-            .sort((a, b) => String(a.id).localeCompare(String(b.id)))
-            .map(r => `${r.id}|${r.checkInTime}|${r.checkOutTime}|${r.status}|${r.dlNote}|${r.inDistanceM}|${r.outDistanceM}|${r.inPhoto ? 1 : 0}|${r.outPhoto ? 1 : 0}`)
-            .join(';;');
-        if (forceRender || makeSig(state.teacherAttendanceRecords) !== makeSig(incoming)) {
-          state.teacherAttendanceRecords = incoming;
-          saveLocalCache();
-          renderApp();
-        }
-      } catch {}
-    }
 
     function startJournalLivePolling() {
       if (journalLivePollTimer) clearInterval(journalLivePollTimer);
       if (IS_PREVIEW || !supabase) return;
-
-      if (!liveVisibilityListenerBound) {
-        liveVisibilityListenerBound = true;
-        const onReturnToApp = () => {
-          if (document.visibilityState === 'hidden' || !state.currentUser) return;
-          if (state.activeTab === 'teacher_attendance' || (state.activeTab === 'recap' && state.filterRecapMode === 'Guru')) {
-            fetchLatestTeacherAttendance(false);
-          }
-        };
-        document.addEventListener('visibilitychange', onReturnToApp);
-        window.addEventListener('focus', onReturnToApp);
-      }
-
       journalLivePollTimer = setInterval(async () => {
         if (!state.currentUser) return;
         if (state.activeTab === 'journal') {
@@ -1161,11 +1114,20 @@
               }
             }
           } catch {}
-        } else if (
-          state.activeTab === 'teacher_attendance' ||
-          (state.activeTab === 'recap' && state.filterRecapMode === 'Guru')
-        ) {
-          await fetchLatestTeacherAttendance(false);
+        } else if (state.activeTab === 'teacher_attendance' || (state.activeTab === 'recap' && state.filterRecapMode === 'Guru')) {
+          try {
+            const { data } = await supabase.from('teacher_attendance').select('*');
+            if (Array.isArray(data)) {
+              const incoming = data.map(mapTeacherAttFromDb);
+              const oldSig = state.teacherAttendanceRecords.map(r => `${r.id}:${r.checkInTime}:${r.checkOutTime}:${r.status}`).sort().join('|');
+              const newSig = incoming.map(r => `${r.id}:${r.checkInTime}:${r.checkOutTime}:${r.status}`).sort().join('|');
+              if (oldSig !== newSig) {
+                state.teacherAttendanceRecords = incoming;
+                saveLocalCache();
+                renderApp();
+              }
+            }
+          } catch {}
         }
       }, 3500);
     }
@@ -1187,11 +1149,6 @@
           setRes.data.forEach(row => {
             if (row.id === 'school_info' && row.data) state.schoolInfo = { ...state.schoolInfo, ...row.data };
             if (row.id === 'attendance_config' && row.data) state.attendanceSettings = { ...state.attendanceSettings, ...row.data };
-            if (row.id === 'teacher_face_config' && row.data) {
-              state.faceRecognitionEnabled = Boolean(row.data.faceRecognitionEnabled);
-              if (typeof row.data.faceMatchThreshold === 'number') state.faceMatchThreshold = row.data.faceMatchThreshold;
-              if (typeof row.data.faceAllowFallback === 'boolean') state.faceAllowFallback = row.data.faceAllowFallback;
-            }
             if (row.id === 'holiday_calendar' && row.data?.dates) state.customHolidays = row.data.dates;
           });
         }
@@ -1242,24 +1199,24 @@
         .on('postgres_changes', { event: '*', schema: 'public', table: 'students' }, () => syncAllFromSupabase(true))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance' }, () => syncAllFromSupabase(true))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'teacher_attendance' }, (payload) => {
-          if ((payload?.eventType === 'INSERT' || payload?.eventType === 'UPDATE') && payload.new) {
-            const mapped = mapTeacherAttFromDb(payload.new);
-            state.teacherAttendanceRecords = [
-              mapped,
-              ...state.teacherAttendanceRecords.filter(r =>
-                !(String(r.id) === String(mapped.id) || (String(r.teacherId) === String(mapped.teacherId) && r.date === mapped.date))
-              )
-            ];
-            saveLocalCache();
-            renderApp();
-            return;
+          if (payload?.eventType === 'INSERT' || payload?.eventType === 'UPDATE') {
+            if (payload.new) {
+              const mapped = mapTeacherAttFromDb(payload.new);
+              state.teacherAttendanceRecords = [
+                mapped,
+                ...state.teacherAttendanceRecords.filter(r => r.id !== mapped.id && !(String(r.teacherId) === String(mapped.teacherId) && r.date === mapped.date))
+              ];
+              saveLocalCache();
+              renderApp();
+              return;
+            }
           } else if (payload?.eventType === 'DELETE' && payload.old?.id) {
-            state.teacherAttendanceRecords = state.teacherAttendanceRecords.filter(r => String(r.id) !== String(payload.old.id));
+            state.teacherAttendanceRecords = state.teacherAttendanceRecords.filter(r => r.id !== payload.old.id);
             saveLocalCache();
             renderApp();
             return;
           }
-          fetchLatestTeacherAttendance(false);
+          syncAllFromSupabase(true);
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'journals' }, (payload) => {
           if (payload?.eventType === 'INSERT' || payload?.eventType === 'UPDATE') {
@@ -3210,7 +3167,7 @@
         showToast(`Data Guru ${name} berhasil diperbarui!`);
       } else {
         const id = 'T' + Date.now();
-        const item = { id, name, nip, nuptk, role, classAssignment, phone, email, password: '123456' };
+        const item = { id, name, nip, nuptk, role, classAssignment, phone, email, password: '123456', deviceId: '' };
         state.teachers.push(item);
         if (!IS_PREVIEW && supabase) {
           await supabase.from('teachers').upsert(mapTeacherToDb(item));
@@ -4937,1492 +4894,288 @@
     };
 
     // ============================================================================
-    // MODUL JURNAL KARAKTER (100% SUPABASE POSTGRESQL + SUPABASE STORAGE)
+    // MODUL PRESENSI GURU (GPS RADIUS + KUNCI PERANGKAT + SELFIE BUKTI TANPA AI & DL)
     // ============================================================================
-    function formatJournalDateDMY(ymdStr) {
-      if (!ymdStr) return '-';
-      const parts = String(ymdStr).split('-');
-      return parts.length === 3 ? `${parts[2]}-${parts[1]}-${parts[0]}` : ymdStr;
-    }
+    const DEVICE_ID_STORAGE_KEY = 'sisgenta_device_id_v1';
 
-    function getJournalRealTimeLabel(j) {
-      if (j && j.time) return `${j.time} WIB`;
-      if (j && j.createdAt) {
-        const dt = new Date(Number(j.createdAt));
-        if (!isNaN(dt.getTime())) {
-          return `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')} WIB`;
-        }
-      }
-      if (j && typeof j.id === 'string' && j.id.startsWith('JRN_')) {
-        const ts = Number(j.id.replace('JRN_', ''));
-        if (!isNaN(ts) && ts > 1600000000000) {
-          const dt = new Date(ts);
-          return `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')} WIB`;
-        }
-      }
-      return '';
-    }
-
-    function renderJournalView() {
-      const isSiswa = state.currentUser.role === 'Siswa';
-      const filtered = state.journals.filter(j => {
-        if (isSiswa) return String(j.studentId) === String(state.currentUser.id);
-        const matchClass = state.filterJournalClass === 'Semua' || j.classId === state.filterJournalClass;
-        const matchDate = !state.filterJournalDate || j.date === state.filterJournalDate;
-        return matchClass && matchDate;
-      });
-
-      const visibleIds = filtered.map(j => String(j.id));
-      const selectedVisibleCount = visibleIds.filter(id => state.selectedJournalIds.includes(id)).length;
-      const isAllSelected = visibleIds.length > 0 && selectedVisibleCount === visibleIds.length;
-
-      const getCategoryBadgeStyle = (cat) => {
-        const map = {
-          'Bangun Pagi': 'bg-amber-50 text-amber-800 border-amber-200',
-          'Beribadah': 'bg-emerald-50 text-emerald-800 border-emerald-200',
-          'Berolahraga': 'bg-sky-50 text-sky-800 border-sky-200',
-          'Makan Sehat dan Bergizi': 'bg-lime-50 text-lime-800 border-lime-200',
-          'Gemar Belajar': 'bg-purple-50 text-purple-800 border-purple-200',
-          'Bermasyarakat': 'bg-indigo-50 text-indigo-800 border-indigo-200',
-          'Tidur Cepat': 'bg-rose-50 text-rose-800 border-rose-200'
-        };
-        return map[cat] || 'bg-purple-50 text-purple-700 border-purple-200';
-      };
-
-      const cards = filtered.length === 0
-        ? `<div class="col-span-full glass-surface p-8 rounded-3xl text-center text-xs text-slate-400 font-bold">Belum ada catatan jurnal karakter sesuai filter${state.filterJournalDate ? ` pada tanggal ${formatJournalDateDMY(state.filterJournalDate)}` : ''}.</div>`
-        : filtered.map(j => {
-            const jIdStr = String(j.id);
-            const safeIdJs = escapeJsStr(j.id);
-            const isChecked = state.selectedJournalIds.includes(jIdStr);
-            const formattedDate = formatJournalDateDMY(j.date);
-            const realTimeText = getJournalRealTimeLabel(j);
-            const cleanLetters = String(j.studentName || 'S').replace(/[^a-zA-Z0-9\s]/g, '').trim();
-            const initials = (cleanLetters || 'S').split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || 'S';
-
-            let attachmentHtml = '';
-            if (j.attachmentUrl) {
-              const isPdf = (j.attachmentType && j.attachmentType.includes('pdf')) || (j.attachmentName && j.attachmentName.toLowerCase().endsWith('.pdf'));
-
-              if (isPdf) {
-                attachmentHtml = `
-                  <a href="${escapeHtml(j.attachmentUrl)}" target="_blank" rel="noopener noreferrer" class="mt-2 flex items-center gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-bold hover:bg-rose-100 transition-all">
-                    <span>📄</span>
-                    <span class="truncate flex-1">${escapeHtml(j.attachmentName || 'Dokumen Bukti Kegiatan.pdf')}</span>
-                    <span class="underline shrink-0">Buka PDF</span>
-                  </a>
-                `;
-              } else {
-                attachmentHtml = `
-                  <div class="mt-2 pt-2 border-t border-slate-100">
-                    <span class="text-[10px] font-bold text-slate-400 block mb-1.5">Lampiran Bukti Kegiatan:</span>
-                    <a href="${escapeHtml(j.attachmentUrl)}" target="_blank" rel="noopener noreferrer" class="block group relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
-                      <img src="${escapeHtml(j.attachmentUrl)}" alt="${escapeHtml(j.attachmentName || 'Bukti Kegiatan')}" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" class="w-full h-36 object-cover group-hover:scale-105 transition-transform duration-300" />
-                      <div style="display:none;" class="w-full h-24 flex-col items-center justify-center gap-1 bg-purple-50/70 text-purple-800 p-3 text-center">
-                        <span class="text-lg">🖼️</span>
-                        <span class="text-[11px] font-bold underline">Klik untuk Membuka Lampiran Bukti</span>
-                      </div>
-                    </a>
-                  </div>
-                `;
-              }
-            }
-
-            return `
-              <div class="glass-surface p-5 rounded-3xl transition-all shadow-2xs hover:shadow-md flex flex-col justify-between space-y-3 ${isChecked ? 'border-rose-400 ring-2 ring-rose-100 bg-rose-50/10' : ''}">
-                <div class="space-y-2.5">
-                  <div class="flex flex-wrap justify-between items-center gap-1.5">
-                    <div class="flex items-center gap-2">
-                      ${!isSiswa ? `
-                        <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="window.toggleSelectJournal('${safeIdJs}', this.checked)" title="Pilih jurnal ini untuk dihapus bersamaan" class="w-4 h-4 accent-rose-600 rounded cursor-pointer" />
-                      ` : ''}
-                      <span class="px-2.5 py-1 border rounded-full text-[10px] font-extrabold ${getCategoryBadgeStyle(j.category)}">${escapeHtml(j.category)}</span>
-                    </div>
-                    <div class="flex items-center gap-1 bg-slate-100/90 border border-slate-200/80 px-2.5 py-1 rounded-full text-[10px] font-bold text-slate-600">
-                      <span>📅 ${formattedDate}</span>
-                      ${realTimeText ? `<span class="text-purple-700 font-extrabold">• ⏰ ${realTimeText}</span>` : ''}
-                    </div>
-                  </div>
-                  <h4 class="font-extrabold text-sm text-slate-900 leading-snug">${escapeHtml(j.title)}</h4>
-                  <p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(j.description)}</p>
-                  ${attachmentHtml}
-                </div>
-                <div class="pt-3 border-t border-slate-100 flex justify-between items-center gap-2 text-[11px]">
-                  <div class="flex items-center gap-2 min-w-0">
-                    <div class="w-7 h-7 rounded-full text-white flex items-center justify-center font-extrabold text-[10px] shrink-0" style="background: linear-gradient(135deg, #7c3aed, #5b21b6);">${initials}</div>
-                    <div class="truncate">
-                      <div class="font-extrabold text-slate-800 truncate">${escapeHtml(j.studentName)}</div>
-                      <div class="text-[10px] font-semibold text-slate-400">${escapeHtml(j.classId)}</div>
-                    </div>
-                  </div>
-                  <button type="button" onclick="window.deleteJournal('${safeIdJs}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl font-bold cursor-pointer shrink-0 transition-colors">🗑️ Hapus</button>
-                </div>
-              </div>
-            `;
-          }).join('');
-
-      const singleDeleteName = state.pendingDeleteJournalId
-        ? (state.journals.find(j => String(j.id) === String(state.pendingDeleteJournalId))?.title || 'catatan jurnal ini')
-        : '';
-      const isBulkDeleteModal = state.pendingBulkDeleteJournalIds && state.pendingBulkDeleteJournalIds.length > 0;
-      const showDeleteConfirmModal = Boolean(state.pendingDeleteJournalId || isBulkDeleteModal);
-
-      const deleteConfirmModal = showDeleteConfirmModal ? `
-        <div class="fixed inset-0 bg-black/60 z-[1000004] flex items-center justify-center p-4">
-          <div class="bg-white max-w-sm w-full rounded-3xl p-6 space-y-4 shadow-2xl border border-slate-200 text-center">
-            <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto text-xl font-black">🗑️</div>
-            <div class="space-y-1">
-              <h3 class="font-black text-base text-slate-900">
-                ${isBulkDeleteModal ? `Hapus ${state.pendingBulkDeleteJournalIds.length} Catatan Jurnal Sekaligus?` : 'Hapus Catatan Jurnal?'}
-              </h3>
-              <p class="text-xs text-slate-600">
-                ${isBulkDeleteModal
-                  ? `Anda akan menghapus <b>${state.pendingBulkDeleteJournalIds.length} catatan jurnal</b> yang terpilih secara bersamaan.`
-                  : `Apakah Anda yakin ingin menghapus jurnal <b>"${escapeHtml(singleDeleteName)}"</b>?`}
-              </p>
-            </div>
-            <div class="flex gap-2 pt-2">
-              <button type="button" onclick="window.cancelDeleteJournal()" class="flex-1 py-2.5 border border-slate-300 rounded-xl font-bold text-xs text-slate-700 hover:bg-slate-50 cursor-pointer">Batal</button>
-              <button type="button" id="btn-confirm-delete-journal" onclick="window.confirmDeleteJournalNow()" class="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs cursor-pointer shadow-sm">Ya, Hapus</button>
-            </div>
-          </div>
-        </div>
-      ` : '';
-
-      return `
-        <div class="space-y-4">
-          <div class="glass-surface p-4 rounded-2xl flex flex-wrap justify-between items-center gap-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <h3 class="font-black text-sm mr-1">Jurnal 7 Kebiasaan Anak Indonesia Hebat</h3>
-              ${!isSiswa ? `
-                <select onchange="window.updateJournalClassFilter(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-white">
-                  <option value="Semua" ${state.filterJournalClass === 'Semua' ? 'selected' : ''}>Semua Kelas (${state.journals.length})</option>
-                  ${ALL_CLASS_NAMES.map(c => `<option value="${c}" ${state.filterJournalClass === c ? 'selected' : ''}>${c}</option>`).join('')}
-                </select>
-                <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
-                  <span class="text-[11px] font-bold text-slate-600 pl-2">📅 Tanggal:</span>
-                  <input type="date" value="${state.filterJournalDate}" onchange="window.updateJournalDateFilter(this.value)" class="px-2 py-1 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 cursor-pointer" />
-                  <button type="button" onclick="window.setJournalDateToday()" class="px-2.5 py-1 ${state.filterJournalDate === state.todayStr ? 'bg-purple-600 text-white' : 'bg-white hover:bg-slate-50 text-slate-700 border border-slate-200'} rounded-lg text-[11px] font-bold cursor-pointer">Hari Ini</button>
-                  ${state.filterJournalDate ? `<button type="button" onclick="window.updateJournalDateFilter('')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[11px] font-bold cursor-pointer">Semua Tanggal</button>` : ''}
-                </div>
-                <span class="px-2.5 py-1 rounded-lg bg-purple-50 text-purple-800 border border-purple-200 text-[11px] font-bold">${filtered.length} Jurnal</span>
-              ` : ''}
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              ${!isSiswa && filtered.length > 0 ? `
-                <label class="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer select-none">
-                  <input type="checkbox" ${isAllSelected ? 'checked' : ''} onchange="window.toggleSelectAllJournals(this.checked)" class="w-4 h-4 accent-rose-600 rounded cursor-pointer" />
-                  <span>Pilih Semua (${filtered.length})</span>
-                </label>
-              ` : ''}
-              ${!isSiswa && state.selectedJournalIds.length > 0 ? `
-                <button type="button" onclick="window.openBulkDeleteJournalsModal()" class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs flex items-center gap-1">
-                  🗑️ Hapus Terpilih (${state.selectedJournalIds.length})
-                </button>
-              ` : ''}
-              <button type="button" onclick="window.openAddJournalModal()" class="px-4 py-2 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">+ Catat Jurnal</button>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">${cards}</div>
-          ${deleteConfirmModal}
-        </div>
-      `;
-    }
-
-    window.updateJournalClassFilter = (v) => { state.filterJournalClass = v; state.selectedJournalIds = []; renderApp(); };
-    window.updateJournalDateFilter = (v) => { state.filterJournalDate = v; state.selectedJournalIds = []; renderApp(); };
-    window.setJournalDateToday = () => { state.todayStr = getLocalTodayStr(); state.filterJournalDate = state.todayStr; state.selectedJournalIds = []; renderApp(); };
-
-    window.toggleSelectJournal = (id, checked) => {
-      const idStr = String(id);
-      if (checked) {
-        if (!state.selectedJournalIds.includes(idStr)) state.selectedJournalIds.push(idStr);
-      } else {
-        state.selectedJournalIds = state.selectedJournalIds.filter(item => item !== idStr);
-      }
-      renderApp();
-    };
-
-    window.toggleSelectAllJournals = (checked) => {
-      const isSiswa = state.currentUser?.role === 'Siswa';
-      const filtered = state.journals.filter(j => {
-        if (isSiswa) return String(j.studentId) === String(state.currentUser.id);
-        const matchClass = state.filterJournalClass === 'Semua' || j.classId === state.filterJournalClass;
-        const matchDate = !state.filterJournalDate || j.date === state.filterJournalDate;
-        return matchClass && matchDate;
-      });
-      state.selectedJournalIds = checked ? filtered.map(j => String(j.id)) : [];
-      renderApp();
-    };
-
-    window.openBulkDeleteJournalsModal = () => {
-      if (!state.selectedJournalIds || state.selectedJournalIds.length === 0) {
-        return showToast('Centang minimal 1 jurnal yang ingin dihapus!', 'error');
-      }
-      state.pendingDeleteJournalId = null;
-      state.pendingBulkDeleteJournalIds = [...state.selectedJournalIds];
-      renderApp();
-    };
-
-    window.openAddJournalModal = () => {
-      state.tempAttachment = null;
-      const isSiswa = state.currentUser?.role === 'Siswa';
-      const wrapEl = document.getElementById('jr-student-wrapper');
-      const selEl = document.getElementById('jr-student');
-      if (wrapEl) {
-        if (isSiswa) wrapEl.classList.add('hidden');
-        else wrapEl.classList.remove('hidden');
-      }
-      if (selEl && !isSiswa) {
-        selEl.innerHTML = state.students.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)} (${escapeHtml(s.classId)})</option>`).join('');
-      }
-      const titleInp = document.getElementById('jr-title');
-      if (titleInp) titleInp.value = '';
-      const descInp = document.getElementById('jr-desc');
-      if (descInp) descInp.value = '';
-      const saveBtn = document.getElementById('btn-save-journal');
-      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Simpan Jurnal & Lampiran'; }
-
-      document.getElementById('modal-add-journal')?.classList.remove('hidden');
-      const fileInp = document.getElementById('jr-attachment');
-      if (fileInp) fileInp.value = '';
-      const prevEl = document.getElementById('jr-attachment-preview');
-      if (prevEl) { prevEl.innerHTML = ''; prevEl.classList.add('hidden'); }
-    };
-
-    function compressJournalImageBlob(file) {
-      return new Promise((resolve) => {
-        if (!file.type.startsWith('image/')) {
-          resolve({ blob: file, name: file.name, type: file.type, size: file.size });
-          return;
-        }
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          const img = new Image();
-          img.onload = () => {
-            const maxDim = 1024;
-            let w = img.width, h = img.height;
-            if (w > maxDim || h > maxDim) {
-              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-              else { w = Math.round((w * maxDim) / h); h = maxDim; }
-            }
-            const canvas = document.createElement('canvas');
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, w, h);
-            canvas.toBlob((compressedBlob) => {
-              if (compressedBlob) {
-                const cleanName = file.name.replace(/\.[^.]+$/, '.jpg');
-                resolve({ blob: compressedBlob, name: cleanName, type: 'image/jpeg', size: compressedBlob.size });
-              } else {
-                resolve({ blob: file, name: file.name, type: file.type, size: file.size });
-              }
-            }, 'image/jpeg', 0.78);
-          };
-          img.onerror = () => resolve({ blob: file, name: file.name, type: file.type, size: file.size });
-          img.src = ev.target.result;
-        };
-        reader.onerror = () => resolve({ blob: file, name: file.name, type: file.type, size: file.size });
-        reader.readAsDataURL(file);
-      });
-    }
-
-    window.handleJournalFileChange = (e) => {
-      const file = e.target.files?.[0];
-      const prevEl = document.getElementById('jr-attachment-preview');
-      if (!file) {
-        state.tempAttachment = null;
-        if (prevEl) prevEl.classList.add('hidden');
-        return;
-      }
-
-      if (file.size > 5 * 1024 * 1024) {
-        showToast('Ukuran file terlalu besar! Maksimal 5 MB.', 'error');
-        e.target.value = '';
-        state.tempAttachment = null;
-        if (prevEl) prevEl.classList.add('hidden');
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const dataUrl = ev.target.result;
-        state.tempAttachment = {
-          rawFile: file,
-          previewUrl: dataUrl,
-          name: file.name,
-          type: file.type,
-          size: file.size
-        };
-        if (prevEl) {
-          prevEl.classList.remove('hidden');
-          if (file.type.startsWith('image/')) {
-            prevEl.innerHTML = `<img src="${dataUrl}" class="w-full max-h-24 object-cover rounded-xl border border-slate-200" /><span class="text-[10px] text-emerald-700 font-bold block mt-1">✅ Siap diunggah: ${escapeHtml(file.name)}</span>`;
-          } else {
-            prevEl.innerHTML = `<div class="p-2 bg-rose-50 border border-rose-200 rounded-xl text-[11px] font-bold text-rose-800">📄 Dokumen PDF siap diunggah: ${escapeHtml(file.name)}</div>`;
-          }
-          const scrollBody = document.getElementById('jr-form-scroll-body');
-          if (scrollBody) scrollBody.scrollTop = scrollBody.scrollHeight;
-        }
-      };
-      reader.readAsDataURL(file);
-    };
-
-    window.saveJournal = async (e) => {
-      e.preventDefault();
-      const isSiswa = state.currentUser.role === 'Siswa';
-      const stId = isSiswa ? state.currentUser.id : document.getElementById('jr-student')?.value;
-      const st = state.students.find(s => String(s.id) === String(stId)) || {
-        id: stId,
-        name: state.currentUser.name,
-        classId: state.currentUser.classId || 'Kelas 1'
-      };
-
-      const nowDt = new Date();
-      const nowTimestamp = nowDt.getTime();
-      const realDateYMD = `${nowDt.getFullYear()}-${String(nowDt.getMonth() + 1).padStart(2, '0')}-${String(nowDt.getDate()).padStart(2, '0')}`;
-      const realTimeHM = `${String(nowDt.getHours()).padStart(2, '0')}:${String(nowDt.getMinutes()).padStart(2, '0')}`;
-      const id = 'JRN_' + nowTimestamp;
-
-      let attachmentUrl = '';
-      let attachmentPath = '';
-      let attachmentName = '';
-      let attachmentType = '';
-      let attachmentSize = 0;
-
-      const saveBtn = document.getElementById('btn-save-journal');
-      if (saveBtn) {
-        saveBtn.disabled = true;
-        saveBtn.textContent = '⏳ Mengunggah ke Supabase & Menyimpan...';
-      }
-
+    function getOrCreateDeviceId() {
       try {
-        if (state.tempAttachment) {
-          const processed = await compressJournalImageBlob(state.tempAttachment.rawFile);
-          attachmentName = processed.name;
-          attachmentType = processed.type;
-          attachmentSize = processed.size;
-
-          if (!IS_PREVIEW && supabase) {
-            const safeFileName = processed.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-            const storagePath = `${realDateYMD}/${st.id}_${nowTimestamp}_${safeFileName}`;
-
-            const { error: uploadErr } = await supabase.storage
-              .from(JOURNAL_STORAGE_BUCKET)
-              .upload(storagePath, processed.blob, {
-                contentType: processed.type,
-                upsert: false
-              });
-
-            if (uploadErr) {
-              throw new Error(uploadErr.message || 'Gagal mengunggah file ke Supabase Storage');
-            }
-
-            const { data: pubData } = supabase.storage
-              .from(JOURNAL_STORAGE_BUCKET)
-              .getPublicUrl(storagePath);
-
-            attachmentUrl = pubData?.publicUrl || '';
-            attachmentPath = storagePath;
-          } else {
-            attachmentUrl = state.tempAttachment.previewUrl;
-            attachmentPath = 'preview_storage_' + nowTimestamp;
-          }
+        let existing = localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+        if (existing && /^HP-[A-Z0-9]{8}$/.test(existing)) return existing;
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let rand = '';
+        for (let i = 0; i < 8; i++) {
+          rand += chars.charAt(Math.floor(Math.random() * chars.length));
         }
+        existing = `HP-${rand}`;
+        localStorage.setItem(DEVICE_ID_STORAGE_KEY, existing);
+        return existing;
+      } catch {
+        return 'HP-BROWSER1';
+      }
+    }
 
-        const entry = {
-          id,
-          studentId: st.id,
-          studentName: st.name,
-          classId: st.classId,
-          category: document.getElementById('jr-category').value,
-          title: document.getElementById('jr-title').value.trim(),
-          description: document.getElementById('jr-desc').value.trim(),
-          date: realDateYMD,
-          time: realTimeHM,
-          createdAt: nowTimestamp,
-          recordedBy: state.currentUser.name,
-          attachmentUrl,
-          attachmentPath,
-          attachmentName,
-          attachmentType,
-          attachmentSize
-        };
-
-        state.journals = [entry, ...state.journals.filter(item => String(item.id) !== String(entry.id))];
-        saveLocalCache();
-
-        if (!IS_PREVIEW && supabase) {
-          const { error: dbErr } = await supabase.from('journals').upsert(mapJournalToDb(entry));
-          if (dbErr) throw new Error(dbErr.message);
-        }
-
-        document.getElementById('modal-add-journal')?.classList.add('hidden');
-        showToast(`Jurnal berhasil tersimpan di Supabase (${formatJournalDateDMY(realDateYMD)} pukul ${realTimeHM} WIB)!`);
+    window.updateTeacherAttDate = (val) => {
+      if (val) {
+        state.selectedTeacherAttDate = val;
         renderApp();
-      } catch (err) {
-        console.error("Gagal menyimpan jurnal:", err);
-        showToast(`Gagal menyimpan: ${err?.message || 'Periksa koneksi & bucket Storage Supabase.'}`, 'error');
-        if (saveBtn) {
-          saveBtn.disabled = false;
-          saveBtn.textContent = 'Simpan Jurnal & Lampiran';
-        }
       }
     };
 
-    window.deleteJournal = (id) => {
-      if (!id) return;
-      state.pendingBulkDeleteJournalIds = [];
-      state.pendingDeleteJournalId = String(id);
-      renderApp();
+    window.openTeacherPhotoZoom = (imgSrc, caption = 'Foto Selfie Bukti Kehadiran') => {
+      if (!imgSrc) return;
+      const modal = document.getElementById('modal-teacher-photo-zoom');
+      const imgEl = document.getElementById('tc-zoom-img');
+      const capEl = document.getElementById('tc-zoom-caption');
+      if (imgEl) imgEl.src = imgSrc;
+      if (capEl) capEl.textContent = caption;
+      if (modal) modal.classList.remove('hidden');
     };
 
-    window.cancelDeleteJournal = () => {
-      state.pendingDeleteJournalId = null;
-      state.pendingBulkDeleteJournalIds = [];
-      renderApp();
-    };
-
-    window.confirmDeleteJournalNow = async () => {
-      const bulkIds = state.pendingBulkDeleteJournalIds && state.pendingBulkDeleteJournalIds.length > 0
-        ? [...state.pendingBulkDeleteJournalIds]
-        : (state.pendingDeleteJournalId ? [String(state.pendingDeleteJournalId)] : []);
-
-      if (bulkIds.length === 0) return;
-
-      const btn = document.getElementById('btn-confirm-delete-journal');
-      if (btn) { btn.disabled = true; btn.textContent = '⏳ Menghapus...'; }
-
-      const toDeleteSet = new Set(bulkIds.map(String));
-      const storagePathsToDelete = [];
-
-      state.journals.forEach(j => {
-        const jId = String(j.id || '');
-        if (toDeleteSet.has(jId)) {
-          state.deletedJournalIds.add(jId);
-          if (j.attachmentPath && !j.attachmentPath.startsWith('preview_')) {
-            storagePathsToDelete.push(j.attachmentPath);
-          }
-        }
-      });
-
-      bulkIds.forEach(id => state.deletedJournalIds.add(String(id)));
-
-      state.journals = state.journals.filter(j => !toDeleteSet.has(String(j.id)));
-      state.selectedJournalIds = state.selectedJournalIds.filter(id => !toDeleteSet.has(String(id)));
-      state.pendingDeleteJournalId = null;
-      state.pendingBulkDeleteJournalIds = [];
-      saveLocalCache();
-      renderApp();
-
-      if (!IS_PREVIEW && supabase) {
-        try {
-          if (storagePathsToDelete.length > 0) {
-            await supabase.storage.from(JOURNAL_STORAGE_BUCKET).remove(storagePathsToDelete);
-          }
-          await supabase.from('journals').delete().in('id', bulkIds);
-        } catch (err) {}
-      }
-      showToast(bulkIds.length > 1 ? `${bulkIds.length} jurnal berhasil dihapus dari Supabase!` : 'Jurnal berhasil dihapus dari Supabase!');
-    };
-
-    function renderCredentialsView() {
-      const roleFilter = state.filterCredRole;
-      const classFilter = state.filterCredClass;
-      const search = state.filterCredSearch.toLowerCase();
-
-      let combined = [];
-      if (roleFilter === 'Semua' || roleFilter === 'Guru') {
-        state.teachers.forEach(t => {
-          const mClass = classFilter === 'Semua' || t.classAssignment === classFilter;
-          const mSearch = String(t.name || '').toLowerCase().includes(search) || (t.nip && String(t.nip).includes(search));
-          if (mClass && mSearch) {
-            combined.push({
-              name: t.name,
-              roleBadge: 'Guru',
-              classInfo: t.classAssignment || 'Semua Kelas',
-              username: t.nip,
-              password: t.password || '123456'
-            });
-          }
-        });
-      }
-      if (roleFilter === 'Semua' || roleFilter === 'Siswa') {
-        state.students.forEach(s => {
-          const mClass = classFilter === 'Semua' || s.classId === classFilter;
-          const mSearch = String(s.name || '').toLowerCase().includes(search) || (s.nisn && String(s.nisn).includes(search));
-          if (mClass && mSearch) {
-            combined.push({
-              name: s.name,
-              roleBadge: 'Siswa',
-              classInfo: s.classId || '-',
-              username: s.nisn,
-              password: s.password || '123456'
-            });
-          }
-        });
-      }
-
-      const rowsHtml = combined.length === 0
-        ? `<tr><td colspan="6" class="p-6 text-center text-slate-400 font-bold">Tidak ada akun yang sesuai dengan filter.</td></tr>`
-        : combined.map((item, idx) => `
-          <tr class="border-b hover:bg-slate-50">
-            <td class="p-3">${idx + 1}</td>
-            <td class="p-3 font-bold text-slate-900">${escapeHtml(item.name)}</td>
-            <td class="p-3">
-              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${item.roleBadge === 'Guru' ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800'}">
-                ${item.roleBadge}
-              </span>
-            </td>
-            <td class="p-3 font-bold">${escapeHtml(item.classInfo)}</td>
-            <td class="p-3 font-mono font-bold text-blue-700">${escapeHtml(item.username)}</td>
-            <td class="p-3 font-mono">${escapeHtml(item.password)}</td>
-          </tr>
-        `).join('');
-
-      return `
-        <div class="glass-surface p-6 rounded-3xl space-y-4">
-          <div class="flex flex-wrap justify-between items-center gap-3">
-            <div>
-              <h3 class="font-black text-base">Daftar Akun Login Guru & Siswa</h3>
-              <p class="text-xs text-slate-500">Gunakan filter peran (Guru/Siswa) dan kelas di bawah untuk melihat akun login.</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <select onchange="window.updateCredRoleFilter(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-white">
-                <option value="Semua" ${roleFilter === 'Semua' ? 'selected' : ''}>Semua Peran (Guru & Siswa)</option>
-                <option value="Guru" ${roleFilter === 'Guru' ? 'selected' : ''}>Hanya Guru</option>
-                <option value="Siswa" ${roleFilter === 'Siswa' ? 'selected' : ''}>Hanya Siswa</option>
-              </select>
-              <select onchange="window.updateCredClassFilter(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-white">
-                <option value="Semua" ${classFilter === 'Semua' ? 'selected' : ''}>Semua Kelas</option>
-                ${ALL_CLASS_NAMES.map(c => `<option value="${c}" ${classFilter === c ? 'selected' : ''}>${c}</option>`).join('')}
-              </select>
-              <input type="text" placeholder="Cari nama / NIP / NISN..." value="${escapeHtml(state.filterCredSearch)}" oninput="window.updateCredSearch(this.value)" class="p-2 border rounded-xl text-xs w-44 bg-white" />
-            </div>
-          </div>
-
-          <div class="overflow-x-auto">
-            <table class="w-full text-xs text-left border border-slate-200">
-              <thead class="bg-slate-100 font-bold text-slate-700">
-                <tr><th class="p-3">No</th><th class="p-3">Nama Lengkap</th><th class="p-3">Peran</th><th class="p-3">Kelas / Tugas</th><th class="p-3">Username Login (NIP/NISN)</th><th class="p-3">Password</th></tr>
-              </thead>
-              <tbody>${rowsHtml}</tbody>
-            </table>
-          </div>
-        </div>
-      `;
-    }
-
-    window.updateCredRoleFilter = (v) => { state.filterCredRole = v; renderApp(); };
-    window.updateCredClassFilter = (v) => { state.filterCredClass = v; renderApp(); };
-    window.updateCredSearch = (v) => { state.filterCredSearch = v; renderApp(); };
-
-    function renderIdentityView() {
-      return `
-        <div class="glass-surface p-6 rounded-3xl max-w-2xl mx-auto space-y-6">
-          <div class="flex items-center gap-4 border-b pb-4">
-            <div class="shrink-0">${renderSchoolLogoHtml("w-16 h-16", "text-base")}</div>
-            <div>
-              <h3 class="font-black text-base text-slate-900">Pengaturan Identitas & Logo Sekolah</h3>
-              <p class="text-xs text-slate-500">Logo dan identitas ini akan tampil pada Header, Kartu Pelajar, dan Kop Laporan Cetak.</p>
-            </div>
-          </div>
-
-          <form onsubmit="window.saveIdentity(event)" class="space-y-4 text-xs">
-            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-              <label class="font-bold block text-slate-700">Unggah Logo Sekolah (PNG / JPG / SVG)</label>
-              <div class="flex flex-wrap items-center gap-3">
-                <input type="file" accept="image/*" onchange="window.handleLogoUpload(event)" class="block text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer" />
-                ${state.schoolInfo.logo ? `<button type="button" onclick="window.removeSchoolLogo()" class="px-3 py-1.5 bg-rose-50 text-rose-600 rounded-xl font-bold cursor-pointer">Hapus Logo</button>` : ''}
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div><label class="font-bold block mb-1">Nama Sekolah *</label><input type="text" id="id-name" required value="${escapeHtml(state.schoolInfo.name || '')}" class="w-full p-2.5 border rounded-xl font-bold bg-white" /></div>
-              <div><label class="font-bold block mb-1">NPSN *</label><input type="text" id="id-npsn" required value="${escapeHtml(state.schoolInfo.npsn || '')}" class="w-full p-2.5 border rounded-xl font-mono font-bold bg-white" /></div>
-            </div>
-            <div><label class="font-bold block mb-1">Alamat Lengkap *</label><input type="text" id="id-address" required value="${escapeHtml(state.schoolInfo.address || '')}" class="w-full p-2.5 border rounded-xl bg-white" /></div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div><label class="font-bold block mb-1">Kepala Sekolah *</label><input type="text" id="id-principal" required value="${escapeHtml(state.schoolInfo.principal || '')}" class="w-full p-2.5 border rounded-xl font-bold bg-white" /></div>
-              <div><label class="font-bold block mb-1">NIP Kepala Sekolah *</label><input type="text" id="id-nip" required value="${escapeHtml(state.schoolInfo.principalNip || '')}" class="w-full p-2.5 border rounded-xl font-mono bg-white" /></div>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div><label class="font-bold block mb-1">Tahun Ajaran</label><input type="text" id="id-year" value="${escapeHtml(state.schoolInfo.academicYear || '2026/2027')}" class="w-full p-2.5 border rounded-xl font-bold bg-white" /></div>
-              <div>
-                <label class="font-bold block mb-1">Semester Aktif</label>
-                <select id="id-semester" class="w-full p-2.5 border rounded-xl font-bold bg-white">
-                  <option value="Ganjil" ${state.schoolInfo.semester === 'Ganjil' ? 'selected' : ''}>Ganjil</option>
-                  <option value="Genap" ${state.schoolInfo.semester === 'Genap' ? 'selected' : ''}>Genap</option>
-                </select>
-              </div>
-            </div>
-            <button type="submit" class="px-6 py-3 text-white font-bold rounded-xl cursor-pointer shadow-md" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">Simpan Identitas & Logo Sekolah</button>
-          </form>
-        </div>
-      `;
-    }
-    window.updateRecapClass = (v) => { state.filterRecapClass = v; renderApp(); };
-    window.updateRecapType = (v) => { state.filterRecapType = v; renderApp(); };
-    window.updateRecapPeriod = (v) => { state.filterRecapPeriod = v; renderApp(); };
-    window.updateRecapMonthYear = (v) => { state.filterRecapMonthYear = v; renderApp(); };
-    window.updateRecapMode = (mode) => { state.filterRecapMode = mode; renderApp(); };
-
-    window.downloadTeacherRecapExcel = () => {
-      const parts = (state.filterRecapMonthYear || state.todayStr.substring(0, 7)).split('-');
-      const year = parseInt(parts[0], 10) || 2026;
-      const month = parseInt(parts[1], 10) || 12;
-      const daysInMonth = new Date(year, month, 0).getDate();
-
-      let headerDays = '';
-      for (let d = 1; d <= daysInMonth; d++) headerDays += `<th>Tgl ${d} (Datang / Pulang)</th>`;
-
-      let rows = `<tr><th colspan="${daysInMonth + 5}" style="background:#5b21b6;color:#fff;font-size:14px;">REKAP PRESENSI DATANG & PULANG GURU - BULAN ${month}/${year} - ${escapeHtml(state.schoolInfo.name.toUpperCase())}</th></tr>`;
-      rows += `<tr style="background:#e2e8f0;font-weight:bold;"><th>No</th><th>Nama Guru</th><th>NIP</th>${headerDays}<th>Hadir</th><th>Dinas Luar</th></tr>`;
-
-      state.teachers.forEach((tc, idx) => {
-        let cells = '';
-        let hCount = 0, dlCount = 0;
-        for (let d = 1; d <= daysInMonth; d++) {
-          const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-          const rec = state.teacherAttendanceRecords.find(r => (String(r.teacherId) === String(tc.id) || (tc.nip && String(r.nip) === String(tc.nip))) && r.date === dateKey);
-          const hol = window.getHolidayInfo(dateKey);
-          let txt = '-';
-          if (rec) {
-            if (rec.status === 'Dinas Luar') {
-              txt = `DL (${rec.dlNote || 'Dinas Luar'})`;
-              dlCount++;
-              hCount++;
-            } else {
-              txt = `M:${rec.checkInTime || '-'} | P:${rec.checkOutTime || '-'}`;
-              hCount++;
-            }
-          } else if (hol) {
-            txt = 'LIBUR';
-          }
-          cells += `<td>${escapeHtml(txt)}</td>`;
-        }
-        rows += `<tr><td>${idx + 1}</td><td>${escapeHtml(tc.name)}</td><td style="mso-number-format:'\\@';">${escapeHtml(tc.nip || '-')}</td>${cells}<td>${hCount}</td><td>${dlCount}</td></tr>`;
-      });
-
-      const blob = new Blob([`<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table border="1">${rows}</table></body></html>`], { type: 'application/vnd.ms-excel' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `Rekap_Presensi_Guru_${state.filterRecapMonthYear}.xls`;
-      a.click();
-      showToast('Rekap presensi datang & pulang guru berhasil diunduh ke Excel!');
-    };
-
-    function renderTeacherRecapSubView() {
-      const parts = (state.filterRecapMonthYear || state.todayStr.substring(0, 7)).split('-');
-      const year = parseInt(parts[0], 10) || 2026;
-      const month = parseInt(parts[1], 10) || 12;
-      const daysInMonth = new Date(year, month, 0).getDate();
-      const monthNames = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-      const monthNameStr = monthNames[month] || 'Desember';
-
-      const todayParts = String(state.todayStr || '').split('-');
-      const formattedSignatureDate = todayParts.length === 3
-        ? `${parseInt(todayParts[2], 10)} ${monthNames[parseInt(todayParts[1], 10)] || todayParts[1]} ${todayParts[0]}`
-        : state.todayStr;
-
-      let headerDaysHtml = '';
-      for (let d = 1; d <= daysInMonth; d++) {
-        const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const isHol = window.getHolidayInfo(dateKey);
-        headerDaysHtml += `<th class="border border-slate-600 p-0.5 text-[6.8pt] ${isHol ? 'bg-rose-100 text-rose-700' : ''}">${d}</th>`;
-      }
-
-      const teacherRows = state.teachers.length === 0
-        ? `<tr><td colspan="${daysInMonth + 4}" class="p-4 text-center text-slate-400 font-bold">Belum ada data guru.</td></tr>`
-        : state.teachers.map((tc, idx) => {
-            let cells = '';
-            let totalHadir = 0;
-            let totalDL = 0;
-
-            for (let d = 1; d <= daysInMonth; d++) {
-              const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-              const isHol = window.getHolidayInfo(dateKey);
-              const rec = state.teacherAttendanceRecords.find(r => (String(r.teacherId) === String(tc.id) || (tc.nip && String(r.nip) === String(tc.nip))) && r.date === dateKey);
-
-              let cellHtml = '';
-              let cellBg = '';
-              if (rec) {
-                if (rec.status === 'Dinas Luar') {
-                  cellHtml = `<span class="text-sky-700 font-black">DL</span>`;
-                  cellBg = 'bg-sky-50';
-                  totalDL++;
-                  totalHadir++;
-                } else {
-                  const inStr = rec.checkInTime || '--:--';
-                  const outStr = rec.checkOutTime || '--:--';
-                  cellHtml = `<div class="leading-[1.08] text-[6pt]"><div class="text-emerald-800 font-bold">${inStr}</div><div class="text-blue-800 font-bold border-t border-slate-300">${outStr}</div></div>`;
-                  totalHadir++;
-                }
-              } else if (isHol) {
-                cellHtml = `<span class="text-rose-600 font-bold">L</span>`;
-                cellBg = 'bg-rose-50/60';
-              }
-
-              cells += `<td class="border border-slate-600 p-0.5 text-center align-middle ${cellBg}">${cellHtml}</td>`;
-            }
-
-            return `
-              <tr>
-                <td class="border border-slate-600 p-1 text-center">${idx + 1}</td>
-                <td class="student-name-cell border border-slate-600 px-1.5 py-1 text-left font-bold">${escapeHtml(tc.name)}</td>
-                ${cells}
-                <td class="border border-slate-600 p-0.5 text-center font-bold text-emerald-700">${totalHadir}</td>
-                <td class="border border-slate-600 p-0.5 text-center font-bold text-sky-700">${totalDL}</td>
-              </tr>
-            `;
-          }).join('');
-
-      const currentRecapSet = state.printSettings.recap || { paper: 'F4', orientation: 'landscape' };
-
-      return `
-        <div class="space-y-4">
-          <div class="glass-surface p-4 rounded-2xl flex flex-wrap justify-between items-center gap-3 no-print">
-            <div class="flex flex-wrap items-center gap-2">
-              <div class="flex bg-purple-100 p-1 rounded-xl gap-1">
-                <button type="button" onclick="window.updateRecapMode('Murid')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-purple-900 cursor-pointer">👨‍🎓 Rekap Murid</button>
-                <button type="button" onclick="window.updateRecapMode('Guru')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-700 text-white shadow-2xs cursor-pointer">🎓 Rekap Guru (Datang & Pulang)</button>
-              </div>
-              <input type="month" value="${state.filterRecapMonthYear}" onchange="window.updateRecapMonthYear(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-white" />
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" onclick="window.downloadTeacherRecapExcel()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer">📥 Unduh Excel Rekap Guru</button>
-            </div>
-          </div>
-
-          <div class="bg-purple-50/80 border border-purple-200 p-3.5 rounded-2xl flex flex-wrap items-center justify-between gap-3 no-print">
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-black text-purple-900">⚙️ Pengaturan Cetak:</span>
-              <select onchange="window.updatePrintSetting('recap', 'paper', this.value)" class="p-1.5 border border-purple-200 rounded-xl text-xs font-bold bg-white text-purple-900 cursor-pointer">
-                <option value="F4" ${currentRecapSet.paper === 'F4' ? 'selected' : ''}>F4 / Folio</option>
-                <option value="A4" ${currentRecapSet.paper === 'A4' ? 'selected' : ''}>A4</option>
-              </select>
-              <select onchange="window.updatePrintSetting('recap', 'orientation', this.value)" class="p-1.5 border border-purple-200 rounded-xl text-xs font-bold bg-white text-purple-900 cursor-pointer">
-                <option value="landscape" ${currentRecapSet.orientation === 'landscape' ? 'selected' : ''}>Landscape (Mendatar)</option>
-                <option value="portrait" ${currentRecapSet.orientation === 'portrait' ? 'selected' : ''}>Portrait (Tegak)</option>
-              </select>
-            </div>
-            <button type="button" onclick="window.triggerUniversalPrint('Rekap Presensi Guru - SDN Gedongboyountung', 'recap', true)" class="px-5 py-2.5 text-white rounded-xl text-xs font-bold cursor-pointer shadow-md" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">
-              🖨️ Cetak Rekap Guru
-            </button>
-          </div>
-
-          <div id="printable-area" class="bg-white p-6 rounded-3xl border border-slate-200 recap-print-container space-y-4 mx-auto overflow-x-auto">
-            <div class="border-b-2 border-slate-900 pb-2.5 flex items-center gap-4">
-              <div class="shrink-0">${renderSchoolLogoHtml("w-11 h-11", "text-xs")}</div>
-              <div class="flex-1 text-center">
-                <h2 class="text-xs font-black uppercase text-slate-900">PEMERINTAH KABUPATEN LAMONGAN</h2>
-                <h3 class="text-sm font-black uppercase text-blue-900">${escapeHtml(state.schoolInfo.name || 'SDN GEDONGBOYOUNTUNG')}</h3>
-                <p class="text-[9.5px] text-slate-600">${escapeHtml(state.schoolInfo.address || '')} • NPSN: ${escapeHtml(state.schoolInfo.npsn || '20506021')}</p>
-                <p class="text-[11px] font-bold text-slate-800 mt-0.5 uppercase">REKAPITULASI PRESENSI DATANG & PULANG GURU — BULAN ${monthNameStr.toUpperCase()} ${year}</p>
-              </div>
-            </div>
-
-            <div class="text-[10px] text-slate-600 flex flex-wrap gap-4">
-              <span>Keterangan Sel: <b class="text-emerald-800">Atas = Jam Datang</b> | <b class="text-blue-800">Bawah = Jam Pulang</b> | <b class="text-sky-700">DL = Dinas Luar</b> | <b class="text-rose-600">L = Libur</b></span>
-            </div>
-
-            <table class="daily-recap-table w-full text-[7pt] border-collapse border border-slate-600" style="table-layout: fixed; width: 100%;">
-              <thead>
-                <tr class="bg-slate-100 font-bold text-center">
-                  <th rowspan="2" style="width: 24px;" class="border border-slate-600 p-1">No</th>
-                  <th rowspan="2" style="width: 145px;" class="border border-slate-600 px-1.5 py-1 text-left">Nama Guru / PTK</th>
-                  <th colspan="${daysInMonth}" class="border border-slate-600 p-0.5">Tanggal (Jam Datang / Jam Pulang)</th>
-                  <th colspan="2" style="width: 52px;" class="border border-slate-600 p-0.5">Total</th>
-                </tr>
-                <tr class="bg-slate-100 font-bold text-center">
-                  ${headerDaysHtml}
-                  <th class="border border-slate-600 p-0.5">H</th>
-                  <th class="border border-slate-600 p-0.5">DL</th>
-                </tr>
-              </thead>
-              <tbody>${teacherRows}</tbody>
-            </table>
-
-            <div class="recap-signature-section pt-4 flex justify-end text-xs text-center font-bold">
-              <div style="width: 230px;">
-                <p class="mb-12">Lamongan, ${formattedSignatureDate}<br/>Kepala Sekolah</p>
-                <p class="underline font-bold">${escapeHtml(state.schoolInfo.principal || '-')}</p>
-                <p class="font-normal font-mono text-[11px]">NIP. ${escapeHtml(state.schoolInfo.principalNip || '-')}</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    // ============================================================================
-    // MODUL PRESENSI GURU (DATANG & PULANG, GPS RADIUS SEKOLAH, WAJAH & DL)
-    // ============================================================================
-    const FACE_API_MODEL_URLS = [
-      'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model',
-      'https://unpkg.com/@vladmandic/face-api/model'
-    ];
-    let faceApiModelsPromise = null;
-    let faceLivenessLoopTimer = null;
-    let faceLivenessSessionId = 0;
-    let faceClosedEyeStreak = 0;
-    let faceEarWindow = [];
-    let faceMinDipEar = 1;
-
-    async function ensureFaceApiModelsLoaded() {
-      if (typeof faceapi === 'undefined') {
-        throw new Error('Pustaka @vladmandic/face-api belum termuat. Periksa koneksi internet.');
-      }
-      if (
-        faceapi.nets.tinyFaceDetector.isLoaded &&
-        faceapi.nets.ssdMobilenetv1.isLoaded &&
-        faceapi.nets.faceLandmark68Net.isLoaded &&
-        faceapi.nets.faceRecognitionNet.isLoaded
-      ) {
-        return true;
-      }
-      if (!faceApiModelsPromise) {
-        faceApiModelsPromise = (async () => {
-          let lastErr = null;
-          for (const baseUrl of FACE_API_MODEL_URLS) {
-            try {
-              await Promise.all([
-                faceapi.nets.tinyFaceDetector.loadFromUri(baseUrl),
-                faceapi.nets.ssdMobilenetv1.loadFromUri(baseUrl),
-                faceapi.nets.faceLandmark68Net.loadFromUri(baseUrl),
-                faceapi.nets.faceRecognitionNet.loadFromUri(baseUrl)
-              ]);
-              return true;
-            } catch (err) {
-              lastErr = err;
-            }
-          }
-          faceApiModelsPromise = null;
-          throw lastErr || new Error('Gagal memuat model biometrik wajah.');
-        })();
-      }
-      return faceApiModelsPromise;
-    }
-
-    function calcEyeAspectRatio(eyePoints) {
-      if (!Array.isArray(eyePoints) || eyePoints.length < 6) return 1;
-      const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-      const v1 = dist(eyePoints[1], eyePoints[5]);
-      const v2 = dist(eyePoints[2], eyePoints[4]);
-      const h = dist(eyePoints[0], eyePoints[3]) || 1;
-      return (v1 + v2) / (2.0 * h);
-    }
-
-    function computeEuclideanDistance128(descA, descB) {
-      if (!Array.isArray(descA) || !Array.isArray(descB) || descA.length !== 128 || descB.length !== 128) {
-        return null;
-      }
-      let sumSq = 0;
-      for (let i = 0; i < 128; i++) {
-        const diff = (Number(descA[i]) || 0) - (Number(descB[i]) || 0);
-        sumSq += diff * diff;
-      }
-      return Math.sqrt(sumSq);
-    }
-
-    function computeCosineSimilarity128(descA, descB) {
-      if (!Array.isArray(descA) || !Array.isArray(descB) || descA.length !== 128 || descB.length !== 128) {
-        return 0;
-      }
-      let dot = 0, normA = 0, normB = 0;
-      for (let i = 0; i < 128; i++) {
-        const a = Number(descA[i]) || 0;
-        const b = Number(descB[i]) || 0;
-        dot += a * b;
-        normA += a * a;
-        normB += b * b;
-      }
-      const denom = Math.sqrt(normA) * Math.sqrt(normB);
-      return denom > 0 ? dot / denom : 0;
-    }
-
-    function averageFaceDescriptors128(descriptorsList) {
-      const valid = (descriptorsList || []).filter(d => Array.isArray(d) && d.length === 128);
-      if (valid.length === 0) return null;
-      const avg = new Array(128).fill(0);
-      for (const vec of valid) {
-        for (let i = 0; i < 128; i++) {
-          avg[i] += Number(vec[i]) || 0;
-        }
-      }
-      for (let i = 0; i < 128; i++) {
-        avg[i] = avg[i] / valid.length;
-      }
-      return avg.map(v => Number(v.toFixed(6)));
-    }
-
-    function updateEnrollProgressUI() {
-      const box = document.getElementById('tc-enroll-progress-box');
-      const badge = document.getElementById('tc-enroll-step-badge');
-      const guide = document.getElementById('tc-enroll-step-guide');
-      const thumbs = document.getElementById('tc-enroll-thumbs');
-      const capBtn = document.getElementById('btn-tc-capture-face');
-      const subBtn = document.getElementById('btn-tc-submit-face');
-      if (!box) return;
-
-      if (state.tcFaceActionType !== 'enroll') {
-        box.classList.add('hidden');
-        if (capBtn) capBtn.textContent = '📸 Ambil Foto Wajah';
-        if (subBtn) subBtn.textContent = '✅ Kirim Absen';
-        return;
-      }
-
-      box.classList.remove('hidden');
-      const count = (state.tcEnrollSamples || []).length;
-      const guides = [
-        'Langkah 1/3: Hadap lurus ke depan kamera dengan cahaya cukup.',
-        'Langkah 2/3: Miringkan wajah sedikit ke KIRI (±10°), lalu klik Ambil Sampel.',
-        'Langkah 3/3: Miringkan wajah sedikit ke KANAN (±10°), lalu klik Ambil Sampel.',
-        '✅ 3/3 Sampel lengkap! Klik "Simpan Wajah" untuk menyimpan profil biometrik akurat.'
-      ];
-      if (badge) badge.textContent = `Sampel ${count}/3`;
-      if (guide) guide.textContent = guides[Math.min(count, 3)];
-      if (thumbs) {
-        thumbs.innerHTML = [0, 1, 2].map(idx => {
-          const item = state.tcEnrollSamples[idx];
-          if (item?.photoDataUrl) {
-            return `<div class="relative"><img src="${item.photoDataUrl}" class="w-10 h-10 rounded-xl object-cover border-2 border-emerald-500" /><span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-600 text-white text-[9px] font-black flex items-center justify-center">${idx + 1}</span></div>`;
-          }
-          return `<div class="w-10 h-10 rounded-xl border border-dashed border-purple-300 bg-white/80 text-purple-400 flex items-center justify-center font-bold text-[10px]">${idx + 1}</div>`;
-        }).join('');
-      }
-      if (capBtn) {
-        capBtn.textContent = count < 3 ? `📸 Ambil Sampel ${count + 1}/3` : '🔄 Ulangi 3 Sampel';
-      }
-      if (subBtn) {
-        subBtn.textContent = count >= 3 ? '💾 Simpan Wajah (3/3)' : `💾 Simpan Wajah (${count}/3)`;
-      }
-    }
-
-    async function extractBiometricDescriptor128FromVideo(videoEl, minConfidence = 0.68) {
-      await ensureFaceApiModelsLoaded();
-      const allFaces = await faceapi
-        .detectAllFaces(videoEl, new faceapi.SsdMobilenetv1Options({ minConfidence }))
-        .withFaceLandmarks()
-        .withFaceDescriptors();
-
-      if (!allFaces || allFaces.length === 0) {
-        throw new Error('Wajah tidak terdeteksi jelas di kamera. Pastikan wajah terang & menghadap depan.');
-      }
-      if (allFaces.length > 1) {
-        throw new Error('Terdeteksi lebih dari 1 wajah di kamera! Pastikan hanya 1 orang di depan kamera.');
-      }
-      const det = allFaces[0];
-      if (!det?.descriptor) {
-        throw new Error('Gagal mengekstrak vektor biometrik wajah 128-dimensi.');
-      }
-      const boxW = det.detection?.box?.width || 0;
-      if (boxW < 95) {
-        throw new Error('Wajah terlalu jauh dari kamera. Dekatkan wajah agar mengisi lingkaran.');
-      }
-      return Array.from(det.descriptor).map(v => Number(Number(v).toFixed(6)));
-    }
-
-    function updateFaceLivenessUI(statusText = '', isPassed = false) {
-      const badgeEl = document.getElementById('tc-blink-badge');
-      const detailEl = document.getElementById('tc-liveness-detail');
-      if (!badgeEl || !detailEl) return;
-
-      if (state.tcBlinkDetected || isPassed) {
-        badgeEl.className = 'px-2 py-0.5 rounded-md bg-emerald-100 border border-emerald-400 text-emerald-900 font-extrabold text-[10px]';
-        badgeEl.textContent = '✅ Kedipan Terdeteksi (1/1)';
-        detailEl.textContent = statusText || 'Liveness terverifikasi! Silakan klik "Ambil Foto Wajah".';
-      } else {
-        badgeEl.className = 'px-2 py-0.5 rounded-md bg-white border border-amber-300 text-amber-900 font-extrabold text-[10px]';
-        badgeEl.textContent = '⏳ Menunggu Kedipan (0/1)';
-        detailEl.textContent = statusText || 'Kedipkan mata 1× di depan kamera sebelum menjepret foto (mencegah foto/layar HP).';
-      }
-    }
-
-    function stopFaceLivenessMonitor() {
-      faceLivenessSessionId++;
-      if (faceLivenessLoopTimer) {
-        clearTimeout(faceLivenessLoopTimer);
-        faceLivenessLoopTimer = null;
-      }
-      faceClosedEyeStreak = 0;
-      faceEarWindow = [];
-      faceMinDipEar = 1;
-    }
-
-    function startFaceLivenessMonitor(videoEl) {
-      stopFaceLivenessMonitor();
-      const mySession = faceLivenessSessionId;
-      state.tcBlinkDetected = false;
-      state.tcLiveDescriptor128 = null;
-      faceClosedEyeStreak = 0;
-      faceEarWindow = [];
-      faceMinDipEar = 1;
-      updateFaceLivenessUI('Menyiapkan detektor kedipan mata (EAR) & landmark wajah...', false);
-
-      if (!state.faceBlinkRequired) {
-        state.tcBlinkDetected = true;
-        updateFaceLivenessUI('', true);
-      }
-
-      ensureFaceApiModelsLoaded()
-        .then(() => {
-          if (mySession !== faceLivenessSessionId) return;
-          updateFaceLivenessUI('Kamera siap — kedipkan mata 1× secara alami di depan kamera.', state.tcBlinkDetected);
-
-          const detectorOpts = faceapi.nets.tinyFaceDetector.isLoaded
-            ? new faceapi.TinyFaceDetectorOptions({ inputSize: 256, scoreThreshold: 0.35 })
-            : new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4 });
-
-          const runLivenessStep = async () => {
-            if (mySession !== faceLivenessSessionId) return;
-            if (!videoEl || videoEl.classList.contains('hidden')) return;
-
-            if (videoEl.readyState >= 2 && videoEl.videoWidth > 0 && !state.tcBlinkDetected) {
-              try {
-                // Jalankan deteksi wajah ringan + 68 landmark mata dengan interval cepat
-                const detection = await faceapi
-                  .detectSingleFace(videoEl, detectorOpts)
-                  .withFaceLandmarks();
-
-                if (mySession !== faceLivenessSessionId) return;
-
-                if (!detection || !detection.landmarks) {
-                  faceClosedEyeStreak = 0;
-                  updateFaceLivenessUI('Wajah belum terdeteksi penuh di kamera — arahkan wajah ke tengah lingkaran.', false);
-                } else {
-                  const leftEye = detection.landmarks.getLeftEye();
-                  const rightEye = detection.landmarks.getRightEye();
-                  const avgEar = (calcEyeAspectRatio(leftEye) + calcEyeAspectRatio(rightEye)) / 2;
-
-                  // Simpan riwayat 18 frame terakhir (~1.5 detik) agar baseline mata terbuka tidak ikut turun saat berkedip
-                  faceEarWindow.push(avgEar);
-                  if (faceEarWindow.length > 18) faceEarWindow.shift();
-
-                  const sortedWindow = [...faceEarWindow].sort((a, b) => a - b);
-                  const openRefIdx = Math.min(sortedWindow.length - 1, Math.floor((sortedWindow.length - 1) * 0.85));
-                  const recentOpenEar = sortedWindow[openRefIdx] || avgEar;
-
-                  const blinkTargetEar = Math.min(0.285, recentOpenEar * 0.90);
-                  const dipDrop = recentOpenEar - avgEar;
-
-                  const isEyeDipping =
-                    faceEarWindow.length >= 3 &&
-                    ((avgEar <= blinkTargetEar && dipDrop >= 0.022) || dipDrop >= 0.030 || avgEar < 0.23);
-
-                  if (isEyeDipping) {
-                    faceClosedEyeStreak++;
-                    if (avgEar < faceMinDipEar) faceMinDipEar = avgEar;
-                    updateFaceLivenessUI(
-                      `Mata menutup terdeteksi (EAR: ${avgEar.toFixed(2)}) — buka kembali mata Anda...`,
-                      false
-                    );
-                  } else {
-                    if (faceClosedEyeStreak >= 1 && (avgEar >= faceMinDipEar + 0.015 || avgEar >= recentOpenEar * 0.93)) {
-                      state.tcBlinkDetected = true;
-                      playBeep();
-                      updateFaceLivenessUI(
-                        `Kedipan mata terverifikasi (EAR: ${faceMinDipEar.toFixed(2)} → ${avgEar.toFixed(2)})! Silakan klik "Ambil Foto Wajah".`,
-                        true
-                      );
-                      return;
-                    }
-                    faceClosedEyeStreak = 0;
-                    faceMinDipEar = 1;
-                    updateFaceLivenessUI(
-                      `Wajah terdeteksi (EAR: ${avgEar.toFixed(2)} | Target kedip < ${blinkTargetEar.toFixed(2)}) — pejamkan mata sejenak lalu buka.`,
-                      false
-                    );
-                  }
-                }
-              } catch {}
-            }
-
-            if (mySession === faceLivenessSessionId && !state.tcBlinkDetected) {
-              faceLivenessLoopTimer = setTimeout(runLivenessStep, 40);
-            }
-          };
-
-          runLivenessStep();
-        })
-        .catch((err) => {
-          updateFaceLivenessUI(`⚠️ ${err?.message || 'Model face-api belum siap'}`, false);
-        });
-    }
-
-    function findDuplicateTeacherFace(targetTeacherId, descriptor128) {
-      if (!Array.isArray(descriptor128) || descriptor128.length !== 128) return null;
-      for (const other of state.teachers) {
-        if (String(other.id) === String(targetTeacherId)) continue;
-        if (!Array.isArray(other.faceDescriptor) || other.faceDescriptor.length !== 128) continue;
-        const dist = computeEuclideanDistance128(descriptor128, other.faceDescriptor);
-        if (dist !== null && dist <= 0.35) {
-          return { teacher: other, distance: dist };
-        }
-      }
-      return null;
-    }
-
-    async function extractBiometricDescriptor128FromDataUrl(dataUrl) {
-      await ensureFaceApiModelsLoaded();
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = async () => {
-          try {
-            const detection = await faceapi
-              .detectSingleFace(img, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.45 }))
-              .withFaceLandmarks()
-              .withFaceDescriptor();
-            if (!detection || !detection.descriptor) {
-              reject(new Error('Wajah tidak terdeteksi jelas. Pastikan wajah terlihat utuh dan terang.'));
-              return;
-            }
-            const vec128 = Array.from(detection.descriptor).map(v => Number(Number(v).toFixed(6)));
-            resolve(vec128);
-          } catch (err) {
-            reject(err);
-          }
-        };
-        img.onerror = () => reject(new Error('Gagal memproses gambar wajah.'));
-        img.src = dataUrl;
-      });
-    }
-
-    // Deteksi keberadaan wajah & potong area fokus wajah (menghindari frame kosong/gelap)
-    function detectAndCropFaceDataUrl(dataUrl) {
-      return new Promise((resolve) => {
-        if (!dataUrl) return resolve({ ok: false, reason: 'Foto wajah belum diambil.' });
-        const img = new Image();
-        img.onload = async () => {
-          try {
-            const w = img.width || 240;
-            const h = img.height || 180;
-            // Crop area tengah/wajah (sekitar 52% lebar & 66% tinggi di bagian atas-tengah frame)
-            const cropW = Math.max(40, Math.round(w * 0.52));
-            const cropH = Math.max(40, Math.round(h * 0.66));
-            const sx = Math.max(0, Math.round((w - cropW) / 2));
-            const sy = Math.max(0, Math.round(h * 0.10));
-
-            const outCanvas = document.createElement('canvas');
-            outCanvas.width = 160;
-            outCanvas.height = 160;
-            const ctx = outCanvas.getContext('2d');
-            ctx.drawImage(img, sx, sy, cropW, cropH, 0, 0, 160, 160);
-
-            const pixels = ctx.getImageData(0, 0, 160, 160).data;
-            let sumLum = 0;
-            let sumSqLum = 0;
-            let skinLikeCount = 0;
-            const totalPx = 160 * 160;
-
-            for (let i = 0; i < pixels.length; i += 4) {
-              const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
-              const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-              sumLum += lum;
-              sumSqLum += lum * lum;
-              if (r > 45 && g > 25 && b > 15 && r >= g && r >= b && (r - b) > 10 && lum > 35 && lum < 245) {
-                skinLikeCount++;
-              }
-            }
-
-            const meanLum = sumLum / totalPx;
-            const variance = Math.max(0, (sumSqLum / totalPx) - (meanLum * meanLum));
-            const stdDev = Math.sqrt(variance);
-            const skinRatio = skinLikeCount / totalPx;
-
-            if (meanLum < 28 || stdDev < 16 || skinRatio < 0.08) {
-              resolve({
-                ok: false,
-                reason: 'Wajah tidak terdeteksi dengan jelas di kamera. Arahkan wajah ke depan kamera dengan pencahayaan cukup.'
-              });
-              return;
-            }
-
-            resolve({
-              ok: true,
-              croppedDataUrl: outCanvas.toDataURL('image/jpeg', 0.8)
-            });
-          } catch {
-            resolve({
-              ok: true,
-              croppedDataUrl: dataUrl
-            });
-          }
-        };
-        img.onerror = () => resolve({ ok: false, reason: 'Gagal memuat gambar wajah dari kamera.' });
-        img.src = dataUrl;
-      });
-    }
-
-    // Ekstraksi fitur struktur wajah (16x16 grid terpotong area wajah + tepi/gradient struktur)
-    function extractFaceFeatureVector(dataUrl) {
-      return new Promise((resolve) => {
-        if (!dataUrl) return resolve(null);
-        const img = new Image();
-        img.onload = () => {
-          try {
-            const size = 16;
-            const canvas = document.createElement('canvas');
-            canvas.width = size;
-            canvas.height = size;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, size, size);
-            const pixels = ctx.getImageData(0, 0, size, size).data;
-
-            const gray = new Float32Array(size * size);
-            for (let i = 0; i < pixels.length; i += 4) {
-              gray[i / 4] = 0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2];
-            }
-
-            const rawFeatures = [];
-            let sum = 0;
-            for (let y = 0; y < size; y++) {
-              for (let x = 0; x < size; x++) {
-                const idx = y * size + x;
-                const gx = x < size - 1 ? Math.abs(gray[idx + 1] - gray[idx]) : 0;
-                const gy = y < size - 1 ? Math.abs(gray[idx + size] - gray[idx]) : 0;
-                const val = gray[idx] * 0.65 + (gx + gy) * 0.85;
-                rawFeatures.push(val);
-                sum += val;
-              }
-            }
-
-            const mean = sum / (rawFeatures.length || 1);
-            let sqDiffSum = 0;
-            for (let i = 0; i < rawFeatures.length; i++) {
-              const d = rawFeatures[i] - mean;
-              sqDiffSum += d * d;
-            }
-            const std = Math.sqrt(sqDiffSum / (rawFeatures.length || 1)) || 1;
-
-            resolve(rawFeatures.map(v => Number(((v - mean) / std).toFixed(4))));
-          } catch {
-            resolve(null);
-          }
-        };
-        img.onerror = () => resolve(null);
-        img.src = dataUrl;
-      });
-    }
-
-    // Hitung skor kecocokan (0 - 100%) berbasis jarak Euclidean vektor terstandarisasi
-    function computeFaceSimilarityScore(vecA, vecB) {
-      if (!Array.isArray(vecA) || !Array.isArray(vecB) || vecA.length === 0 || vecA.length !== vecB.length) {
-        return null;
-      }
-      let sumSq = 0;
-      for (let i = 0; i < vecA.length; i++) {
-        const diff = (Number(vecA[i]) || 0) - (Number(vecB[i]) || 0);
-        sumSq += diff * diff;
-      }
-      const rmse = Math.sqrt(sumSq / vecA.length);
-      const pct = Math.max(0, Math.min(100, Math.round(100 - (rmse * 36))));
-      return pct;
-    }
-
-    window.toggleFaceRecognitionMode = async () => {
-      state.faceRecognitionEnabled = !state.faceRecognitionEnabled;
+    window.toggleDeviceBindingMode = async () => {
+      const nextVal = state.attendanceSettings?.deviceBindingEnabled === false;
+      state.attendanceSettings = {
+        ...state.attendanceSettings,
+        deviceBindingEnabled: nextVal
+      };
       saveLocalCache();
       if (!IS_PREVIEW && supabase) {
         try {
           await supabase.from('settings').upsert({
-            id: 'teacher_face_config',
-            data: {
-              faceRecognitionEnabled: state.faceRecognitionEnabled,
-              faceMatchThreshold: state.faceMatchThreshold,
-              faceMaxEuclideanDistance: state.faceMaxEuclideanDistance,
-              faceBlinkRequired: state.faceBlinkRequired,
-              faceAllowFallback: state.faceAllowFallback
-            },
+            id: 'attendance_config',
+            data: state.attendanceSettings,
             updated_at: new Date().toISOString()
           });
         } catch {}
       }
-      showToast(
-        state.faceRecognitionEnabled
-          ? '🟢 Pencocokan Wajah Terdaftar AKTIF (ON) — Wajah akan dicocokkan dengan biometrik terdaftar.'
-          : '⚪ Pencocokan Wajah Terdaftar NONAKTIF (OFF) — Hanya merekam foto bukti wajah.'
+      showToast(nextVal
+        ? '🔒 Kunci Perangkat (Device Binding) AKTIF — 1 akun guru terkunci ke 1 HP.'
+        : '🔓 Kunci Perangkat (Device Binding) NONAKTIF.'
       );
       renderApp();
     };
 
-    window.saveTeacherFaceEnrollment = async (teacherId, photoDataUrl, precomputedDescriptor128 = null) => {
+    window.resetTeacherDeviceBinding = async (teacherId) => {
       const tc = state.teachers.find(t => String(t.id) === String(teacherId));
-      if (!tc || !photoDataUrl) {
-        window.showToast('Ambil foto wajah guru terlebih dahulu!', 'error');
-        return false;
-      }
+      if (!tc) return;
+      const updated = { ...tc, deviceId: '' };
+      state.teachers = state.teachers.map(t => String(t.id) === String(teacherId) ? updated : t);
+      saveLocalCache();
 
-      const faceCheck = await detectAndCropFaceDataUrl(photoDataUrl);
-      if (!faceCheck.ok) {
-        window.showToast(`❌ ${faceCheck.reason}`, 'error');
-        return false;
-      }
-
-      const croppedFaceUrl = faceCheck.croppedDataUrl;
-      let descriptor128 = Array.isArray(precomputedDescriptor128) && precomputedDescriptor128.length === 128
-        ? precomputedDescriptor128
-        : null;
-
-      if (!descriptor128) {
+      if (!IS_PREVIEW && supabase) {
         try {
-          descriptor128 = await extractBiometricDescriptor128FromDataUrl(photoDataUrl);
-        } catch (err) {
-          window.showToast(`❌ ${err?.message || 'Gagal mengekstrak biometrik wajah 128-dimensi'}`, 'error');
-          return false;
-        }
+          const { error } = await supabase.from('teachers').update({ device_id: '' }).eq('id', tc.id);
+          if (error) {
+            await supabase.from('teachers').upsert(mapTeacherToDb(updated));
+          }
+        } catch {}
       }
-
-      // Tolak pendaftaran wajah yang sama pada dua akun guru berbeda (Euclidean Distance <= 0.35)
-      const duplicateMatch = findDuplicateTeacherFace(teacherId, descriptor128);
-      if (duplicateMatch) {
-        window.showToast(
-          `❌ Wajah ini sudah terdaftar pada akun guru "${duplicateMatch.teacher.name}" (Jarak: ${duplicateMatch.distance.toFixed(2)} ≤ 0.35). Pendaftaran duplikat ditolak!`,
-          'error'
-        );
-        return false;
-      }
-
-      const updatedTeacher = {
-        ...tc,
-        faceReference: croppedFaceUrl,
-        faceDescriptor: descriptor128
-      };
-
-      state.teachers = state.teachers.map(t => String(t.id) === String(teacherId) ? updatedTeacher : t);
-      saveLocalCache();
-
-      if (!IS_PREVIEW && supabase) {
-        const { error } = await supabase
-          .from('teachers')
-          .update({
-            face_reference: croppedFaceUrl,
-            face_descriptor: descriptor128
-          })
-          .eq('id', teacherId);
-        if (error) {
-          window.showToast('Gagal menyimpan wajah ke Supabase: ' + error.message, 'error');
-          return false;
-        }
-      }
-
-      window.showToast(`✅ Profil wajah biometrik 3-sampel ${tc.name} berhasil didaftarkan!`);
-      renderApp();
-      return true;
-    };
-
-    // Reset / hapus data wajah referensi guru yang sudah terdaftar
-    window.resetTeacherFaceEnrollment = async (teacherId) => {
-      if (!teacherId) return;
-      const tc = state.teachers.find(t => String(t.id) === String(teacherId));
-      if (!tc) return window.showToast('Data guru tidak ditemukan!', 'error');
-
-      const activeDate = state.selectedTeacherAttDate || state.todayStr;
-      const matchingAtt = state.teacherAttendanceRecords.find(
-        r => (String(r.teacherId) === String(teacherId) || (tc.nip && String(r.nip) === String(tc.nip))) && r.date === activeDate
-      );
-
-      if (!tc.faceReference && !tc.faceDescriptor && !matchingAtt?.inPhoto && !matchingAtt?.outPhoto) {
-        return window.showToast(`Wajah ${tc.name} memang belum terdaftar.`);
-      }
-
-      const updatedTeacher = {
-        ...tc,
-        faceReference: '',
-        faceDescriptor: null
-      };
-
-      state.teachers = state.teachers.map(t => String(t.id) === String(teacherId) ? updatedTeacher : t);
-      if (state.tempFaceTeacherId === teacherId) {
-        state.tempFacePhotoData = '';
-      }
-
-      let clearedAttRec = null;
-      state.teacherAttendanceRecords = state.teacherAttendanceRecords.map(r => {
-        if ((String(r.teacherId) === String(teacherId) || (tc.nip && String(r.nip) === String(tc.nip))) && r.date === activeDate) {
-          clearedAttRec = { ...r, inPhoto: '', outPhoto: '' };
-          return clearedAttRec;
-        }
-        return r;
-      });
-      saveLocalCache();
-
-      if (!IS_PREVIEW && supabase) {
-        const { error } = await supabase
-          .from('teachers')
-          .update({
-            face_reference: '',
-            face_descriptor: null
-          })
-          .eq('id', teacherId);
-        if (error) {
-          return window.showToast('Gagal me-reset wajah di Supabase: ' + error.message, 'error');
-        }
-        if (clearedAttRec) {
-          try {
-            await supabase.from('teacher_attendance').upsert(mapTeacherAttToDb(clearedAttRec));
-          } catch {}
-        }
-      }
-
-      window.showToast(`🔄 Data wajah & foto ${tc.name} berhasil di-reset.`);
+      showToast(`🔓 Kunci perangkat HP untuk ${tc.name} berhasil di-reset! Guru dapat absen dari HP barunya.`);
       renderApp();
     };
 
-    window.openEnrollTeacherFaceModal = async (presetTeacherId = '') => {
-      state.tcFaceActionType = 'enroll';
-      state.tempFaceTeacherId = presetTeacherId || null;
-      state.tcFacePhotoData = '';
-      state.tcLiveDescriptor128 = null;
-      state.tcEnrollSamples = [];
+    window.updateTeacherDeviceStatusUI = (teacherIdParam = '') => {
+      const box = document.getElementById('tc-device-status-box');
+      const badgeEl = document.getElementById('tc-device-id-badge');
+      const detailEl = document.getElementById('tc-device-detail');
+      if (!detailEl) return;
+
+      const myDeviceId = getOrCreateDeviceId();
+      if (badgeEl) badgeEl.textContent = myDeviceId;
+
+      const bindingOn = state.attendanceSettings?.deviceBindingEnabled !== false;
+      if (!bindingOn) {
+        if (box) box.className = 'p-3 rounded-2xl border bg-slate-50 border-slate-200 space-y-1';
+        detailEl.innerHTML = `<span class="text-slate-600">🔓 Mode Kunci Perangkat sedang <b>OFF</b>. Perangkat ini tetap dicatat di stempel foto (${myDeviceId}).</span>`;
+        return;
+      }
 
       const isGuru = state.currentUser?.role === 'Guru';
-      const defaultId = isGuru
-        ? (state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))?.id || '')
-        : (presetTeacherId || state.teachers[0]?.id || '');
+      const targetId = teacherIdParam || (isGuru
+        ? (state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))?.id || state.currentUser.id)
+        : document.getElementById('tc-face-teacher-select')?.value);
 
+      const tc = state.teachers.find(t => String(t.id) === String(targetId));
+      const otherBound = state.teachers.find(t => String(t.id) !== String(targetId) && t.deviceId && t.deviceId === myDeviceId);
+
+      if (tc && tc.deviceId && tc.deviceId !== myDeviceId) {
+        if (box) box.className = 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1';
+        detailEl.innerHTML = `<span class="text-rose-700 font-bold">❌ Perangkat tidak cocok! Akun ${escapeHtml(tc.name)} terkunci di <b>${escapeHtml(tc.deviceId)}</b>. Minta Admin klik "Reset HP".</span>`;
+      } else if (otherBound) {
+        if (box) box.className = 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1';
+        detailEl.innerHTML = `<span class="text-rose-700 font-bold">❌ HP ini (${myDeviceId}) sudah terkunci untuk akun <b>${escapeHtml(otherBound.name)}</b> (anti titip absen).</span>`;
+      } else if (tc && tc.deviceId === myDeviceId) {
+        if (box) box.className = 'p-3 rounded-2xl border bg-emerald-50 border-emerald-200 space-y-1';
+        detailEl.innerHTML = `<span class="text-emerald-800 font-bold">✅ Perangkat terverifikasi cocok dengan akun ${escapeHtml(tc.name)}.</span>`;
+      } else {
+        if (box) box.className = 'p-3 rounded-2xl border bg-purple-50 border-purple-200 space-y-1';
+        detailEl.innerHTML = `<span class="text-purple-900 font-semibold">🔒 Belum terkunci — saat absen pertama, perangkat ini (${myDeviceId}) otomatis dikunci untuk akun ini.</span>`;
+      }
+    };
+
+    function calculateHaversineMeters(lat1, lng1, lat2, lng2) {
+      if (lat1 == null || lng1 == null || lat2 == null || lng2 == null) return null;
+      const toRad = (v) => (Number(v) * Math.PI) / 180;
+      const R = 6371000;
+      const dLat = toRad(Number(lat2) - Number(lat1));
+      const dLng = toRad(Number(lng2) - Number(lng1));
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(Number(lat1))) * Math.cos(toRad(Number(lat2))) *
+        Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return Math.round(R * c);
+    }
+
+    function getCurrentDevicePosition() {
+      return new Promise((resolve) => {
+        if (!navigator.geolocation) {
+          resolve({ error: 'Perangkat tidak mendukung GPS Geolocation.' });
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            resolve({
+              lat: Number(pos.coords.latitude.toFixed(6)),
+              lng: Number(pos.coords.longitude.toFixed(6)),
+              accuracy: Math.round(pos.coords.accuracy || 0)
+            });
+          },
+          (err) => {
+            resolve({ error: err?.message || 'Izin lokasi GPS ditolak atau tidak aktif.' });
+          },
+          { enableHighAccuracy: true, timeout: 9000, maximumAge: 0 }
+        );
+      });
+    }
+
+    function updateTeacherGpsStatusUI() {
+      const box = document.getElementById('tc-gps-box') || document.getElementById('tc-gps-status-box');
+      const detailEl = document.getElementById('tc-gps-detail');
+      if (!detailEl) return;
+
+      const cfg = state.attendanceSettings || {};
+      const maxRadius = Number(cfg.radiusMeters || 100);
+      const enforceRadius = cfg.enforceRadius !== false;
+      const gps = state.tcCurrentGps;
+
+      if (!gps) {
+        detailEl.innerHTML = `<span class="text-slate-600">Mendeteksi lokasi GPS...</span>`;
+        return;
+      }
+      if (gps.error) {
+        if (box) box.className = 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1';
+        detailEl.innerHTML = `<span class="text-rose-700 font-bold">⚠️ ${escapeHtml(gps.error)}</span>`;
+        return;
+      }
+
+      const dist = calculateHaversineMeters(gps.lat, gps.lng, cfg.schoolLat, cfg.schoolLng);
+      const within = dist !== null && dist <= maxRadius;
+
+      if (box) {
+        box.className = within || !enforceRadius
+          ? 'p-3 rounded-2xl border bg-emerald-50 border-emerald-200 space-y-1'
+          : 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1';
+      }
+
+      detailEl.innerHTML = `
+        <div class="font-mono text-[11px] text-slate-800">Koordinat: <b>${gps.lat}, ${gps.lng}</b> (±${gps.accuracy}m)</div>
+        <div class="text-[11px] font-bold ${within || !enforceRadius ? 'text-emerald-800' : 'text-rose-800'}">
+          Jarak dari sekolah: <b>${dist ?? '-'} meter</b> (Batas radius: ${maxRadius}m) — ${within ? '✅ Dalam Radius Sekolah' : (enforceRadius ? '❌ Di Luar Radius (Dianggap Tidak Masuk)' : '⚠️ Di Luar Radius')}
+        </div>
+      `;
+    }
+
+    window.refreshTeacherGpsLocation = async () => {
+      const detailEl = document.getElementById('tc-gps-detail');
+      if (detailEl) detailEl.textContent = '⏳ Mengambil titik koordinat GPS terbaru...';
+      state.tcCurrentGps = await getCurrentDevicePosition();
+      updateTeacherGpsStatusUI();
+    };
+
+    window.useCurrentSchoolLocation = async () => {
+      showToast('⏳ Mengambil koordinat lokasi sekolah saat ini...');
+      const pos = await getCurrentDevicePosition();
+      if (pos.error) {
+        return showToast(`Gagal mengambil GPS: ${pos.error}`, 'error');
+      }
+      const latInp = document.getElementById('tc-school-lat');
+      const lngInp = document.getElementById('tc-school-lng');
+      if (latInp) latInp.value = pos.lat;
+      if (lngInp) lngInp.value = pos.lng;
+      showToast(`Lokasi sekolah terdeteksi: ${pos.lat}, ${pos.lng}`);
+    };
+
+    window.saveSchoolRadiusSettings = async (e) => {
+      e.preventDefault();
+      const schoolLat = parseFloat(document.getElementById('tc-school-lat')?.value);
+      const schoolLng = parseFloat(document.getElementById('tc-school-lng')?.value);
+      const radiusMeters = parseInt(document.getElementById('tc-radius-meters')?.value || '100', 10) || 100;
+      const enforceRadius = document.getElementById('tc-enforce-radius')?.checked ?? true;
+
+      if (isNaN(schoolLat) || isNaN(schoolLng)) {
+        return showToast('Latitude dan Longitude sekolah harus berupa angka valid!', 'error');
+      }
+
+      state.attendanceSettings = {
+        ...state.attendanceSettings,
+        schoolLat,
+        schoolLng,
+        radiusMeters,
+        enforceRadius
+      };
+      saveLocalCache();
+
+      if (!IS_PREVIEW && supabase) {
+        try {
+          await supabase.from('settings').upsert({
+            id: 'attendance_config',
+            data: state.attendanceSettings,
+            updated_at: new Date().toISOString()
+          });
+        } catch {}
+      }
+      showToast(`Lokasi & radius sekolah (${radiusMeters}m) berhasil disimpan!`);
+      renderApp();
+    };
+
+    function stopTeacherFaceCameraStream() {
+      if (state.tcFaceStream) {
+        state.tcFaceStream.getTracks().forEach(t => t.stop());
+        state.tcFaceStream = null;
+      }
+    }
+
+    window.closeTeacherFaceModal = () => {
+      stopTeacherFaceCameraStream();
+      state.tcFacePhotoData = '';
+      document.getElementById('modal-teacher-face-att')?.classList.add('hidden');
+    };
+
+    window.openTeacherFaceModal = async (actionType = 'in', presetTeacherId = '') => {
+      state.tcFaceActionType = actionType;
+      state.tcFacePhotoData = '';
+      state.tcCurrentGps = null;
+
+      const isGuru = state.currentUser?.role === 'Guru';
       const selWrap = document.getElementById('tc-face-teacher-select-wrap');
       const selEl = document.getElementById('tc-face-teacher-select');
+
       if (selWrap && selEl) {
         if (isGuru) {
           selWrap.classList.add('hidden');
-          const gObj = state.teachers.find(t => String(t.id) === String(defaultId));
-          selEl.innerHTML = `<option value="${escapeHtml(defaultId)}">${escapeHtml(gObj?.name || state.currentUser.name)}</option>`;
+          const matchedGuru = state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username));
+          selEl.innerHTML = `<option value="${escapeHtml(matchedGuru?.id || state.currentUser.id)}">${escapeHtml(state.currentUser.name)}</option>`;
         } else {
           selWrap.classList.remove('hidden');
-          selEl.innerHTML = state.teachers.map(t => `<option value="${escapeHtml(t.id)}" ${String(t.id) === String(defaultId) ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.nip || '-')})</option>`).join('');
+          selEl.innerHTML = state.teachers.map(t => `<option value="${escapeHtml(t.id)}" ${String(t.id) === String(presetTeacherId) ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.nip || '-')})</option>`).join('');
         }
       }
 
       const titleEl = document.getElementById('tc-face-modal-title');
       const subEl = document.getElementById('tc-face-modal-sub');
-      if (titleEl) {
-        titleEl.textContent = '🤳 Pendaftaran Wajah Referensi Guru (3-Sampel)';
-      }
-      if (subEl) {
-        subEl.textContent = 'Ambil 3 sampel wajah (lurus, sedikit kiri, sedikit kanan) untuk akurasi maksimal';
-      }
-
-      const gpsBox = document.getElementById('tc-gps-status-box');
-      if (gpsBox) gpsBox.classList.add('hidden');
-      updateEnrollProgressUI();
-      const targetGuruObj = state.teachers.find(t => String(t.id) === String(defaultId));
-      const resetWrap = document.getElementById('tc-face-reset-wrap');
-      const resetBtn = document.getElementById('btn-tc-reset-face');
-      if (resetWrap && resetBtn) {
-        if (targetGuruObj && (targetGuruObj.faceReference || targetGuruObj.faceDescriptor)) {
-          resetWrap.classList.remove('hidden');
-          resetBtn.onclick = () => {
-            window.closeTeacherFaceModal();
-            window.resetTeacherFaceEnrollment(targetGuruObj.id);
-          };
-        } else {
-          resetWrap.classList.add('hidden');
-          resetBtn.onclick = null;
-        }
-      }
+      if (titleEl) titleEl.textContent = actionType === 'in' ? '🟢 Absen Datang (GPS + Kunci HP + Selfie)' : '🔵 Absen Pulang (GPS + Kunci HP + Selfie)';
+      if (subEl) subEl.textContent = `Tanggal: ${state.selectedTeacherAttDate || state.todayStr} • Foto selfie bukti otomatis berstempel waktu & lokasi`;
 
       const vidEl = document.getElementById('tc-face-video');
       const imgEl = document.getElementById('tc-face-preview-img');
@@ -6430,6 +5183,8 @@
       if (imgEl) { imgEl.src = ''; imgEl.classList.add('hidden'); }
 
       document.getElementById('modal-teacher-face-att')?.classList.remove('hidden');
+      updateTeacherGpsStatusUI();
+      window.updateTeacherDeviceStatusUI(selEl?.value || presetTeacherId || '');
       window.refreshTeacherGpsLocation();
 
       stopTeacherFaceCameraStream();
@@ -6445,88 +5200,23 @@
           if (vidEl) {
             vidEl.srcObject = stream;
             await vidEl.play();
-            startFaceLivenessMonitor(vidEl);
           }
-        } catch {}
+        } catch (err) {
+          const hintEl = document.getElementById('tc-face-hint');
+          if (hintEl) hintEl.textContent = '⚠️ Kamera depan tidak dapat dibuka otomatis. Pastikan izin kamera aktif.';
+        }
       }
     };
 
-    window.useCurrentSchoolLocation = async () => {
-      showToast('⏳ Mengambil koordinat GPS lokasi sekolah saat ini...');
-      const pos = await getCurrentDevicePosition();
-      if (pos.error) return showToast(`Gagal mengambil GPS: ${pos.error}`, 'error');
-      const latInp = document.getElementById('tc-school-lat');
-      const lngInp = document.getElementById('tc-school-lng');
-      if (latInp) latInp.value = pos.lat.toFixed(6);
-      if (lngInp) lngInp.value = pos.lng.toFixed(6);
-      showToast(`📍 Koordinat terdeteksi (${pos.lat.toFixed(6)}, ${pos.lng.toFixed(6)}). Klik "Simpan" untuk menerapkan.`);
-    };
-
-    window.saveSchoolRadiusSettings = async (e) => {
-      e.preventDefault();
-      const schoolLat = parseFloat(document.getElementById('tc-school-lat')?.value);
-      const schoolLng = parseFloat(document.getElementById('tc-school-lng')?.value);
-      const radiusMeters = parseInt(document.getElementById('tc-radius-meters')?.value || '100', 10) || 100;
-      const enforceRadius = Boolean(document.getElementById('tc-enforce-radius')?.checked);
-
-      if (isNaN(schoolLat) || isNaN(schoolLng)) {
-        return showToast('Latitude dan Longitude sekolah harus berupa angka valid!', 'error');
-      }
-
-      const updated = {
-        ...state.attendanceSettings,
-        schoolLat,
-        schoolLng,
-        radiusMeters,
-        enforceRadius
-      };
-      state.attendanceSettings = updated;
-      saveLocalCache();
-
-      if (!IS_PREVIEW && supabase) {
-        try {
-          await supabase.from('settings').upsert({ id: 'attendance_config', data: updated, updated_at: new Date().toISOString() });
-        } catch {}
-      }
-      showToast(`✅ Lokasi & radius sekolah (${radiusMeters}m) berhasil disimpan!`);
-      renderApp();
-    };
-
-    window.captureTeacherFaceSnap = async () => {
+    window.captureTeacherFaceSnap = () => {
       const vidEl = document.getElementById('tc-face-video');
       const imgEl = document.getElementById('tc-face-preview-img');
-
-      // Jika dalam mode pendaftaran 3-sampel dan sudah 3/3 lalu klik ulang, reset sampel & hidupkan video lagi
-      if (state.tcFaceActionType === 'enroll' && state.tcEnrollSamples.length >= 3) {
-        state.tcEnrollSamples = [];
-        state.tcFacePhotoData = '';
-        state.tcLiveDescriptor128 = null;
-        if (imgEl) { imgEl.src = ''; imgEl.classList.add('hidden'); }
-        if (vidEl) vidEl.classList.remove('hidden');
-        updateEnrollProgressUI();
-        showToast('🔄 Sampel di-reset. Silakan ambil ulang 3 sampel wajah.');
-        return;
-      }
-
       if (!vidEl || vidEl.videoWidth === 0) {
-        return showToast('Kamera wajah belum aktif atau tidak tersedia.', 'error');
+        return showToast('Kamera belum siap atau tidak aktif!', 'error');
       }
-      if (state.faceBlinkRequired && !state.tcBlinkDetected) {
-        return showToast('❌ Kedipan mata belum terdeteksi! Kedipkan mata 1× di depan kamera sebelum mengambil foto.', 'error');
-      }
-
-      // Ekstrak vektor 128-dimensi langsung dari video resolusi penuh (jauh lebih tajam daripada JPEG kecil)
-      let desc128 = null;
-      try {
-        const minConf = state.tcFaceActionType === 'enroll' ? 0.72 : 0.65;
-        desc128 = await extractBiometricDescriptor128FromVideo(vidEl, minConf);
-      } catch (err) {
-        return showToast(`❌ ${err?.message || 'Wajah tidak terdeteksi jelas saat penjepretan.'}`, 'error');
-      }
-
       const canvas = document.createElement('canvas');
-      canvas.width = 240;
-      canvas.height = 180;
+      canvas.width = 360;
+      canvas.height = 270;
       const ctx = canvas.getContext('2d');
       ctx.save();
       ctx.translate(canvas.width, 0);
@@ -6534,66 +5224,43 @@
       ctx.drawImage(vidEl, 0, 0, canvas.width, canvas.height);
       ctx.restore();
 
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.80);
-      const faceCheck = await detectAndCropFaceDataUrl(dataUrl);
-      if (!faceCheck.ok) {
-        return showToast(`❌ ${faceCheck.reason}`, 'error');
-      }
+      // Stempel bukti kehadiran otomatis (Nama, Status, Tanggal & Jam WIB, Jarak GPS, ID HP)
+      const isGuru = state.currentUser?.role === 'Guru';
+      const selectedId = isGuru
+        ? (state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))?.id || state.currentUser.id)
+        : document.getElementById('tc-face-teacher-select')?.value;
+      const tc = state.teachers.find(t => String(t.id) === String(selectedId));
+      const teacherLabel = tc?.name || state.currentUser?.name || 'Guru';
+      const activeDate = state.selectedTeacherAttDate || state.todayStr;
+      const nowTime = new Date().toTimeString().substring(0, 5);
+      const cfg = state.attendanceSettings || {};
+      const distM = (state.tcCurrentGps && !state.tcCurrentGps.error)
+        ? calculateHaversineMeters(state.tcCurrentGps.lat, state.tcCurrentGps.lng, cfg.schoolLat, cfg.schoolLng)
+        : null;
+      const myDeviceId = getOrCreateDeviceId();
+      const modeTag = state.tcFaceActionType === 'in' ? 'DATANG' : 'PULANG';
 
-      // Mode Pendaftaran 3-Sampel (Rata-rata Vektor 128-Dimensi)
-      if (state.tcFaceActionType === 'enroll') {
-        if (state.tcEnrollSamples.length > 0) {
-          const distFromFirst = computeEuclideanDistance128(state.tcEnrollSamples[0].descriptor128, desc128);
-          if (distFromFirst !== null && distFromFirst > 0.36) {
-            return showToast('❌ Sampel wajah terlalu berbeda dari sampel pertama! Pastikan orang yang sama di depan kamera.', 'error');
-          }
-        }
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.fillRect(0, canvas.height - 42, canvas.width, 42);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillText(`${modeTag} • ${teacherLabel.substring(0, 28)}`, 10, canvas.height - 25);
+      ctx.fillStyle = '#fde68a';
+      ctx.font = '10px monospace';
+      ctx.fillText(`${activeDate} ${nowTime} WIB • GPS:${distM != null ? distM + 'm' : '-'} • ${myDeviceId}`, 10, canvas.height - 9);
 
-        state.tcEnrollSamples.push({
-          descriptor128: desc128,
-          photoDataUrl: faceCheck.croppedDataUrl
-        });
-        playBeep();
-        updateEnrollProgressUI();
-
-        if (state.tcEnrollSamples.length < 3) {
-          showToast(`✅ Sampel ${state.tcEnrollSamples.length}/3 tersimpan! Lanjut posisi berikutnya.`);
-          return;
-        }
-
-        const averaged128 = averageFaceDescriptors128(state.tcEnrollSamples.map(s => s.descriptor128));
-        state.tcLiveDescriptor128 = averaged128;
-        state.tcFacePhotoData = state.tcEnrollSamples[0].photoDataUrl;
-        stopFaceLivenessMonitor();
-        if (imgEl) {
-          imgEl.src = state.tcFacePhotoData;
-          imgEl.classList.remove('hidden');
-        }
-        if (vidEl) vidEl.classList.add('hidden');
-        showToast('🎉 3/3 Sampel wajah lengkap & dirata-rata! Klik "Simpan Wajah (3/3)".');
-        return;
-      }
-
-      // Mode Absen Datang / Pulang
-      state.tcLiveDescriptor128 = desc128;
-      stopFaceLivenessMonitor();
-      state.tcFacePhotoData = faceCheck.croppedDataUrl;
+      state.tcFacePhotoData = canvas.toDataURL('image/jpeg', 0.78);
       if (imgEl) {
-        imgEl.src = faceCheck.croppedDataUrl;
+        imgEl.src = state.tcFacePhotoData;
         imgEl.classList.remove('hidden');
       }
-      if (vidEl) vidEl.classList.add('hidden');
-      playBeep();
-      showToast('📸 Wajah & kedipan mata terverifikasi — foto berhasil diambil!');
+      vidEl.classList.add('hidden');
+      showToast('Foto selfie bukti berstempel berhasil diambil!');
     };
 
     window.submitTeacherFaceAttendance = async () => {
-      if (state.tcFaceActionType === 'enroll') {
-        if (state.tcEnrollSamples.length < 3 || !state.tcLiveDescriptor128 || !state.tcFacePhotoData) {
-          return showToast(`Ambil lengkap 3 sampel wajah terlebih dahulu (saat ini ${state.tcEnrollSamples.length}/3)!`, 'error');
-        }
-      } else if (!state.tcFacePhotoData) {
-        return showToast('Silakan klik "Ambil Foto Wajah" terlebih dahulu (wajah & kedipan mata wajib terdeteksi)!', 'error');
+      if (!state.tcFacePhotoData) {
+        return showToast('Silakan klik "Ambil Foto Selfie" terlebih dahulu!', 'error');
       }
 
       const isGuru = state.currentUser?.role === 'Guru';
@@ -6601,74 +5268,34 @@
         ? (state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))?.id || state.currentUser.id)
         : document.getElementById('tc-face-teacher-select')?.value;
 
-      if (state.tcFaceActionType === 'enroll') {
-        const targetEnrollId = selectedId || state.tempFaceTeacherId;
-        const enrolled = await window.saveTeacherFaceEnrollment(targetEnrollId, state.tcFacePhotoData, state.tcLiveDescriptor128);
-        if (enrolled) window.closeTeacherFaceModal();
-        return;
-      }
-
       const tc = state.teachers.find(t => String(t.id) === String(selectedId)) || {
         id: selectedId || state.currentUser.id,
         name: state.currentUser.name,
-        nip: state.currentUser.username || ''
+        nip: state.currentUser.username || '',
+        deviceId: ''
       };
 
-      let faceScore = null;
-      if (state.faceRecognitionEnabled) {
-        const refDesc = tc.faceDescriptor;
-        // Deteksi otomatis vektor lama (256-angka) agar segera didaftarkan ulang ke format 128-angka
-        if (Array.isArray(refDesc) && refDesc.length === 256) {
-          return showToast(
-            `⚠️ Data wajah ${tc.name} masih menggunakan format lama (256-angka). Klik "Daftar Wajah" untuk mendaftarkan ulang ke biometrik 128-dimensi!`,
-            'error'
-          );
-        }
-        if (!Array.isArray(refDesc) || refDesc.length !== 128) {
-          return showToast(`Wajah biometrik 128-dimensi ${tc.name} belum didaftarkan! Klik tombol "Daftar Wajah" terlebih dahulu.`, 'error');
-        }
+      const cfg = state.attendanceSettings || { lateThreshold: '07:00', schoolLat: -7.0865, schoolLng: 112.4165, radiusMeters: 100, enforceRadius: true, deviceBindingEnabled: true };
+      const myDeviceId = getOrCreateDeviceId();
 
-        let liveDesc128 = state.tcLiveDescriptor128;
-        if (!Array.isArray(liveDesc128) || liveDesc128.length !== 128) {
-          try {
-            liveDesc128 = await extractBiometricDescriptor128FromDataUrl(state.tcFacePhotoData);
-          } catch (err) {
-            return showToast(`❌ ${err?.message || 'Gagal mengekstrak biometrik wajah saat absen.'}`, 'error');
-          }
+      // 1. Validasi Kunci Perangkat (Device Binding) jika aktif
+      if (cfg.deviceBindingEnabled !== false) {
+        if (tc.deviceId && tc.deviceId !== myDeviceId) {
+          window.updateTeacherDeviceStatusUI(tc.id);
+          return showToast(`❌ Perangkat tidak cocok! Akun ${tc.name} terkunci pada ${tc.deviceId}. Hubungi Admin untuk Reset HP.`, 'error');
         }
-
-        const euDist = computeEuclideanDistance128(refDesc, liveDesc128);
-        const cosSim = computeCosineSimilarity128(refDesc, liveDesc128);
-        const maxDist = Math.min(0.30, Number(state.faceMaxEuclideanDistance ?? 0.30));
-        const minCosSim = Math.max(0.90, Number(state.faceMinCosineSimilarity ?? 0.90));
-        const rawMatchPct = euDist !== null ? Math.max(0, Math.min(100, Math.round((1 - euDist) * 100))) : 0;
-        const minMatchPct = Math.round((1 - maxDist) * 100);
-
-        // Verifikasi 1-to-N: tolak jika wajah justru lebih cocok dengan akun guru lain
-        const closerOther = state.teachers.find(other => {
-          if (String(other.id) === String(tc.id)) return false;
-          if (!Array.isArray(other.faceDescriptor) || other.faceDescriptor.length !== 128) return false;
-          const dOther = computeEuclideanDistance128(other.faceDescriptor, liveDesc128);
-          return dOther !== null && euDist !== null && dOther < euDist && dOther <= 0.34;
-        });
-        if (closerOther) {
-          return showToast(
-            `❌ Wajah terdeteksi lebih cocok dengan akun guru lain (${closerOther.name}), bukan ${tc.name}. Absen ditolak!`,
-            'error'
-          );
+        const otherOwner = state.teachers.find(other =>
+          String(other.id) !== String(tc.id) &&
+          other.deviceId &&
+          other.deviceId === myDeviceId
+        );
+        if (otherOwner) {
+          window.updateTeacherDeviceStatusUI(tc.id);
+          return showToast(`❌ HP ini (${myDeviceId}) sudah terkunci untuk ${otherOwner.name}. Tidak dapat menitip absen!`, 'error');
         }
-
-        // Wajib lolos KEDUA metrik: Euclidean <= 0.30 (>= 70%) DAN Cosine Similarity >= 0.90
-        if (euDist === null || euDist > maxDist || rawMatchPct < minMatchPct || cosSim < minCosSim) {
-          return showToast(
-            `❌ Wajah TIDAK COCOK dengan ${tc.name}! (Kecocokan: ${rawMatchPct}% < Min. ${minMatchPct}% • Jarak: ${euDist !== null ? euDist.toFixed(2) : '-'} > ${maxDist.toFixed(2)} • Cosine: ${(cosSim * 100).toFixed(0)}%). Absen ditolak.`,
-            'error'
-          );
-        }
-        faceScore = rawMatchPct;
       }
 
-      const cfg = state.attendanceSettings || { lateThreshold: '07:00', schoolLat: -7.0865, schoolLng: 112.4165, radiusMeters: 100, enforceRadius: true };
+      // 2. Validasi Lokasi GPS Radius Sekolah
       const gps = state.tcCurrentGps || await getCurrentDevicePosition();
       state.tcCurrentGps = gps;
       updateTeacherGpsStatusUI();
@@ -6689,13 +5316,21 @@
         return;
       }
 
+      // 3. Kunci perangkat otomatis jika baru pertama kali absen saat Device Binding ON
+      let newlyBoundDevice = false;
+      if (cfg.deviceBindingEnabled !== false && !tc.deviceId) {
+        const boundTeacher = { ...tc, deviceId: myDeviceId };
+        state.teachers = state.teachers.map(t => String(t.id) === String(tc.id) ? boundTeacher : t);
+        newlyBoundDevice = true;
+        if (!IS_PREVIEW && supabase) {
+          supabase.from('teachers').update({ device_id: myDeviceId }).eq('id', tc.id).then(() => {});
+        }
+      }
+
       const activeDate = state.selectedTeacherAttDate || state.todayStr;
       const nowTime = new Date().toTimeString().substring(0, 5);
       const recordId = `tatt_${activeDate}_${tc.id}`;
-      const existing = state.teacherAttendanceRecords.find(r =>
-        r.id === recordId ||
-        ((String(r.teacherId) === String(tc.id) || (tc.nip && r.nip && String(r.nip).trim() === String(tc.nip).trim())) && r.date === activeDate)
-      );
+      const existing = state.teacherAttendanceRecords.find(r => r.id === recordId || (String(r.teacherId) === String(tc.id) && r.date === activeDate));
 
       let statusVal = existing?.status || 'Hadir';
       if (state.tcFaceActionType === 'in') {
@@ -6722,204 +5357,21 @@
         dlNote: ''
       };
 
-      const actionLabel = state.tcFaceActionType === 'in' ? 'Datang' : 'Pulang';
-
-      // Perbarui state lokal & tampilan secara instan tanpa menunggu reload browser
       state.teacherAttendanceRecords = [
         updatedRec,
-        ...state.teacherAttendanceRecords.filter(r =>
-          !(r.id === recordId || (String(r.teacherId) === String(tc.id) && r.date === activeDate))
-        )
+        ...state.teacherAttendanceRecords.filter(r => r.id !== recordId && !(String(r.teacherId) === String(tc.id) && r.date === activeDate))
       ];
-      if (activeDate && activeDate.length >= 7) {
-        state.filterRecapMonthYear = activeDate.substring(0, 7);
-      }
       saveLocalCache();
 
       playBeep();
       window.closeTeacherFaceModal();
-      const scoreSuffix = faceScore !== null ? ` (Kecocokan Biometrik: ${faceScore}%)` : '';
-      showToast(`✅ Absen ${actionLabel} ${tc.name} (${nowTime}) berhasil dicatat!${scoreSuffix}`);
       renderApp();
+      showToast(`✅ Absen ${state.tcFaceActionType === 'in' ? 'Datang' : 'Pulang'} ${tc.name} (${nowTime}) berhasil dicatat!${newlyBoundDevice ? ` (HP ${myDeviceId} terkunci)` : ''}`);
 
       if (!IS_PREVIEW && supabase) {
         try {
-          const { error } = await supabase.from('teacher_attendance').upsert(mapTeacherAttToDb(updatedRec));
-          if (error) {
-            showToast(`⚠️ Absen tampil lokal, tetapi gagal kirim ke Supabase: ${error.message}`, 'error');
-          }
-        } catch (err) {
-          showToast(`⚠️ Koneksi Supabase terganggu saat menyimpan absen guru.`, 'error');
-        }
-      }
-    };
-
-    function stopTeacherFaceCameraStream() {
-      stopFaceLivenessMonitor();
-      if (state.tcFaceStream) {
-        state.tcFaceStream.getTracks().forEach(t => t.stop());
-        state.tcFaceStream = null;
-      }
-    }
-
-    window.closeTeacherFaceModal = () => {
-      stopTeacherFaceCameraStream();
-      state.tcFacePhotoData = '';
-      state.tcBlinkDetected = false;
-      state.tcLiveDescriptor128 = null;
-      state.tcEnrollSamples = [];
-      document.getElementById('modal-teacher-face-att')?.classList.add('hidden');
-    };
-
-    function getCurrentDevicePosition() {
-      return new Promise((resolve) => {
-        if (!navigator.geolocation) {
-          resolve({ error: 'Geolocation tidak didukung perangkat ini.' });
-          return;
-        }
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            resolve({
-              lat: pos.coords.latitude,
-              lng: pos.coords.longitude,
-              accuracy: Math.round(pos.coords.accuracy || 0)
-            });
-          },
-          (err) => {
-            resolve({ error: err?.message || 'Izin lokasi ditolak atau GPS mati.' });
-          },
-          { enableHighAccuracy: true, timeout: 8000, maximumAge: 10000 }
-        );
-      });
-    }
-
-    function calculateHaversineMeters(lat1, lng1, lat2, lng2) {
-      if ([lat1, lng1, lat2, lng2].some(v => typeof v !== 'number' || isNaN(v))) return null;
-      const R = 6371000;
-      const toRad = (deg) => (deg * Math.PI) / 180;
-      const dLat = toRad(lat2 - lat1);
-      const dLng = toRad(lng2 - lng1);
-      const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-        Math.sin(dLng / 2) * Math.sin(dLng / 2);
-      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      return Math.round(R * c);
-    }
-
-    function updateTeacherGpsStatusUI() {
-      const box = document.getElementById('tc-gps-status-box');
-      const detail = document.getElementById('tc-gps-detail');
-      if (!box || !detail) return;
-
-      const cfg = state.attendanceSettings || { schoolLat: -7.0865, schoolLng: 112.4165, radiusMeters: 100, enforceRadius: true };
-      const gps = state.tcCurrentGps;
-
-      if (!gps) {
-        box.className = 'p-3 rounded-2xl border bg-slate-50 border-slate-200 space-y-1';
-        detail.textContent = 'Mendeteksi koordinat lokasi Anda...';
-        return;
-      }
-      if (gps.error) {
-        box.className = 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1';
-        detail.textContent = `⚠️ ${gps.error}`;
-        return;
-      }
-
-      const distM = calculateHaversineMeters(gps.lat, gps.lng, cfg.schoolLat, cfg.schoolLng);
-      const maxR = Number(cfg.radiusMeters || 100);
-      const inRadius = distM !== null && distM <= maxR;
-
-      if (inRadius) {
-        box.className = 'p-3 rounded-2xl border bg-emerald-50 border-emerald-200 space-y-1';
-        detail.textContent = `✅ Dalam radius sekolah (${distM}m / maks ${maxR}m • Akurasi ±${gps.accuracy || 0}m)`;
-      } else {
-        box.className = 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1';
-        detail.textContent = `❌ Di luar radius sekolah (${distM}m > maks ${maxR}m • Akurasi ±${gps.accuracy || 0}m)`;
-      }
-    }
-
-    window.refreshTeacherGpsLocation = async () => {
-      state.tcCurrentGps = null;
-      updateTeacherGpsStatusUI();
-      state.tcCurrentGps = await getCurrentDevicePosition();
-      updateTeacherGpsStatusUI();
-    };
-
-    window.openTeacherFaceModal = async (actionType = 'in', presetTeacherId = '') => {
-      state.tcFaceActionType = actionType === 'out' ? 'out' : 'in';
-      state.tcFacePhotoData = '';
-      state.tcLiveDescriptor128 = null;
-      state.tcEnrollSamples = [];
-      state.tcCurrentGps = null;
-
-      const resetWrap = document.getElementById('tc-face-reset-wrap');
-      if (resetWrap) resetWrap.classList.add('hidden');
-      updateEnrollProgressUI();
-
-      const isGuru = state.currentUser?.role === 'Guru';
-      const defaultId = isGuru
-        ? (state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))?.id || '')
-        : (presetTeacherId || state.teachers[0]?.id || '');
-
-      const selWrap = document.getElementById('tc-face-teacher-select-wrap');
-      const selEl = document.getElementById('tc-face-teacher-select');
-      if (selWrap && selEl) {
-        if (isGuru) {
-          selWrap.classList.add('hidden');
-          const gObj = state.teachers.find(t => String(t.id) === String(defaultId));
-          selEl.innerHTML = `<option value="${escapeHtml(defaultId)}">${escapeHtml(gObj?.name || state.currentUser.name)}</option>`;
-        } else {
-          selWrap.classList.remove('hidden');
-          selEl.innerHTML = state.teachers.length > 0
-            ? state.teachers.map(t => `<option value="${escapeHtml(t.id)}" ${String(t.id) === String(defaultId) ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.nip || '-')})</option>`).join('')
-            : `<option value="">-- Belum Ada Data Guru --</option>`;
-          if (presetTeacherId) selEl.value = presetTeacherId;
-        }
-      }
-
-      const titleEl = document.getElementById('tc-face-modal-title');
-      const subEl = document.getElementById('tc-face-modal-sub');
-      if (titleEl) {
-        titleEl.textContent = state.tcFaceActionType === 'in'
-          ? '🟢 Absen Datang Guru (Wajah & GPS)'
-          : '🔵 Absen Pulang Guru (Wajah & GPS)';
-      }
-      if (subEl) {
-        subEl.textContent = 'Pilih guru, pastikan posisi dalam radius sekolah, lalu ambil foto wajah';
-      }
-
-      const gpsBox = document.getElementById('tc-gps-status-box');
-      if (gpsBox) gpsBox.classList.remove('hidden');
-
-      const vidEl = document.getElementById('tc-face-video');
-      const imgEl = document.getElementById('tc-face-preview-img');
-      if (vidEl) vidEl.classList.remove('hidden');
-      if (imgEl) { imgEl.src = ''; imgEl.classList.add('hidden'); }
-
-      document.getElementById('modal-teacher-face-att')?.classList.remove('hidden');
-      window.refreshTeacherGpsLocation();
-
-      stopTeacherFaceCameraStream();
-      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        try {
-          let stream = null;
-          try {
-            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 } }, audio: false });
-          } catch {
-            stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-          }
-          state.tcFaceStream = stream;
-          if (vidEl) {
-            vidEl.srcObject = stream;
-            await vidEl.play();
-            startFaceLivenessMonitor(vidEl);
-          }
-        } catch (err) {
-          showToast(`Kamera belum dapat dibuka: ${err?.message || 'Izinkan akses kamera di browser'}`, 'error');
-        }
-      } else {
-        showToast('Perangkat/browser tidak mendukung akses kamera langsung.', 'error');
+          await supabase.from('teacher_attendance').upsert(mapTeacherAttToDb(updatedRec));
+        } catch {}
       }
     };
 
@@ -6985,47 +5437,35 @@
 
       state.teacherAttendanceRecords = [
         dlRec,
-        ...state.teacherAttendanceRecords.filter(r =>
-          !(r.id === recordId || (String(r.teacherId) === String(tc.id) && r.date === targetDate))
-        )
+        ...state.teacherAttendanceRecords.filter(r => r.id !== recordId && !(String(r.teacherId) === String(tc.id) && r.date === targetDate))
       ];
-      if (targetDate && targetDate.length >= 7) {
-        state.filterRecapMonthYear = targetDate.substring(0, 7);
-      }
       saveLocalCache();
 
       playBeep();
       document.getElementById('modal-teacher-dl')?.classList.add('hidden');
-      showToast(`🚗 Dinas Luar ${tc.name} (${targetDate}) tercatat sebagai Hadir (DL)!`);
       renderApp();
+      showToast(`🚗 Dinas Luar ${tc.name} (${targetDate}) tercatat sebagai Hadir (DL)!`);
 
       if (!IS_PREVIEW && supabase) {
         try {
-          const { error } = await supabase.from('teacher_attendance').upsert(mapTeacherAttToDb(dlRec));
-          if (error) showToast(`⚠️ Gagal sinkron Dinas Luar ke Supabase: ${error.message}`, 'error');
+          await supabase.from('teacher_attendance').upsert(mapTeacherAttToDb(dlRec));
         } catch {}
       }
     };
 
-    window.updateTeacherAttDate = (val) => {
-      if (!val) return;
-      state.selectedTeacherAttDate = val;
-      if (val.length >= 7) state.filterRecapMonthYear = val.substring(0, 7);
-      renderApp();
-      if (!IS_PREVIEW && supabase) fetchLatestTeacherAttendance(false);
-    };
-
     function renderTeacherAttendanceView() {
-      const cfg = state.attendanceSettings || { schoolLat: -7.0865, schoolLng: 112.4165, radiusMeters: 100, enforceRadius: true };
+      const cfg = state.attendanceSettings || { schoolLat: -7.0865, schoolLng: 112.4165, radiusMeters: 100, enforceRadius: true, deviceBindingEnabled: true };
       const isGuru = state.currentUser?.role === 'Guru';
       const activeDate = state.selectedTeacherAttDate || state.todayStr;
+      const bindingOn = cfg.deviceBindingEnabled !== false;
+      const myDeviceId = getOrCreateDeviceId();
 
       const listTeachers = isGuru
         ? state.teachers.filter(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))
         : state.teachers;
 
       const rows = listTeachers.length === 0
-        ? `<tr><td colspan="7" class="p-6 text-center text-slate-400 font-bold">Belum ada data guru.</td></tr>`
+        ? `<tr><td colspan="6" class="p-6 text-center text-slate-400 font-bold">Belum ada data guru.</td></tr>`
         : listTeachers.map((tc, idx) => {
             const rec = state.teacherAttendanceRecords.find(r => (String(r.teacherId) === String(tc.id) || (tc.nip && String(r.nip) === String(tc.nip))) && r.date === activeDate);
             const safeIdJs = escapeJsStr(tc.id);
@@ -7037,19 +5477,19 @@
                   ? `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">⏰ Terlambat</span>`
                   : `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">✅ Hadir</span>`;
 
-            const faceThumb = (rec?.inPhoto || rec?.outPhoto)
-              ? `<img src="${rec.outPhoto || rec.inPhoto}" alt="Wajah" class="w-9 h-9 rounded-full object-cover border border-purple-300 mx-auto" />`
-              : (tc.faceReference
-                ? `<img src="${tc.faceReference}" alt="Wajah Terdaftar" class="w-9 h-9 rounded-full object-cover border border-emerald-300 mx-auto" title="Wajah Terdaftar" />`
-                : `<div class="w-9 h-9 rounded-full bg-purple-100 text-purple-800 flex items-center justify-center font-bold text-[10px] mx-auto">-</div>`);
+            const activePhoto = rec?.outPhoto || rec?.inPhoto || '';
+            const safePhotoCaption = escapeJsStr(`${tc.name} (${activeDate})`);
+            const faceThumb = activePhoto
+              ? `<img src="${activePhoto}" alt="Selfie Bukti" onclick="window.openTeacherPhotoZoom(this.src, '${safePhotoCaption}')" title="Klik untuk memperbesar foto bukti" class="w-10 h-10 rounded-full object-cover border-2 border-purple-300 mx-auto cursor-pointer hover:scale-105 transition-transform shadow-2xs" />`
+              : `<div class="w-10 h-10 rounded-full bg-purple-100 text-purple-800 flex items-center justify-center font-bold text-[10px] mx-auto">-</div>`;
 
             const distLabel = rec?.status === 'Dinas Luar'
               ? `<span class="text-[10px] text-sky-700 font-semibold">${escapeHtml(rec.dlNote || 'Dinas Luar')}</span>`
               : (rec?.inDistanceM != null ? `<span class="text-[10px] text-slate-500">Jarak: ${rec.inDistanceM}m</span>` : `<span class="text-[10px] text-slate-400">-</span>`);
 
-            const hasEnrolledBadge = tc.faceReference
-              ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-bold">Wajah Terdaftar</span>`
-              : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[9px] font-bold">Belum Daftar Wajah</span>`;
+            const deviceBadge = tc.deviceId
+              ? `<span class="inline-block mt-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-[9px] font-bold">🔒 HP: ${escapeHtml(tc.deviceId)}</span>`
+              : `<span class="inline-block mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[9px] font-semibold">🔓 HP Belum Terkunci</span>`;
 
             return `
               <tr class="border-b border-slate-100 hover:bg-slate-50">
@@ -7057,10 +5497,8 @@
                 <td class="p-3">${faceThumb}</td>
                 <td class="p-3">
                   <div class="font-bold text-slate-900">${escapeHtml(tc.name)}</div>
-                  <div class="flex items-center gap-1.5 mt-0.5">
-                    <span class="text-[10px] text-slate-500 font-mono">NIP: ${escapeHtml(tc.nip || '-')}</span>
-                    ${hasEnrolledBadge}
-                  </div>
+                  <div class="text-[10px] text-slate-500 font-mono">NIP: ${escapeHtml(tc.nip || '-')}</div>
+                  <div>${deviceBadge}</div>
                 </td>
                 <td class="p-3 font-mono text-[11px]">
                   <div>🟢 Datang: <b>${rec?.checkInTime || '--:--'}</b></div>
@@ -7074,9 +5512,8 @@
                   <div class="flex flex-wrap justify-center gap-1">
                     <button type="button" onclick="window.openTeacherFaceModal('in', '${safeIdJs}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold cursor-pointer">Datang</button>
                     <button type="button" onclick="window.openTeacherFaceModal('out', '${safeIdJs}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[10px] font-bold cursor-pointer">Pulang</button>
-                    <button type="button" onclick="window.openEnrollTeacherFaceModal('${safeIdJs}')" class="px-2.5 py-1 bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-lg text-[10px] font-bold cursor-pointer">Daftar Wajah</button>
-                    ${(tc.faceReference || tc.faceDescriptor) ? `<button type="button" onclick="window.resetTeacherFaceEnrollment('${safeIdJs}')" class="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-[10px] font-bold cursor-pointer">Reset Wajah</button>` : ''}
                     <button type="button" onclick="window.openTeacherDlModal('${safeIdJs}')" class="px-2.5 py-1 bg-sky-100 hover:bg-sky-200 text-sky-900 rounded-lg text-[10px] font-bold cursor-pointer">Dinas Luar</button>
+                    ${!isGuru && tc.deviceId ? `<button type="button" onclick="window.resetTeacherDeviceBinding('${safeIdJs}')" title="Reset kunci perangkat jika guru ganti HP" class="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded-lg text-[10px] font-bold cursor-pointer">🔓 Reset HP</button>` : ''}
                   </div>
                 </td>
               </tr>
@@ -7085,22 +5522,22 @@
 
       return `
         <div class="space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="glass-surface p-5 rounded-3xl flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h3 class="font-black text-base text-slate-900">🤳 Presensi Guru (Datang, Pulang, GPS Wajah & Dinas Luar)</h3>
-              <p class="text-xs text-slate-500">Radius sekolah aktif: <b>${cfg.radiusMeters || 100} meter</b> • Biometrik 128-Dimensi 3-Sampel (Min. Cocok <b>70%</b> / Jarak ≤ <b>0.30</b> & Cosine ≥ <b>90%</b>) & Kedipan Mata (EAR).</p>
+              <h3 class="font-black text-base text-slate-900">🤳 Presensi Guru (GPS Radius + Kunci HP + Selfie Bukti)</h3>
+              <p class="text-xs text-slate-500">
+                Radius sekolah: <b>${cfg.radiusMeters || 100}m</b> • Kunci Perangkat: <b>${bindingOn ? 'AKTIF (1 Akun = 1 HP)' : 'NONAKTIF'}</b> • ID HP Anda: <span class="font-mono font-bold text-purple-700">${myDeviceId}</span>
+              </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-purple-200">
-                <span class="text-[11px] font-bold text-slate-700">Pencocokan Wajah:</span>
-                <button type="button" onclick="window.toggleFaceRecognitionMode()" class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold cursor-pointer ${state.faceRecognitionEnabled ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'}">
-                  ${state.faceRecognitionEnabled ? '🟢 ON' : '⚪ OFF'}
+              ${!isGuru ? `
+                <button type="button" onclick="window.toggleDeviceBindingMode()" class="px-3 py-2 rounded-xl text-xs font-bold cursor-pointer border ${bindingOn ? 'bg-emerald-50 text-emerald-800 border-emerald-300' : 'bg-slate-100 text-slate-600 border-slate-300'}">
+                  ${bindingOn ? '🔒 Kunci HP: ON' : '🔓 Kunci HP: OFF'}
                 </button>
-              </div>
-              <button type="button" onclick="window.openEnrollTeacherFaceModal()" class="px-3 py-2 bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-xl text-xs font-bold cursor-pointer">🤳 Daftar Wajah</button>
+              ` : ''}
               <input type="date" value="${activeDate}" onchange="window.updateTeacherAttDate(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-white" />
-              <button type="button" onclick="window.openTeacherFaceModal('in')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs">🟢 Absen Datang (Wajah)</button>
-              <button type="button" onclick="window.openTeacherFaceModal('out')" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs">🔵 Absen Pulang (Wajah)</button>
+              <button type="button" onclick="window.openTeacherFaceModal('in')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs">🟢 Absen Datang (Selfie)</button>
+              <button type="button" onclick="window.openTeacherFaceModal('out')" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs">🔵 Absen Pulang (Selfie)</button>
               <button type="button" onclick="window.openTeacherDlModal()" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs">🚗 Dinas Luar (DL)</button>
             </div>
           </div>
@@ -7140,8 +5577,8 @@
               <thead class="bg-slate-100 font-bold text-slate-700">
                 <tr>
                   <th class="p-3">No</th>
-                  <th class="p-3 text-center">Wajah</th>
-                  <th class="p-3">Nama Guru</th>
+                  <th class="p-3 text-center">Selfie</th>
+                  <th class="p-3">Nama Guru & Status HP</th>
                   <th class="p-3">Jam Datang & Pulang</th>
                   <th class="p-3">Status & Jarak</th>
                   <th class="p-3 text-center">Aksi Cepat</th>
@@ -7150,6 +5587,451 @@
               <tbody>${rows}</tbody>
             </table>
           </div>
+        </div>
+      `;
+    }
+
+    window.updateRecapMode = (v) => { state.filterRecapMode = v; renderApp(); };
+    window.updateRecapClass = (v) => { state.filterRecapClass = v; renderApp(); };
+    window.updateRecapType = (v) => { state.filterRecapType = v; renderApp(); };
+    window.updateRecapPeriod = (v) => { state.filterRecapPeriod = v; renderApp(); };
+    window.updateRecapMonthYear = (v) => { if (v) { state.filterRecapMonthYear = v; renderApp(); } };
+
+    function renderTeacherRecapSubView() {
+      const monthStr = state.filterRecapMonthYear || state.todayStr.substring(0, 7);
+      const isGuru = state.currentUser?.role === 'Guru';
+      const list = isGuru
+        ? state.teachers.filter(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))
+        : state.teachers;
+
+      const rows = list.length === 0
+        ? `<tr><td colspan="7" class="p-6 text-center text-slate-400 font-bold">Belum ada data guru.</td></tr>`
+        : list.map((tc, idx) => {
+            const recs = state.teacherAttendanceRecords.filter(r =>
+              (String(r.teacherId) === String(tc.id) || (tc.nip && String(r.nip) === String(tc.nip))) &&
+              String(r.date || '').startsWith(monthStr)
+            );
+            const h = recs.filter(r => r.status === 'Hadir').length;
+            const t = recs.filter(r => r.status === 'Terlambat').length;
+            const dl = recs.filter(r => r.status === 'Dinas Luar').length;
+            const totalPulang = recs.filter(r => r.checkOutTime).length;
+            return `
+              <tr class="text-center">
+                <td class="border border-slate-600 p-2">${idx + 1}</td>
+                <td class="border border-slate-600 p-2 text-left font-bold">${escapeHtml(tc.name)}</td>
+                <td class="border border-slate-600 p-2 font-mono">${escapeHtml(tc.nip || '-')}</td>
+                <td class="border border-slate-600 p-2 font-bold text-emerald-700">${h}</td>
+                <td class="border border-slate-600 p-2 font-bold text-amber-700">${t}</td>
+                <td class="border border-slate-600 p-2 font-bold text-sky-700">${dl}</td>
+                <td class="border border-slate-600 p-2 font-bold text-blue-700">${totalPulang}</td>
+              </tr>
+            `;
+          }).join('');
+
+      const currentRecapSet = state.printSettings.recap || { paper: 'F4', orientation: 'landscape' };
+
+      return `
+        <div class="space-y-4">
+          <div class="glass-surface p-4 rounded-2xl flex flex-wrap justify-between items-center gap-3 no-print">
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex bg-purple-100 p-1 rounded-xl gap-1">
+                <button type="button" onclick="window.updateRecapMode('Murid')" class="px-3 py-1.5 rounded-lg text-xs font-bold text-purple-900 cursor-pointer">👨‍🎓 Rekap Murid</button>
+                <button type="button" onclick="window.updateRecapMode('Guru')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-purple-700 text-white shadow-2xs cursor-pointer">🎓 Rekap Guru (Datang & Pulang)</button>
+              </div>
+              <input type="month" value="${monthStr}" onchange="window.updateRecapMonthYear(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-white" />
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select onchange="window.updatePrintSetting('recap', 'paper', this.value)" class="p-1.5 border border-purple-200 rounded-xl text-xs font-bold bg-white text-purple-900 cursor-pointer">
+                <option value="F4" ${currentRecapSet.paper === 'F4' ? 'selected' : ''}>F4 / Folio</option>
+                <option value="A4" ${currentRecapSet.paper === 'A4' ? 'selected' : ''}>A4</option>
+              </select>
+              <button type="button" onclick="window.triggerUniversalPrint('Rekap Presensi Guru - SDN Gedongboyountung', 'recap', false)" class="px-4 py-2 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">🖨️ Cetak Rekap Guru</button>
+            </div>
+          </div>
+
+          <div id="printable-area" class="bg-white p-8 rounded-3xl border border-slate-200 space-y-6 mx-auto overflow-x-auto">
+            <div class="border-b-2 border-slate-900 pb-4 flex items-center gap-4">
+              <div class="shrink-0">${renderSchoolLogoHtml("w-14 h-14", "text-sm")}</div>
+              <div class="flex-1 text-center">
+                <h2 class="text-sm font-black uppercase text-slate-900">PEMERINTAH KABUPATEN LAMONGAN</h2>
+                <h3 class="text-base font-black uppercase text-blue-900">${escapeHtml(state.schoolInfo.name || 'SDN GEDONGBOYOUNTUNG')}</h3>
+                <p class="text-[11px] text-slate-600">${escapeHtml(state.schoolInfo.address || '')}</p>
+                <p class="text-xs font-bold text-slate-800 mt-1 uppercase">REKAPITULASI PRESENSI GURU — PERIODE ${monthStr}</p>
+              </div>
+            </div>
+            <table class="w-full text-xs border-collapse border border-slate-600">
+              <thead>
+                <tr class="bg-slate-100 font-bold text-center">
+                  <th class="border border-slate-600 p-2">No</th>
+                  <th class="border border-slate-600 p-2 text-left">Nama Guru / PTK</th>
+                  <th class="border border-slate-600 p-2">NIP</th>
+                  <th class="border border-slate-600 p-2">Hadir</th>
+                  <th class="border border-slate-600 p-2">Terlambat</th>
+                  <th class="border border-slate-600 p-2">Dinas Luar (DL)</th>
+                  <th class="border border-slate-600 p-2">Absen Pulang</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    window.openAddJournalModal = () => {
+      state.tempAttachment = null;
+      const modal = document.getElementById('modal-add-journal');
+      const wrap = document.getElementById('jr-student-wrapper');
+      const sel = document.getElementById('jr-student');
+      const prev = document.getElementById('jr-attachment-preview');
+      const fileInp = document.getElementById('jr-attachment');
+      if (fileInp) fileInp.value = '';
+      if (prev) { prev.innerHTML = ''; prev.classList.add('hidden'); }
+      const titleEl = document.getElementById('jr-title');
+      const descEl = document.getElementById('jr-desc');
+      if (titleEl) titleEl.value = '';
+      if (descEl) descEl.value = '';
+
+      if (sel && wrap) {
+        if (state.currentUser?.role === 'Siswa') {
+          wrap.classList.add('hidden');
+          sel.innerHTML = `<option value="${escapeHtml(state.currentUser.id)}">${escapeHtml(state.currentUser.name)}</option>`;
+        } else {
+          wrap.classList.remove('hidden');
+          sel.innerHTML = state.students.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)} (${escapeHtml(s.classId)})</option>`).join('');
+        }
+      }
+      if (modal) modal.classList.remove('hidden');
+    };
+
+    window.handleJournalFileChange = (e) => {
+      const file = e.target.files?.[0];
+      const prev = document.getElementById('jr-attachment-preview');
+      if (!file) {
+        state.tempAttachment = null;
+        if (prev) { prev.innerHTML = ''; prev.classList.add('hidden'); }
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        showToast('Ukuran lampiran maksimal 5MB!', 'error');
+        e.target.value = '';
+        return;
+      }
+      state.tempAttachment = file;
+      if (prev) {
+        prev.classList.remove('hidden');
+        prev.innerHTML = `<div class="text-[11px] font-bold text-purple-800 bg-purple-50 p-2 rounded-xl border border-purple-200">📎 File siap diunggah: ${escapeHtml(file.name)} (${Math.round(file.size / 1024)} KB)</div>`;
+      }
+    };
+
+    window.saveJournal = async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btn-save-journal');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ Menyimpan...'; }
+
+      try {
+        const studentId = state.currentUser?.role === 'Siswa'
+          ? state.currentUser.id
+          : document.getElementById('jr-student')?.value;
+        const st = state.students.find(s => String(s.id) === String(studentId)) || {
+          id: studentId || state.currentUser?.id,
+          name: state.currentUser?.name || 'Siswa',
+          classId: state.currentUser?.classId || 'Kelas 1'
+        };
+        const category = document.getElementById('jr-category')?.value || 'Bangun Pagi';
+        const title = (document.getElementById('jr-title')?.value || '').trim();
+        const description = (document.getElementById('jr-desc')?.value || '').trim();
+
+        let attachmentUrl = '';
+        let attachmentPath = '';
+        let attachmentName = '';
+        let attachmentType = '';
+        let attachmentSize = 0;
+
+        if (state.tempAttachment) {
+          const f = state.tempAttachment;
+          attachmentName = f.name;
+          attachmentType = f.type || '';
+          attachmentSize = f.size || 0;
+
+          if (!IS_PREVIEW && supabase) {
+            const safeName = `${Date.now()}_${f.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+            const path = `${st.classId || 'umum'}/${safeName}`;
+            const { error: upErr } = await supabase.storage.from(JOURNAL_STORAGE_BUCKET).upload(path, f, { upsert: true });
+            if (!upErr) {
+              const { data: pub } = supabase.storage.from(JOURNAL_STORAGE_BUCKET).getPublicUrl(path);
+              attachmentUrl = pub?.publicUrl || '';
+              attachmentPath = path;
+            }
+          } else {
+            attachmentUrl = await new Promise((resolve) => {
+              const reader = new FileReader();
+              reader.onload = (ev) => resolve(ev.target.result || '');
+              reader.onerror = () => resolve('');
+              reader.readAsDataURL(f);
+            });
+          }
+        }
+
+        const now = new Date();
+        const newJournal = {
+          id: `JRN_${Date.now()}`,
+          studentId: st.id,
+          studentName: st.name,
+          classId: st.classId,
+          category,
+          title,
+          description,
+          date: getLocalTodayStr(),
+          time: now.toTimeString().substring(0, 5),
+          createdAt: Date.now(),
+          recordedBy: state.currentUser?.name || st.name,
+          attachmentUrl,
+          attachmentPath,
+          attachmentName,
+          attachmentType,
+          attachmentSize
+        };
+
+        state.journals = [newJournal, ...state.journals];
+        saveLocalCache();
+        if (!IS_PREVIEW && supabase) {
+          await supabase.from('journals').upsert(mapJournalToDb(newJournal));
+        }
+        state.tempAttachment = null;
+        document.getElementById('modal-add-journal')?.classList.add('hidden');
+        showToast('Jurnal karakter berhasil disimpan!');
+        renderApp();
+      } catch (err) {
+        showToast(`Gagal menyimpan jurnal: ${err?.message || 'Error'}`, 'error');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Simpan Jurnal & Lampiran'; }
+      }
+    };
+
+    window.deleteJournalEntry = async (id) => {
+      const target = state.journals.find(j => String(j.id) === String(id));
+      state.deletedJournalIds.add(String(id));
+      state.journals = state.journals.filter(j => String(j.id) !== String(id));
+      saveLocalCache();
+      if (!IS_PREVIEW && supabase) {
+        try {
+          if (target?.attachmentPath) {
+            await supabase.storage.from(JOURNAL_STORAGE_BUCKET).remove([target.attachmentPath]);
+          }
+          await supabase.from('journals').delete().eq('id', id);
+        } catch {}
+      }
+      showToast('Catatan jurnal dihapus.');
+      renderApp();
+    };
+
+    window.updateJournalClassFilter = (v) => { state.filterJournalClass = v; renderApp(); };
+    window.updateJournalDateFilter = (v) => { state.filterJournalDate = v; renderApp(); };
+
+    function renderJournalView() {
+      const isSiswa = state.currentUser?.role === 'Siswa';
+      const filtered = state.journals.filter(j => {
+        if (isSiswa) return String(j.studentId) === String(state.currentUser.id);
+        const mCls = state.filterJournalClass === 'Semua' || j.classId === state.filterJournalClass;
+        const mDate = !state.filterJournalDate || j.date === state.filterJournalDate;
+        return mCls && mDate;
+      });
+
+      const cards = filtered.length === 0
+        ? `<div class="col-span-full glass-surface p-8 rounded-3xl text-center text-xs text-slate-400 font-bold">Belum ada catatan jurnal karakter pada filter ini.</div>`
+        : filtered.map(j => {
+            const safeIdJs = escapeJsStr(j.id);
+            const isImg = j.attachmentUrl && (String(j.attachmentType).startsWith('image/') || /\.(jpg|jpeg|png|webp)$/i.test(j.attachmentName || '') || String(j.attachmentUrl).startsWith('data:image/'));
+            const attachHtml = j.attachmentUrl
+              ? (isImg
+                  ? `<img src="${j.attachmentUrl}" alt="Lampiran" class="w-full h-40 object-cover rounded-xl border border-slate-200 mt-2" />`
+                  : `<a href="${j.attachmentUrl}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 mt-2 px-3 py-1.5 bg-purple-50 text-purple-800 rounded-xl font-bold text-[11px] border border-purple-200">📄 Lihat Lampiran (${escapeHtml(j.attachmentName || 'File')})</a>`)
+              : '';
+            return `
+              <div class="glass-surface p-4 rounded-2xl space-y-2 shadow-2xs flex flex-col justify-between">
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold">${escapeHtml(j.category)}</span>
+                    <span class="text-[10px] text-slate-400 font-mono">${escapeHtml(j.date)} ${escapeHtml(j.time || '')}</span>
+                  </div>
+                  <h4 class="font-black text-sm text-slate-900">${escapeHtml(j.title)}</h4>
+                  <p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(j.description)}</p>
+                  ${attachHtml}
+                </div>
+                <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                  <span class="font-bold text-slate-700">${escapeHtml(j.studentName)} <span class="text-purple-700">(${escapeHtml(j.classId)})</span></span>
+                  <button type="button" onclick="window.deleteJournalEntry('${safeIdJs}')" class="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg font-bold text-[10px] cursor-pointer">Hapus</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+      return `
+        <div class="space-y-4">
+          <div class="glass-surface p-4 rounded-2xl flex flex-wrap justify-between items-center gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <h3 class="font-black text-sm text-slate-900 mr-2">📖 Jurnal 7 Kebiasaan Anak Indonesia Hebat</h3>
+              ${!isSiswa ? `
+                <select onchange="window.updateJournalClassFilter(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-white">
+                  <option value="Semua" ${state.filterJournalClass === 'Semua' ? 'selected' : ''}>Semua Kelas</option>
+                  ${ALL_CLASS_NAMES.map(c => `<option value="${c}" ${state.filterJournalClass === c ? 'selected' : ''}>${c}</option>`).join('')}
+                </select>
+                <input type="date" value="${state.filterJournalDate}" onchange="window.updateJournalDateFilter(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-white" />
+              ` : ''}
+            </div>
+            <button type="button" onclick="window.openAddJournalModal()" class="px-4 py-2 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">+ Catat Jurnal Baru</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">${cards}</div>
+        </div>
+      `;
+    }
+
+    window.updateCredRoleFilter = (v) => { state.filterCredRole = v; renderApp(); };
+    window.updateCredSearch = (v) => { state.filterCredSearch = v; renderApp(); };
+
+    window.updateAccountPassword = async (type, id, newPass) => {
+      const cleanPass = String(newPass || '').trim();
+      if (!cleanPass) return showToast('Password tidak boleh kosong!', 'error');
+      if (type === 'Guru') {
+        const tc = state.teachers.find(t => String(t.id) === String(id));
+        if (!tc) return;
+        const updated = { ...tc, password: cleanPass };
+        state.teachers = state.teachers.map(t => String(t.id) === String(id) ? updated : t);
+        if (!IS_PREVIEW && supabase) await supabase.from('teachers').upsert(mapTeacherToDb(updated));
+        showToast(`Password akun Guru ${tc.name} diperbarui!`);
+      } else {
+        const st = state.students.find(s => String(s.id) === String(id));
+        if (!st) return;
+        const updated = { ...st, password: cleanPass };
+        state.students = state.students.map(s => String(s.id) === String(id) ? updated : s);
+        if (!IS_PREVIEW && supabase) await supabase.from('students').upsert(mapStudentToDb(updated));
+        showToast(`Password akun Siswa ${st.name} diperbarui!`);
+      }
+      saveLocalCache();
+      renderApp();
+    };
+
+    function renderCredentialsView() {
+      const q = state.filterCredSearch.toLowerCase();
+      const teacherRows = (state.filterCredRole === 'Semua' || state.filterCredRole === 'Guru')
+        ? state.teachers.filter(t => !q || String(t.name || '').toLowerCase().includes(q) || String(t.nip || '').includes(q)).map(t => ({
+            type: 'Guru', id: t.id, name: t.name, username: t.nip || '-', sub: t.classAssignment || '-', password: t.password || '123456'
+          }))
+        : [];
+      const studentRows = (state.filterCredRole === 'Semua' || state.filterCredRole === 'Siswa')
+        ? state.students.filter(s => !q || String(s.name || '').toLowerCase().includes(q) || String(s.nisn || '').includes(q)).map(s => ({
+            type: 'Siswa', id: s.id, name: s.name, username: s.nisn || '-', sub: s.classId || '-', password: s.password || '123456'
+          }))
+        : [];
+      const combined = [...teacherRows, ...studentRows];
+
+      const rowsHtml = combined.length === 0
+        ? `<tr><td colspan="6" class="p-6 text-center text-slate-400 font-bold">Tidak ada akun sesuai filter.</td></tr>`
+        : combined.map((acc, idx) => {
+            const safeIdJs = escapeJsStr(acc.id);
+            const inputId = `cred-pass-${acc.type}-${idx}`;
+            return `
+              <tr class="border-b border-slate-100 hover:bg-slate-50">
+                <td class="p-3">${idx + 1}</td>
+                <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${acc.type === 'Guru' ? 'bg-indigo-100 text-indigo-800' : 'bg-emerald-100 text-emerald-800'}">${acc.type}</span></td>
+                <td class="p-3 font-bold text-slate-900">${escapeHtml(acc.name)} <span class="text-[10px] text-slate-400">(${escapeHtml(acc.sub)})</span></td>
+                <td class="p-3 font-mono font-bold text-purple-700">${escapeHtml(acc.username)}</td>
+                <td class="p-3">
+                  <input type="text" id="${inputId}" value="${escapeHtml(acc.password)}" class="p-1.5 border rounded-lg font-mono text-xs w-28 bg-white" />
+                </td>
+                <td class="p-3 text-center">
+                  <button type="button" onclick="window.updateAccountPassword('${acc.type}', '${safeIdJs}', document.getElementById('${inputId}').value)" class="px-3 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-bold text-[11px] cursor-pointer">Simpan Sandi</button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+
+      return `
+        <div class="space-y-4">
+          <div class="glass-surface p-4 rounded-2xl flex flex-wrap justify-between items-center gap-3">
+            <h3 class="font-black text-sm text-slate-900">🔑 Manajemen Akun Login Guru & Siswa</h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <select onchange="window.updateCredRoleFilter(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-white">
+                <option value="Semua" ${state.filterCredRole === 'Semua' ? 'selected' : ''}>Semua Peran</option>
+                <option value="Guru" ${state.filterCredRole === 'Guru' ? 'selected' : ''}>Guru (Login NIP)</option>
+                <option value="Siswa" ${state.filterCredRole === 'Siswa' ? 'selected' : ''}>Siswa (Login NISN)</option>
+              </select>
+              <input type="text" placeholder="Cari nama / NIP / NISN..." value="${escapeHtml(state.filterCredSearch)}" oninput="window.updateCredSearch(this.value)" class="p-2 border rounded-xl text-xs w-52 bg-white" />
+            </div>
+          </div>
+          <div class="glass-surface p-5 rounded-3xl overflow-x-auto">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-100 font-bold text-slate-700">
+                <tr><th class="p-3">No</th><th class="p-3">Peran</th><th class="p-3">Nama Pengguna</th><th class="p-3">Username (NIP / NISN)</th><th class="p-3">Password</th><th class="p-3 text-center">Aksi</th></tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderIdentityView() {
+      const info = state.schoolInfo || {};
+      return `
+        <div class="glass-surface p-6 rounded-3xl max-w-2xl mx-auto space-y-5">
+          <div class="flex items-center gap-4 border-b border-slate-100 pb-4">
+            <div class="shrink-0">${renderSchoolLogoHtml("w-16 h-16", "text-base")}</div>
+            <div class="space-y-1.5">
+              <h3 class="font-black text-base text-slate-900">⚙️ Identitas & Logo Sekolah</h3>
+              <div class="flex flex-wrap gap-2">
+                <label class="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-bold text-xs cursor-pointer">
+                  📁 Upload Logo Sekolah
+                  <input type="file" accept="image/*" onchange="window.handleLogoUpload(event)" class="hidden" />
+                </label>
+                ${info.logo ? `<button type="button" onclick="window.removeSchoolLogo()" class="px-3 py-1.5 bg-rose-100 text-rose-700 rounded-xl font-bold text-xs cursor-pointer">Hapus Logo</button>` : ''}
+              </div>
+            </div>
+          </div>
+
+          <form onsubmit="window.saveIdentity(event)" class="space-y-3 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="font-bold block mb-1 text-slate-700">Nama Sekolah *</label>
+                <input type="text" id="id-name" required value="${escapeHtml(info.name || '')}" class="w-full p-2.5 border rounded-xl bg-white" />
+              </div>
+              <div>
+                <label class="font-bold block mb-1 text-slate-700">NPSN</label>
+                <input type="text" id="id-npsn" value="${escapeHtml(info.npsn || '')}" class="w-full p-2.5 border rounded-xl font-mono bg-white" />
+              </div>
+            </div>
+            <div>
+              <label class="font-bold block mb-1 text-slate-700">Alamat Lengkap Sekolah</label>
+              <input type="text" id="id-address" value="${escapeHtml(info.address || '')}" class="w-full p-2.5 border rounded-xl bg-white" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="font-bold block mb-1 text-slate-700">Nama Kepala Sekolah</label>
+                <input type="text" id="id-principal" value="${escapeHtml(info.principal || '')}" class="w-full p-2.5 border rounded-xl bg-white" />
+              </div>
+              <div>
+                <label class="font-bold block mb-1 text-slate-700">NIP Kepala Sekolah</label>
+                <input type="text" id="id-nip" value="${escapeHtml(info.principalNip || '')}" class="w-full p-2.5 border rounded-xl font-mono bg-white" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="font-bold block mb-1 text-slate-700">Tahun Pelajaran</label>
+                <input type="text" id="id-year" value="${escapeHtml(info.academicYear || '2026/2027')}" class="w-full p-2.5 border rounded-xl bg-white" />
+              </div>
+              <div>
+                <label class="font-bold block mb-1 text-slate-700">Semester</label>
+                <select id="id-semester" class="w-full p-2.5 border rounded-xl font-bold bg-white">
+                  <option value="Ganjil" ${info.semester === 'Ganjil' ? 'selected' : ''}>Ganjil</option>
+                  <option value="Genap" ${info.semester === 'Genap' ? 'selected' : ''}>Genap</option>
+                </select>
+              </div>
+            </div>
+            <div class="pt-2 flex justify-end">
+              <button type="submit" class="px-5 py-2.5 text-white rounded-xl font-bold cursor-pointer shadow-md" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">💾 Simpan Identitas Sekolah</button>
+            </div>
+          </form>
         </div>
       `;
     }
