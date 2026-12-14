@@ -835,6 +835,8 @@
       deletedJournalIds: new Set(),
       isCameraScanning: false,
       isMobileMoreOpen: false,
+      isAttSettingsOpen: false,
+      isTeacherAttSettingsOpen: false,
       cameraDevices: [],
       selectedCameraId: '',
       tempAttachment: null,
@@ -1564,39 +1566,80 @@
       return `<div class="flex flex-col items-center"><img src="https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&ecc=M&margin=1&data=${encoded}" width="${size}" height="${size}" alt="${str}" class="bg-white rounded-md mx-auto" />${labelHtml}</div>`;
     }
 
+    function renderIcon(name, cls = 'w-4 h-4') {
+      const attrs = `class="${cls} shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"`;
+      const icons = {
+        'home': `<svg ${attrs}><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>`,
+        'users': `<svg ${attrs}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+        'graduation-cap': `<svg ${attrs}><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.66 2.69 3 6 3s6-1.34 6-3v-5"/></svg>`,
+        'scan-face': `<svg ${attrs}><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg>`,
+        'school': `<svg ${attrs}><path d="M14 22v-4a2 2 0 1 0-4 0v4"/><path d="M18 10l4 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8l4-2"/><path d="M18 5v17"/><path d="M6 5v17"/><path d="M12 2L6 5l6 3 6-3-6-3z"/></svg>`,
+        'calendar-check': `<svg ${attrs}><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/></svg>`,
+        'bar-chart': `<svg ${attrs}><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>`,
+        'id-card': `<svg ${attrs}><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8.5" cy="11.5" r="2"/><path d="M14 10h4"/><path d="M14 14h4"/><path d="M6 16c.5-1.2 1.5-2 2.5-2s2 .8 2.5 2"/></svg>`,
+        'book-open': `<svg ${attrs}><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>`,
+        'key': `<svg ${attrs}><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>`,
+        'settings': `<svg ${attrs}><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
+        'menu': `<svg ${attrs}><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>`,
+        'grid': `<svg ${attrs}><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>`,
+        'log-out': `<svg ${attrs}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`,
+        'smartphone': `<svg ${attrs}><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>`,
+        'refresh': `<svg ${attrs}><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>`,
+        'check-circle': `<svg ${attrs}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>`,
+        'clipboard': `<svg ${attrs}><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>`,
+        'alert-triangle': `<svg ${attrs}><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+        'camera': `<svg ${attrs}><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`,
+        'clock': `<svg ${attrs}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>`,
+        'calendar': `<svg ${attrs}><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
+        'briefcase': `<svg ${attrs}><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>`,
+        'lock': `<svg ${attrs}><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+        'unlock': `<svg ${attrs}><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>`,
+        'printer': `<svg ${attrs}><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>`,
+        'download': `<svg ${attrs}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
+        'upload': `<svg ${attrs}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>`,
+        'chevron-down': `<svg ${attrs}><polyline points="6 9 12 15 18 9"/></svg>`,
+        'chevron-up': `<svg ${attrs}><polyline points="18 15 12 9 6 15"/></svg>`,
+        'map-pin': `<svg ${attrs}><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`,
+        'sliders': `<svg ${attrs}><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>`,
+        'plus': `<svg ${attrs}><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+        'log-in': `<svg ${attrs}><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>`
+      };
+      return icons[name] || icons['grid'];
+    }
+
     function getMenus() {
       if (!state.currentUser) return [];
       const role = state.currentUser.role;
       if (role === 'Siswa') {
         return [
-          { id: 'dashboard', label: 'Beranda', icon: '🏠' },
-          { id: 'journal', label: 'Jurnal Karakter', icon: '📖' },
-          { id: 'my_card', label: 'Kartu QR', icon: '🪪' }
+          { id: 'dashboard', label: 'Beranda', icon: 'home' },
+          { id: 'journal', label: 'Jurnal Karakter', icon: 'book-open' },
+          { id: 'my_card', label: 'Kartu QR', icon: 'id-card' }
         ];
       }
       if (role === 'Guru') {
         return [
-          { id: 'dashboard', label: 'Dashboard', icon: '🏠' },
-          { id: 'teacher_attendance', label: 'Presensi Guru', icon: '🤳' },
-          { id: 'students', label: 'Data Murid', icon: '👥' },
-          { id: 'classes', label: 'Rombel', icon: '🏫' },
-          { id: 'attendance', label: 'Presensi Murid', icon: '📅' },
-          { id: 'recap', label: 'Rekap', icon: '📊' },
-          { id: 'journal', label: 'Jurnal', icon: '📖' }
+          { id: 'dashboard', label: 'Dashboard', icon: 'home' },
+          { id: 'teacher_attendance', label: 'Presensi Guru', icon: 'scan-face' },
+          { id: 'students', label: 'Data Murid', icon: 'users' },
+          { id: 'classes', label: 'Rombel', icon: 'school' },
+          { id: 'attendance', label: 'Presensi Murid', icon: 'calendar-check' },
+          { id: 'recap', label: 'Rekap', icon: 'bar-chart' },
+          { id: 'journal', label: 'Jurnal', icon: 'book-open' }
         ];
       }
       return [
-        { id: 'dashboard', label: 'Dashboard', icon: '🏠' },
-        { id: 'students', label: 'Data Murid', icon: '👥' },
-        { id: 'teachers', label: 'Data Guru', icon: '🎓' },
-        { id: 'teacher_attendance', label: 'Presensi Guru', icon: '🤳' },
-        { id: 'classes', label: 'Rombel', icon: '🏫' },
-        { id: 'attendance', label: 'Presensi Murid', icon: '📅' },
-        { id: 'recap', label: 'Rekap', icon: '📊' },
-        { id: 'cards', label: 'Kartu QR & Scan', icon: '🪪' },
-        { id: 'journal', label: 'Jurnal', icon: '📖' },
-        { id: 'credentials', label: 'Akun Login', icon: '🔑' },
-        { id: 'school_identity', label: 'Identitas', icon: '⚙️' }
+        { id: 'dashboard', label: 'Dashboard', icon: 'home' },
+        { id: 'students', label: 'Data Murid', icon: 'users' },
+        { id: 'teachers', label: 'Data Guru', icon: 'graduation-cap' },
+        { id: 'teacher_attendance', label: 'Presensi Guru', icon: 'scan-face' },
+        { id: 'classes', label: 'Rombel', icon: 'school' },
+        { id: 'attendance', label: 'Presensi Murid', icon: 'calendar-check' },
+        { id: 'recap', label: 'Rekap', icon: 'bar-chart' },
+        { id: 'cards', label: 'Kartu QR & Scan', icon: 'id-card' },
+        { id: 'journal', label: 'Jurnal', icon: 'book-open' },
+        { id: 'credentials', label: 'Akun Login', icon: 'key' },
+        { id: 'school_identity', label: 'Identitas', icon: 'settings' }
       ];
     }
 
@@ -1651,18 +1694,13 @@
       renderApp();
     };
 
-    window.handleLogout = async () => {
-      if (state.isCameraScanning) await window.stopCameraScanner();
-      if (!IS_PREVIEW && supabase && state.currentUser?.role === 'Admin') {
-        try { await supabase.auth.signOut(); } catch {}
-      }
-      if (realtimeChannel && supabase) {
-        try { supabase.removeChannel(realtimeChannel); } catch {}
-        realtimeChannel = null;
-      }
-      state.currentUser = null;
-      state.activeTab = 'dashboard';
-      showToast('Berhasil keluar dari aplikasi');
+    window.toggleAttSettingsPanel = () => {
+      state.isAttSettingsOpen = !state.isAttSettingsOpen;
+      renderApp();
+    };
+
+    window.toggleTeacherAttSettingsPanel = () => {
+      state.isTeacherAttSettingsOpen = !state.isTeacherAttSettingsOpen;
       renderApp();
     };
 
@@ -2014,7 +2052,7 @@
             <div><span class="font-bold text-purple-700">Home</span> » Dashboard Utama</div>
             <div class="flex items-center gap-2">
               <span class="font-bold text-slate-700">TA ${escapeHtml(state.schoolInfo.academicYear || '2026/2027')} (${escapeHtml(state.schoolInfo.semester || 'Ganjil')})</span>
-              ${!IS_PREVIEW ? `<button type="button" onclick="window.manualRefreshSupabase()" class="px-2.5 py-1 bg-purple-100 hover:bg-purple-200 text-purple-800 rounded-lg font-bold text-[11px] cursor-pointer">🔄 Sinkronkan</button>` : ''}
+              ${!IS_PREVIEW ? `<button type="button" onclick="window.manualRefreshSupabase()" class="inline-flex items-center gap-1 px-2.5 py-1 bg-purple-100 hover:bg-purple-200 text-purple-800 rounded-lg font-bold text-[11px] cursor-pointer">${renderIcon('refresh', 'w-3.5 h-3.5')}<span>Sinkronkan</span></button>` : ''}
             </div>
           </div>
 
@@ -2022,7 +2060,7 @@
             <div class="p-3 sm:p-4 rounded-2xl text-white shadow-md flex flex-col justify-between" style="background: linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%);">
               <div class="flex items-center justify-between">
                 <span class="text-xl sm:text-2xl font-black leading-none">${state.students.length}</span>
-                <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-white/15 flex items-center justify-center text-xs sm:text-sm">👥</span>
+                <span class="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center text-white">${renderIcon('users', 'w-4 h-4')}</span>
               </div>
               <div class="mt-2">
                 <div class="text-[11px] sm:text-xs font-bold text-white/95">Total Murid Aktif</div>
@@ -2033,7 +2071,7 @@
             <div class="p-3 sm:p-4 rounded-2xl text-white shadow-md flex flex-col justify-between bg-gradient-to-br from-emerald-500 to-emerald-700">
               <div class="flex items-center justify-between">
                 <span class="text-xl sm:text-2xl font-black leading-none">${countHadir + countTelat}</span>
-                <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-white/15 flex items-center justify-center text-xs sm:text-sm">✅</span>
+                <span class="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center text-white">${renderIcon('check-circle', 'w-4 h-4')}</span>
               </div>
               <div class="mt-2">
                 <div class="text-[11px] sm:text-xs font-bold text-white/95">Hadir Hari Ini</div>
@@ -2044,7 +2082,7 @@
             <div class="p-3 sm:p-4 rounded-2xl text-white shadow-md flex flex-col justify-between bg-gradient-to-br from-amber-500 to-orange-600">
               <div class="flex items-center justify-between">
                 <span class="text-xl sm:text-2xl font-black leading-none">${countSakitIzin}</span>
-                <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-white/15 flex items-center justify-center text-xs sm:text-sm">📋</span>
+                <span class="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center text-white">${renderIcon('clipboard', 'w-4 h-4')}</span>
               </div>
               <div class="mt-2">
                 <div class="text-[11px] sm:text-xs font-bold text-white/95">Sakit / Izin</div>
@@ -2055,7 +2093,7 @@
             <div class="p-3 sm:p-4 rounded-2xl text-white shadow-md flex flex-col justify-between bg-gradient-to-br from-rose-500 to-rose-700">
               <div class="flex items-center justify-between">
                 <span class="text-xl sm:text-2xl font-black leading-none">${countAlpa}</span>
-                <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-white/15 flex items-center justify-center text-xs sm:text-sm">⚠️</span>
+                <span class="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center text-white">${renderIcon('alert-triangle', 'w-4 h-4')}</span>
               </div>
               <div class="mt-2">
                 <div class="text-[11px] sm:text-xs font-bold text-white/95">Tanpa Keterangan (Alpa)</div>
@@ -2118,29 +2156,67 @@
             `;
           }).join('');
 
+      const mobileStudentCards = filtered.length === 0
+        ? `<div class="p-6 text-center text-xs text-slate-400 font-bold glass-surface rounded-2xl">Belum ada data murid sesuai filter.</div>`
+        : filtered.map((s) => {
+            const safeIdJs = escapeJsStr(s.id);
+            const isChecked = state.selectedStudentIds.includes(String(s.id));
+            return `
+              <div class="glass-surface p-3.5 rounded-2xl shadow-2xs space-y-2.5 ${isChecked ? 'ring-2 ring-rose-400 bg-rose-50/40' : ''}">
+                <div class="flex items-start gap-2.5">
+                  <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="window.toggleSelectStudent('${safeIdJs}', this.checked)" class="w-4 h-4 mt-1 accent-rose-600 rounded cursor-pointer shrink-0" />
+                  ${renderStudentPhotoHtml(s, "w-10 h-12", "rounded-xl")}
+                  <div class="min-w-0 flex-1">
+                    <div class="font-extrabold text-xs text-slate-900 leading-snug break-words">${escapeHtml(s.name)}</div>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                      <span class="px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 font-bold text-[10px]">${escapeHtml(s.classId)}</span>
+                      <span class="font-mono text-[11px] font-bold text-slate-600">${escapeHtml(s.nisn)}</span>
+                      <span class="text-[10px] text-slate-400">• ${s.gender === 'Perempuan' ? 'P' : 'L'}</span>
+                    </div>
+                    ${s.parentName ? `<div class="text-[10px] text-slate-500 mt-0.5 truncate">Wali: ${escapeHtml(s.parentName)}</div>` : ''}
+                  </div>
+                </div>
+                <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
+                  <button type="button" onclick="window.openEditStudentModal('${safeIdJs}')" class="px-3 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-700 rounded-lg font-bold text-[11px] cursor-pointer">Edit</button>
+                  <button type="button" onclick="window.deleteStudent('${safeIdJs}')" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg font-bold text-[11px] cursor-pointer">Hapus</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+
       return `
         <div class="space-y-4">
-          <div class="glass-surface p-4 rounded-2xl flex flex-wrap justify-between items-center gap-3">
-            <div class="flex flex-wrap items-center gap-2">
-              <input type="text" placeholder="Cari nama / NISN..." value="${escapeHtml(state.filterStudentSearch)}" oninput="window.updateStudentSearch(this.value)" class="p-2 border rounded-xl text-xs w-44 sm:w-52 bg-white" />
-              <select onchange="window.updateStudentClassFilter(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-white">
+          <div class="glass-surface p-3.5 sm:p-4 rounded-2xl flex flex-col md:flex-row md:justify-between md:items-center gap-3">
+            <div class="grid grid-cols-2 md:flex md:flex-wrap items-center gap-2">
+              <input type="text" placeholder="Cari nama / NISN..." value="${escapeHtml(state.filterStudentSearch)}" oninput="window.updateStudentSearch(this.value)" class="p-2 border rounded-xl text-xs w-full md:w-52 bg-white" />
+              <select onchange="window.updateStudentClassFilter(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-white w-full md:w-auto">
                 <option value="Semua" ${state.filterStudentClass === 'Semua' ? 'selected' : ''}>Semua Kelas (${state.students.length})</option>
                 ${ALL_CLASS_NAMES.map(c => `<option value="${c}" ${state.filterStudentClass === c ? 'selected' : ''}>${c}</option>`).join('')}
               </select>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
               ${state.selectedStudentIds.length > 0 ? `
-                <button type="button" onclick="window.openBulkDeleteConfirm('students')" class="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs">🗑️ Hapus Terpilih (${state.selectedStudentIds.length})</button>
+                <button type="button" onclick="window.openBulkDeleteConfirm('students')" class="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs">Hapus Terpilih (${state.selectedStudentIds.length})</button>
               ` : ''}
-              <button type="button" onclick="window.openPromotionModal()" class="px-3 py-2 bg-purple-100 hover:bg-purple-200 text-purple-900 border border-purple-300 font-bold rounded-xl text-xs cursor-pointer">🎓 Kenaikan Kelas</button>
-              <button type="button" onclick="window.downloadStudentTemplate()" class="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold rounded-xl text-xs cursor-pointer">📄 Template Excel</button>
-              <button type="button" onclick="window.openImportStudentModal()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs cursor-pointer">📥 Impor</button>
-              <button type="button" onclick="window.exportStudentsExcel()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-xs cursor-pointer">📊 Ekspor</button>
-              <button type="button" onclick="window.openAddStudentModal()" class="px-3.5 py-2 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">+ Tambah Murid</button>
+              <button type="button" onclick="window.openPromotionModal()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-purple-100 hover:bg-purple-200 text-purple-900 border border-purple-300 font-bold rounded-xl text-xs cursor-pointer">${renderIcon('graduation-cap', 'w-3.5 h-3.5')}<span>Kenaikan Kelas</span></button>
+              <button type="button" onclick="window.downloadStudentTemplate()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold rounded-xl text-xs cursor-pointer">${renderIcon('download', 'w-3.5 h-3.5')}<span>Template</span></button>
+              <button type="button" onclick="window.openImportStudentModal()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs cursor-pointer">${renderIcon('upload', 'w-3.5 h-3.5')}<span>Impor</span></button>
+              <button type="button" onclick="window.exportStudentsExcel()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-xs cursor-pointer">${renderIcon('bar-chart', 'w-3.5 h-3.5')}<span>Ekspor</span></button>
+              <button type="button" onclick="window.openAddStudentModal()" class="inline-flex items-center gap-1 px-3.5 py-2 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">${renderIcon('plus', 'w-3.5 h-3.5')}<span>Tambah Murid</span></button>
             </div>
           </div>
 
-          <div class="glass-surface p-4 sm:p-6 rounded-3xl overflow-x-auto">
+          <div class="md:hidden space-y-2.5">
+            <div class="flex items-center justify-between px-1 text-[11px] font-bold text-slate-600">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" ${isAllSelected ? 'checked' : ''} onchange="window.toggleSelectAllStudents(this.checked)" class="w-4 h-4 accent-rose-600 rounded cursor-pointer" />
+                <span>Pilih Semua (${filtered.length} Murid)</span>
+              </label>
+            </div>
+            ${mobileStudentCards}
+          </div>
+
+          <div class="hidden md:block glass-surface p-4 sm:p-6 rounded-3xl overflow-x-auto">
             <table class="w-full text-xs text-left">
               <thead class="bg-slate-100 font-bold text-slate-700">
                 <tr>
@@ -3035,23 +3111,58 @@
             `;
           }).join('');
 
+      const mobileTeacherListCards = filtered.length === 0
+        ? `<div class="p-6 text-center text-xs text-slate-400 font-bold glass-surface rounded-2xl">Belum ada data guru.</div>`
+        : filtered.map((t) => {
+            const safeIdJs = escapeJsStr(t.id);
+            const isChecked = state.selectedTeacherIds.includes(String(t.id));
+            return `
+              <div class="glass-surface p-3.5 rounded-2xl shadow-2xs space-y-2 ${isChecked ? 'ring-2 ring-rose-400 bg-rose-50/40' : ''}">
+                <div class="flex items-start gap-2.5">
+                  <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="window.toggleSelectTeacher('${safeIdJs}', this.checked)" class="w-4 h-4 mt-0.5 accent-rose-600 rounded cursor-pointer shrink-0" />
+                  <div class="min-w-0 flex-1">
+                    <div class="font-extrabold text-xs text-slate-900 leading-snug">${escapeHtml(t.name)}</div>
+                    <div class="text-[11px] font-mono text-blue-700 mt-0.5">NIP: ${escapeHtml(t.nip || '-')}</div>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[10px]">
+                      <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold">${escapeHtml(t.classAssignment || 'Semua Kelas')}</span>
+                      <span class="text-slate-500">${escapeHtml(t.role || 'Guru Kelas')}</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
+                  <button type="button" onclick="window.openEditTeacherModal('${safeIdJs}')" class="px-3 py-1 bg-blue-50 text-blue-600 rounded-lg font-bold text-[11px] cursor-pointer">Edit</button>
+                  <button type="button" onclick="window.deleteTeacher('${safeIdJs}')" class="px-3 py-1 bg-rose-50 text-rose-600 rounded-lg font-bold text-[11px] cursor-pointer">Hapus</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+
       return `
         <div class="space-y-4">
           <div class="glass-surface p-4 rounded-2xl flex flex-wrap justify-between items-center gap-3">
-            <div class="flex items-center gap-2">
-              <input type="text" placeholder="Cari nama guru / NIP..." value="${escapeHtml(state.filterTeacherSearch)}" oninput="window.updateTeacherSearch(this.value)" class="p-2 border rounded-xl text-xs w-52 bg-white" />
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
+            <input type="text" placeholder="Cari nama guru / NIP..." value="${escapeHtml(state.filterTeacherSearch)}" oninput="window.updateTeacherSearch(this.value)" class="p-2 border rounded-xl text-xs w-full sm:w-64 bg-white" />
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
               ${state.selectedTeacherIds.length > 0 ? `
-                <button type="button" onclick="window.openBulkDeleteConfirm('teachers')" class="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs">🗑️ Hapus Terpilih (${state.selectedTeacherIds.length})</button>
+                <button type="button" onclick="window.openBulkDeleteConfirm('teachers')" class="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs">Hapus Terpilih (${state.selectedTeacherIds.length})</button>
               ` : ''}
-              <button type="button" onclick="window.downloadTeacherTemplate()" class="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold rounded-xl text-xs cursor-pointer">📄 Template Excel</button>
-              <button type="button" onclick="window.openImportTeacherModal()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs">📥 Impor</button>
-              <button type="button" onclick="window.openAddTeacherModal()" class="px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs">+ Tambah Guru</button>
+              <button type="button" onclick="window.downloadTeacherTemplate()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold rounded-xl text-xs cursor-pointer">${renderIcon('download', 'w-3.5 h-3.5')}<span>Template</span></button>
+              <button type="button" onclick="window.openImportTeacherModal()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs cursor-pointer">${renderIcon('upload', 'w-3.5 h-3.5')}<span>Impor</span></button>
+              <button type="button" onclick="window.exportTeachersExcel()" class="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-xs cursor-pointer">${renderIcon('bar-chart', 'w-3.5 h-3.5')}<span>Ekspor</span></button>
+              <button type="button" onclick="window.openAddTeacherModal()" class="inline-flex items-center gap-1 px-3.5 py-2 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">${renderIcon('plus', 'w-3.5 h-3.5')}<span>Tambah Guru</span></button>
             </div>
           </div>
 
-          <div class="glass-surface p-6 rounded-3xl overflow-x-auto">
+          <div class="md:hidden space-y-2.5">
+            <div class="flex items-center justify-between px-1 text-[11px] font-bold text-slate-600">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" ${isAllSelected ? 'checked' : ''} onchange="window.toggleSelectAllTeachers(this.checked)" class="w-4 h-4 accent-rose-600 rounded cursor-pointer" />
+                <span>Pilih Semua (${filtered.length} Guru)</span>
+              </label>
+            </div>
+            ${mobileTeacherListCards}
+          </div>
+
+          <div class="hidden md:block glass-surface p-6 rounded-3xl overflow-x-auto">
             <table class="w-full text-xs text-left">
               <thead class="bg-slate-100 font-bold text-slate-700">
                 <tr>
@@ -3059,12 +3170,12 @@
                     <input type="checkbox" ${isAllSelected ? 'checked' : ''} onchange="window.toggleSelectAllTeachers(this.checked)" title="Pilih Semua Guru" class="w-4 h-4 accent-rose-600 rounded cursor-pointer" />
                   </th>
                   <th class="p-3">No</th>
-                  <th class="p-3">Nama Lengkap & Gelar</th>
+                  <th class="p-3">Nama Guru &amp; Gelar</th>
                   <th class="p-3">NIP</th>
                   <th class="p-3">NUPTK</th>
                   <th class="p-3">Jabatan</th>
-                  <th class="p-3">Tugas Kelas</th>
-                  <th class="p-3">No. HP/WA</th>
+                  <th class="p-3">Tugas Rombel</th>
+                  <th class="p-3">No. HP</th>
                   <th class="p-3 text-center">Aksi</th>
                 </tr>
               </thead>
@@ -3072,37 +3183,33 @@
             </table>
           </div>
 
-          <div id="modal-add-teacher" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-            <div class="bg-white max-w-md w-full rounded-3xl p-6 space-y-4">
-              <h3 id="modal-teacher-title" class="font-black text-base">Tambah Guru / GTK</h3>
+          <div id="modal-add-teacher" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+            <div class="bg-white max-w-md w-full rounded-3xl p-6 space-y-4 max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200">
+              <h3 id="modal-teacher-title" class="font-black text-base text-slate-900">Tambah Data Guru / PTK</h3>
               <form onsubmit="window.saveTeacher(event)" class="space-y-3 text-xs">
                 <input type="hidden" id="tc-edit-id" value="" />
                 <div>
-                  <label class="font-bold block mb-1">Nama Lengkap & Gelar *</label>
-                  <input type="text" id="tc-name" required placeholder="Nama Lengkap & Gelar *" class="w-full p-2.5 border rounded-xl" />
+                  <label class="font-bold block mb-1 text-slate-700">Nama Lengkap &amp; Gelar *</label>
+                  <input type="text" id="tc-name" required class="w-full p-2.5 border rounded-xl" />
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <label class="font-bold block mb-1">NIP (Username Login) *</label>
-                    <input type="text" id="tc-nip" required placeholder="NIP *" class="w-full p-2.5 border rounded-xl font-mono" />
+                    <label class="font-bold block mb-1 text-slate-700">NIP (Username Login) *</label>
+                    <input type="text" id="tc-nip" required class="w-full p-2.5 border rounded-xl font-mono" />
                   </div>
                   <div>
-                    <label class="font-bold block mb-1">NUPTK</label>
-                    <input type="text" id="tc-nuptk" placeholder="NUPTK" class="w-full p-2.5 border rounded-xl font-mono" />
+                    <label class="font-bold block mb-1 text-slate-700">NUPTK</label>
+                    <input type="text" id="tc-nuptk" class="w-full p-2.5 border rounded-xl font-mono" />
                   </div>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <label class="font-bold block mb-1">Jabatan</label>
-                    <select id="tc-role" class="w-full p-2.5 border rounded-xl font-bold">
-                      <option value="Guru Kelas">Guru Kelas</option>
-                      <option value="Guru Mata Pel">Guru Mata Pel</option>
-                      <option value="Kepala Sekolah">Kepala Sekolah</option>
-                    </select>
+                    <label class="font-bold block mb-1 text-slate-700">Jabatan</label>
+                    <input type="text" id="tc-role" value="Guru Kelas" class="w-full p-2.5 border rounded-xl" />
                   </div>
                   <div>
-                    <label class="font-bold block mb-1">Penugasan Kelas</label>
-                    <select id="tc-class" class="w-full p-2.5 border rounded-xl font-bold">
+                    <label class="font-bold block mb-1 text-slate-700">Tugas Rombel</label>
+                    <select id="tc-class" class="w-full p-2.5 border rounded-xl font-bold bg-white">
                       <option value="Semua Kelas">Semua Kelas</option>
                       ${ALL_CLASS_NAMES.map(c => `<option value="${c}">${c}</option>`).join('')}
                     </select>
@@ -3110,43 +3217,38 @@
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <label class="font-bold block mb-1">No. Telepon / WA</label>
-                    <input type="text" id="tc-phone" placeholder="0812..." class="w-full p-2.5 border rounded-xl font-mono" />
+                    <label class="font-bold block mb-1 text-slate-700">No. HP / WA</label>
+                    <input type="text" id="tc-phone" class="w-full p-2.5 border rounded-xl font-mono" />
                   </div>
                   <div>
-                    <label class="font-bold block mb-1">Email</label>
-                    <input type="email" id="tc-email" placeholder="guru@email.com" class="w-full p-2.5 border rounded-xl" />
+                    <label class="font-bold block mb-1 text-slate-700">Email</label>
+                    <input type="email" id="tc-email" class="w-full p-2.5 border rounded-xl" />
                   </div>
                 </div>
                 <div>
-                  <label class="font-bold block mb-1">Password Login Guru (Otomatis: 112233)</label>
+                  <label class="font-bold block mb-1 text-slate-700">Password Login Guru (Otomatis: 112233)</label>
                   <input type="text" id="tc-password" value="112233" placeholder="112233" class="w-full p-2.5 border rounded-xl font-mono" />
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
                   <button type="button" onclick="document.getElementById('modal-add-teacher').classList.add('hidden')" class="px-4 py-2 border rounded-xl font-bold cursor-pointer">Batal</button>
-                  <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-xl font-bold cursor-pointer">Simpan</button>
+                  <button type="submit" class="px-5 py-2 text-white rounded-xl font-bold cursor-pointer" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">Simpan</button>
                 </div>
               </form>
             </div>
           </div>
 
-          <div id="modal-import-teacher" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-            <div class="bg-white max-w-xl w-full rounded-3xl p-6 space-y-4">
+          <div id="modal-import-teacher" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+            <div class="bg-white max-w-2xl w-full rounded-3xl p-6 space-y-4 max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200">
               <div class="flex justify-between items-center">
-                <h3 class="font-black text-base text-slate-900">Impor Massal Data Guru & GTK (Template Excel)</h3>
-                <button type="button" onclick="window.downloadTeacherTemplate()" class="text-xs font-bold text-blue-600 underline cursor-pointer">Unduh Template Excel</button>
+                <h3 class="font-black text-base text-slate-900">Impor Massal Data Guru (.xlsx / .xls / .csv)</h3>
+                <button type="button" onclick="window.downloadTeacherTemplate()" class="text-xs font-bold text-purple-600 underline cursor-pointer">Unduh Template Excel</button>
               </div>
-              <p class="text-xs text-slate-500">Unggah file template Excel guru (<b>.xlsx / .xls / .csv</b>) atau <b>Copy-Paste</b> baris dari Excel di bawah ini:</p>
-              <div class="space-y-2">
-                <input type="file" accept=".xlsx,.xls,.csv,.txt" onchange="window.handleTeacherFileUpload(event)" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer" />
-                <textarea id="tc-import-paste" rows="4" oninput="window.parseTeacherImportInput(this.value)" placeholder="Atau Copy-Paste baris data Guru dari Excel di sini..." class="w-full p-3 border rounded-xl text-xs font-mono"></textarea>
-              </div>
-              <div id="tc-import-info" class="text-xs font-bold text-emerald-700 bg-emerald-50 p-2.5 rounded-xl border border-emerald-200">
-                Terdeteksi: 0 guru siap diimpor.
-              </div>
-              <div class="flex justify-end gap-2 pt-2">
+              <input type="file" id="tc-import-file-input" accept=".xlsx,.xls,.csv,.txt" onchange="window.handleTeacherFileUpload(event)" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-purple-50 file:text-purple-700 cursor-pointer" />
+              <textarea id="tc-import-paste" rows="3" oninput="window.parseTeacherImportInput(this.value)" placeholder="Atau Copy-Paste baris data guru dari Excel di sini..." class="w-full p-3 border rounded-xl text-xs font-mono"></textarea>
+              <div id="tc-import-info" class="text-xs font-bold text-emerald-700 bg-emerald-50 p-2.5 rounded-xl border border-emerald-200">Terdeteksi: 0 guru siap diimpor.</div>
+              <div class="flex justify-end gap-2">
                 <button type="button" onclick="document.getElementById('modal-import-teacher').classList.add('hidden')" class="px-4 py-2 border rounded-xl font-bold text-xs cursor-pointer">Batal</button>
-                <button type="button" onclick="window.confirmTeacherImport()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs cursor-pointer">Proses Impor Sekaligus</button>
+                <button type="button" onclick="window.confirmTeacherImport()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs cursor-pointer">Proses Impor Guru</button>
               </div>
             </div>
           </div>
@@ -3157,24 +3259,27 @@
     window.updateTeacherSearch = (v) => { state.filterTeacherSearch = v; state.selectedTeacherIds = []; renderApp(); };
 
     window.openAddTeacherModal = () => {
-      document.getElementById('modal-teacher-title').textContent = 'Tambah Guru / GTK Baru';
+      const modal = document.getElementById('modal-add-teacher');
+      if (!modal) return;
+      document.getElementById('modal-teacher-title').textContent = 'Tambah Data Guru / PTK';
       document.getElementById('tc-edit-id').value = '';
       document.getElementById('tc-name').value = '';
       document.getElementById('tc-nip').value = '';
       document.getElementById('tc-nuptk').value = '';
       document.getElementById('tc-role').value = 'Guru Kelas';
-      document.getElementById('tc-class').value = 'Kelas 1';
+      document.getElementById('tc-class').value = 'Semua Kelas';
       document.getElementById('tc-phone').value = '';
       document.getElementById('tc-email').value = '';
-      const tcPassEl = document.getElementById('tc-password');
-      if (tcPassEl) tcPassEl.value = DEFAULT_USER_PASSWORD;
-      document.getElementById('modal-add-teacher')?.classList.remove('hidden');
+      document.getElementById('tc-password').value = DEFAULT_USER_PASSWORD;
+      modal.classList.remove('hidden');
     };
 
     window.openEditTeacherModal = (id) => {
       const tc = state.teachers.find(t => String(t.id) === String(id));
       if (!tc) return;
-      document.getElementById('modal-teacher-title').textContent = 'Edit Data Guru / GTK';
+      const modal = document.getElementById('modal-add-teacher');
+      if (!modal) return;
+      document.getElementById('modal-teacher-title').textContent = 'Edit Data Guru / PTK';
       document.getElementById('tc-edit-id').value = tc.id;
       document.getElementById('tc-name').value = tc.name || '';
       document.getElementById('tc-nip').value = tc.nip || '';
@@ -3183,9 +3288,8 @@
       document.getElementById('tc-class').value = tc.classAssignment || 'Semua Kelas';
       document.getElementById('tc-phone').value = tc.phone || '';
       document.getElementById('tc-email').value = tc.email || '';
-      const tcPassEl = document.getElementById('tc-password');
-      if (tcPassEl) tcPassEl.value = (tc.password && String(tc.password).trim()) ? String(tc.password).trim() : DEFAULT_USER_PASSWORD;
-      document.getElementById('modal-add-teacher')?.classList.remove('hidden');
+      document.getElementById('tc-password').value = (tc.password && String(tc.password).trim()) ? String(tc.password).trim() : DEFAULT_USER_PASSWORD;
+      modal.classList.remove('hidden');
     };
 
     window.saveTeacher = async (e) => {
@@ -3194,101 +3298,73 @@
       const name = document.getElementById('tc-name').value.trim();
       const nip = document.getElementById('tc-nip').value.trim();
       const nuptk = document.getElementById('tc-nuptk').value.trim();
-      const role = document.getElementById('tc-role').value;
+      const role = document.getElementById('tc-role').value.trim() || 'Guru Kelas';
       const classAssignment = document.getElementById('tc-class').value;
       const phone = document.getElementById('tc-phone').value.trim();
       const email = document.getElementById('tc-email').value.trim();
       const password = (document.getElementById('tc-password')?.value || '').trim() || DEFAULT_USER_PASSWORD;
 
-      if (editId) {
-        const existing = state.teachers.find(t => String(t.id) === String(editId));
-        const updated = { ...existing, name, nip, nuptk, role, classAssignment, phone, email, password };
-        state.teachers = state.teachers.map(t => String(t.id) === String(editId) ? updated : t);
-        if (!IS_PREVIEW && supabase) {
-          await supabase.from('teachers').upsert(mapTeacherToDb(updated));
+      if (!name || !nip) return showToast('Nama Lengkap dan NIP wajib diisi!', 'error');
+
+      try {
+        if (editId) {
+          const existing = state.teachers.find(t => String(t.id) === String(editId));
+          const updated = { ...(existing || {}), id: editId, name, nip, nuptk, role, classAssignment, phone, email, password, deviceId: existing?.deviceId || '' };
+          if (!IS_PREVIEW && supabase) {
+            const { error } = await supabase.from('teachers').upsert(mapTeacherToDb(updated));
+            if (error) throw new Error(error.message);
+          }
+          state.teachers = state.teachers.map(t => String(t.id) === String(editId) ? updated : t);
+          showToast(`Data guru ${name} berhasil diperbarui!`);
+        } else {
+          const item = { id: 'T' + Date.now(), name, nip, nuptk, role, classAssignment, phone, email, password, deviceId: '' };
+          if (!IS_PREVIEW && supabase) {
+            const { error } = await supabase.from('teachers').upsert(mapTeacherToDb(item));
+            if (error) throw new Error(error.message);
+          }
+          state.teachers.push(item);
+          showToast(`Guru ${name} berhasil ditambahkan!`);
         }
-        showToast(`Data Guru ${name} berhasil diperbarui!`);
-      } else {
-        const id = 'T' + Date.now();
-        const item = { id, name, nip, nuptk, role, classAssignment, phone, email, password, deviceId: '' };
-        state.teachers.push(item);
-        if (!IS_PREVIEW && supabase) {
-          await supabase.from('teachers').upsert(mapTeacherToDb(item));
-        }
-        showToast(`Guru ${name} berhasil ditambahkan!`);
+        saveLocalCache();
+        document.getElementById('modal-add-teacher')?.classList.add('hidden');
+        renderApp();
+      } catch (err) {
+        showToast(`Gagal menyimpan data guru: ${err?.message || 'Error database'}`, 'error');
       }
-      saveLocalCache();
-      document.getElementById('modal-add-teacher')?.classList.add('hidden');
-      renderApp();
     };
 
     window.deleteTeacher = async (id) => {
-      state.teachers = state.teachers.filter(t => String(t.id) !== String(id));
-      saveLocalCache();
-      if (!IS_PREVIEW && supabase) {
-        await supabase.from('teachers').delete().eq('id', id);
+      try {
+        if (!IS_PREVIEW && supabase) {
+          const { error } = await supabase.from('teachers').delete().eq('id', id);
+          if (error) throw new Error(error.message);
+        }
+        state.teachers = state.teachers.filter(t => String(t.id) !== String(id));
+        saveLocalCache();
+        showToast('Data guru dihapus.');
+        renderApp();
+      } catch (err) {
+        showToast(`Gagal menghapus guru: ${err?.message || 'Error database'}`, 'error');
       }
-      showToast('Data guru dihapus');
-      renderApp();
     };
 
     window.downloadTeacherTemplate = () => {
       if (typeof XLSX !== 'undefined') {
         const wsData = [
-          ["Nama Lengkap & Gelar", "NIP", "NUPTK", "Jabatan", "Penugasan Kelas", "No HP / WA", "Email", "Password"],
-          ["ALFIAN FIRDAUS S.Pd", "198809022023211005", "3234766667110023", "Guru Kelas", "Kelas 5", "081234567888", "alfian@sdngedong.sch.id", DEFAULT_USER_PASSWORD],
-          ["DONY RIYANTORO S.Pd", "198605062023211001", "0838764665130250", "Guru Kelas", "Kelas 6", "081234567889", "dony@sdngedong.sch.id", DEFAULT_USER_PASSWORD]
+          ["Nama Lengkap & Gelar", "NIP", "NUPTK", "Jabatan", "Tugas Rombel", "No. HP", "Email", "Password"],
+          ["AHMAD FAUZI, S.Pd", "198501012010011001", "1234567890123456", "Guru Kelas", "Kelas 2", "081234567890", "ahmad@sekolah.sch.id", DEFAULT_USER_PASSWORD]
         ];
         const wb = XLSX.utils.book_new();
         const ws = XLSX.utils.aoa_to_sheet(wsData);
-        ws['!cols'] = [{ wch: 28 }, { wch: 22 }, { wch: 20 }, { wch: 16 }, { wch: 18 }, { wch: 16 }, { wch: 26 }, { wch: 14 }];
         XLSX.utils.book_append_sheet(wb, ws, "Data_Guru");
         XLSX.writeFile(wb, "Template_Import_Guru_SDN_Gedongboyountung.xlsx");
-        showToast('Template Excel Guru (.xlsx) berhasil diunduh!');
-        return;
+        showToast('Template Excel Guru berhasil diunduh!');
       }
-      const htmlExcel = `
-        <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
-        <head><meta charset="utf-8" /></head>
-        <body>
-          <table border="1">
-            <tr style="background:#1e3a8a;color:#ffffff;font-weight:bold;">
-              <th>Nama Lengkap &amp; Gelar</th>
-              <th>NIP</th>
-              <th>NUPTK</th>
-              <th>Jabatan</th>
-              <th>Penugasan Kelas</th>
-              <th>No HP / WA</th>
-              <th>Email</th>
-              <th>Password</th>
-            </tr>
-            <tr>
-              <td>ALFIAN FIRDAUS S.Pd</td>
-              <td style="mso-number-format:'\\@';">198809022023211005</td>
-              <td style="mso-number-format:'\\@';">3234766667110023</td>
-              <td>Guru Kelas</td>
-              <td>Kelas 5</td>
-              <td style="mso-number-format:'\\@';">081234567888</td>
-              <td>alfian@sdngedong.sch.id</td>
-              <td style="mso-number-format:'\\@';">${DEFAULT_USER_PASSWORD}</td>
-            </tr>
-          </table>
-        </body>
-        </html>
-      `;
-      const blob = new Blob([htmlExcel], { type: 'application/vnd.ms-excel;charset=utf-8;' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `Template_Import_Guru_SDN_Gedongboyountung.xls`;
-      a.click();
-      showToast('Template Excel Guru (.xls) berhasil diunduh!');
     };
 
     window.openImportTeacherModal = () => {
       state.teacherImportPreview = [];
       document.getElementById('modal-import-teacher')?.classList.remove('hidden');
-      const pasteEl = document.getElementById('tc-import-paste');
-      if (pasteEl) pasteEl.value = '';
       const infoEl = document.getElementById('tc-import-info');
       if (infoEl) infoEl.textContent = 'Terdeteksi: 0 guru siap diimpor.';
     };
@@ -3296,24 +3372,19 @@
     function buildParsedTeachersFromRows(rows) {
       const parsed = [];
       rows.forEach((cols, i) => {
-        const name = String(cols[0] || '').replace(/[<>]/g, '').trim();
-        const nip = String(cols[1] || '').replace(/['"\s<>]/g, '').trim();
+        const name = String(cols[0] || '').trim();
+        const nip = String(cols[1] || '').replace(/['"\s]/g, '').trim();
         if (!name || !nip || name.toLowerCase().includes('nama lengkap') || nip.toLowerCase() === 'nip') return;
-        if (/[{};=]/.test(name) || !/^[a-zA-Z0-9._-]+$/.test(nip)) return;
-        let classAssignment = String(cols[4] || 'Semua Kelas').trim();
-        const numMatch = classAssignment.match(/([1-6])/);
-        if (numMatch) classAssignment = `Kelas ${numMatch[1]}`;
-        const rawPass = String(cols[7] || '').replace(/['"\s<>]/g, '').trim();
         parsed.push({
           id: `T_IMP_${Date.now()}_${i}`,
           name,
           nip,
-          nuptk: String(cols[2] || '').replace(/['"\s<>]/g, '').trim(),
+          nuptk: String(cols[2] || '').trim(),
           role: String(cols[3] || 'Guru Kelas').trim(),
-          classAssignment,
-          phone: String(cols[5] || '').replace(/['"\s<>]/g, '').trim(),
+          classAssignment: String(cols[4] || 'Semua Kelas').trim(),
+          phone: String(cols[5] || '').trim(),
           email: String(cols[6] || '').trim(),
-          password: rawPass || DEFAULT_USER_PASSWORD,
+          password: String(cols[7] || '').trim() || DEFAULT_USER_PASSWORD,
           deviceId: ''
         });
       });
@@ -3327,20 +3398,15 @@
         const parsed = buildParsedTeachersFromRows(rows);
         state.teacherImportPreview = parsed;
         const infoEl = document.getElementById('tc-import-info');
-        if (infoEl) infoEl.textContent = `Terdeteksi: ${parsed.length} guru valid siap diimpor sekaligus.`;
-        const pasteEl = document.getElementById('tc-import-paste');
-        if (pasteEl) {
-          pasteEl.value = parsed.map(p => `${p.name}\t${p.nip}\t${p.nuptk}\t${p.role}\t${p.classAssignment}\t${p.phone}\t${p.email}`).join('\n');
-        }
+        if (infoEl) infoEl.textContent = `Terdeteksi: ${parsed.length} guru siap diimpor.`;
       });
     };
 
     window.parseTeacherImportInput = (rawText) => {
-      const rows = parseSpreadsheetText(rawText);
-      const parsed = buildParsedTeachersFromRows(rows);
+      const parsed = buildParsedTeachersFromRows(parseSpreadsheetText(rawText));
       state.teacherImportPreview = parsed;
       const infoEl = document.getElementById('tc-import-info');
-      if (infoEl) infoEl.textContent = `Terdeteksi: ${parsed.length} guru valid siap diimpor sekaligus.`;
+      if (infoEl) infoEl.textContent = `Terdeteksi: ${parsed.length} guru siap diimpor.`;
     };
 
     window.confirmTeacherImport = async () => {
@@ -3355,402 +3421,279 @@
         }
       }
       if (!IS_PREVIEW && supabase && toInsert.length > 0) {
-        await supabase.from('teachers').upsert(toInsert);
+        const { error } = await supabase.from('teachers').upsert(toInsert);
+        if (error) return showToast(`Gagal menyimpan ke Supabase: ${error.message}`, 'error');
       }
       saveLocalCache();
       state.teacherImportPreview = [];
       document.getElementById('modal-import-teacher')?.classList.add('hidden');
-      showToast(`Berhasil mengimpor ${toInsert.length} guru baru sekaligus!`);
+      showToast(`Berhasil mengimpor ${toInsert.length} guru baru!`);
+      renderApp();
+    };
+
+    window.exportTeachersExcel = () => {
+      let rows = `<tr style="background:#1e3a8a;color:#fff;font-weight:bold;"><th>No</th><th>Nama Guru</th><th>NIP</th><th>NUPTK</th><th>Jabatan</th><th>Tugas Rombel</th><th>No HP</th><th>Password</th></tr>`;
+      state.teachers.forEach((t, i) => {
+        rows += `<tr><td>${i+1}</td><td>${escapeHtml(t.name)}</td><td style="mso-number-format:'\\@';">${escapeHtml(t.nip || '-')}</td><td style="mso-number-format:'\\@';">${escapeHtml(t.nuptk || '-')}</td><td>${escapeHtml(t.role)}</td><td>${escapeHtml(t.classAssignment)}</td><td style="mso-number-format:'\\@';">${escapeHtml(t.phone || '-')}</td><td style="mso-number-format:'\\@';">${escapeHtml(t.password || DEFAULT_USER_PASSWORD)}</td></tr>`;
+      });
+      const blob = new Blob([`<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table border="1">${rows}</table></body></html>`], { type: 'application/vnd.ms-excel' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Data_Guru_SDN_Gedongboyountung.xls`;
+      a.click();
+      showToast('Data guru berhasil diekspor ke Excel!');
+    };
+
+    window.updateClassTeacher = async (className, teacherName) => {
+      const level = className.replace(/\D/g, '') || '1';
+      const item = { id: className, name: className, level, teacher: teacherName };
+      const idx = state.classesList.findIndex(c => c.id === className);
+      if (idx >= 0) state.classesList[idx] = item;
+      else state.classesList.push(item);
+      saveLocalCache();
+
+      if (!IS_PREVIEW && supabase) {
+        try {
+          await supabase.from('classes').upsert(item);
+        } catch {}
+      }
+      showToast(`Wali ${className} berhasil diperbarui!`);
       renderApp();
     };
 
     function renderClassesView() {
-      const isAdmin = state.currentUser.role === 'Admin';
-      const teacherOptions = state.teachers.length === 0
-        ? `<option value="">-- Belum Ada Data Guru --</option>`
-        : state.teachers.map(t => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.name)} (${escapeHtml(t.role)})</option>`).join('');
-
-      const cards = state.classesList.length === 0
-        ? `<div class="col-span-full text-center py-6 text-xs text-slate-400 font-bold">Belum ada data rombel. Klik "+ Tambah / Atur Rombel" di atas.</div>`
-        : state.classesList.map(c => {
-            const cnt = state.students.filter(s => s.classId === c.id).length;
-            const dropdownHtml = isAdmin ? `
-              <div class="pt-2 border-t border-slate-200/80 space-y-1">
-                <label class="text-[11px] font-bold text-slate-500 block">Pilih Guru Wali Kelas:</label>
-                <select onchange="window.quickUpdateClassTeacher('${escapeJsStr(c.id)}', this.value)" class="w-full p-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 cursor-pointer">
-                  <option value="${escapeHtml(c.teacher || '')}">${escapeHtml(c.teacher || '-- Pilih Guru Wali --')}</option>
-                  ${state.teachers.filter(t => t.name !== c.teacher).map(t => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.name)}</option>`).join('')}
+      const isAdmin = state.currentUser?.role === 'Admin';
+      const cards = ALL_CLASS_NAMES.map(clsName => {
+        const count = state.students.filter(s => s.classId === clsName).length;
+        const clsObj = state.classesList.find(c => c.id === clsName);
+        const currentTeacher = clsObj?.teacher || (state.teachers.find(t => t.classAssignment === clsName)?.name || '');
+        return `
+          <div class="glass-surface p-4 rounded-2xl space-y-3 shadow-2xs">
+            <div class="flex items-center justify-between">
+              <div class="font-black text-sm text-slate-900">${clsName}</div>
+              <span class="px-2.5 py-1 rounded-xl bg-purple-100 text-purple-800 font-bold text-xs">${count} Murid</span>
+            </div>
+            <div class="space-y-1 text-xs">
+              <label class="text-[11px] font-bold text-slate-500 block">Wali Kelas:</label>
+              ${isAdmin ? `
+                <select onchange="window.updateClassTeacher('${clsName}', this.value)" class="w-full p-2 border rounded-xl font-bold bg-white text-slate-800">
+                  <option value="">-- Pilih Wali Kelas --</option>
+                  ${state.teachers.map(t => `<option value="${escapeHtml(t.name)}" ${currentTeacher === t.name ? 'selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}
                 </select>
-              </div>
-            ` : `<div class="text-xs text-slate-600 pt-2 border-t">Wali Kelas: <b class="text-slate-900">${escapeHtml(c.teacher || '-')}</b></div>`;
-
-            return `
-              <div class="p-4 border rounded-2xl bg-slate-50/70 space-y-3 shadow-2xs">
-                <div class="flex justify-between items-center">
-                  <span class="font-black text-base text-slate-800">${escapeHtml(c.name)}</span>
-                  <span class="px-2.5 py-0.5 bg-blue-100 text-blue-800 rounded-full text-xs font-bold">${cnt} Siswa</span>
-                </div>
-                ${dropdownHtml}
-              </div>
-            `;
-          }).join('');
+              ` : `<div class="p-2 rounded-xl bg-slate-50 font-bold text-slate-800">${escapeHtml(currentTeacher || '-')}</div>`}
+            </div>
+          </div>
+        `;
+      }).join('');
 
       return `
-        <div class="glass-surface p-6 rounded-3xl space-y-4">
-          <div class="flex flex-wrap justify-between items-center gap-2">
-            <div>
-              <h3 class="font-black text-sm">Data Rombongan Belajar (Rombel) & Wali Kelas</h3>
-              <p class="text-xs text-slate-500">Pilih langsung Guru Wali Kelas melalui menu dropdown pada masing-masing kartu rombel.</p>
-            </div>
-            ${isAdmin ? `<button type="button" onclick="document.getElementById('modal-add-class').classList.remove('hidden')" class="px-3 py-2 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">+ Tambah / Atur Rombel</button>` : ''}
+        <div class="space-y-4">
+          <div class="glass-surface p-4 rounded-2xl flex items-center justify-between">
+            <h3 class="font-black text-sm text-slate-900">🏫 Manajemen Rombongan Belajar (Kelas 1 – 6)</h3>
+            <span class="text-xs font-bold text-purple-700">Total: ${state.students.length} Murid</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">${cards}</div>
-
-          <div id="modal-add-class" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-            <div class="bg-white max-w-md w-full rounded-3xl p-6 space-y-4">
-              <h3 class="font-black text-base">Tambah / Atur Rombel & Wali Kelas</h3>
-              <form onsubmit="window.saveClass(event)" class="space-y-3 text-xs">
-                <div>
-                  <label class="font-bold block mb-1">Pilih Kelas (Rombel)</label>
-                  <select id="cl-name" class="w-full p-2.5 border rounded-xl font-bold">
-                    ${ALL_CLASS_NAMES.map(c => `<option value="${c}">${c}</option>`).join('')}
-                  </select>
-                </div>
-                <div>
-                  <label class="font-bold block mb-1">Pilih Guru Wali Kelas (Dropdown)</label>
-                  <select id="cl-teacher" required class="w-full p-2.5 border rounded-xl font-bold">
-                    ${teacherOptions}
-                  </select>
-                </div>
-                <div class="flex justify-end gap-2 pt-2">
-                  <button type="button" onclick="document.getElementById('modal-add-class').classList.add('hidden')" class="px-4 py-2 border rounded-xl font-bold cursor-pointer">Batal</button>
-                  <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-xl font-bold cursor-pointer">Simpan</button>
-                </div>
-              </form>
-            </div>
-          </div>
         </div>
       `;
     }
 
-    window.quickUpdateClassTeacher = async (classId, teacherName) => {
-      if (!teacherName) return;
-      const existing = state.classesList.find(c => c.id === classId) || { id: classId, name: classId, level: classId.replace('Kelas ', '') };
-      const updated = { ...existing, teacher: teacherName };
-      const idx = state.classesList.findIndex(c => c.id === classId);
-      if (idx >= 0) state.classesList[idx] = updated; else state.classesList.push(updated);
-      saveLocalCache();
+    window.handleLogout = async () => {
+      if (state.isCameraScanning) await window.stopCameraScanner();
+      if (typeof window.closeTeacherFaceModal === 'function') window.closeTeacherFaceModal();
+      if (journalLivePollTimer) { clearInterval(journalLivePollTimer); journalLivePollTimer = null; }
       if (!IS_PREVIEW && supabase) {
-        await supabase.from('classes').upsert(updated);
+        try { await supabase.auth.signOut(); } catch {}
       }
-      showToast(`Wali ${classId} diperbarui menjadi ${teacherName}!`);
+      state.currentUser = null;
+      state.activeTab = 'dashboard';
+      state.isMobileMoreOpen = false;
       renderApp();
     };
 
-    window.saveClass = async (e) => {
-      e.preventDefault();
-      const name = document.getElementById('cl-name').value;
-      const teacher = document.getElementById('cl-teacher').value.trim();
-      const item = { id: name, name, level: name.replace('Kelas ', ''), teacher };
-      const idx = state.classesList.findIndex(c => c.id === name);
-      if (idx >= 0) state.classesList[idx] = item; else state.classesList.push(item);
-      saveLocalCache();
-      if (!IS_PREVIEW && supabase) {
-        await supabase.from('classes').upsert(item);
+    window.updateAttDate = (val) => {
+      if (val) {
+        state.selectedAttDate = val;
+        renderApp();
       }
-      document.getElementById('modal-add-class')?.classList.add('hidden');
-      showToast(`Rombel ${name} (Wali: ${teacher}) berhasil disimpan!`);
+    };
+
+    window.shiftAttDate = (deltaDays) => {
+      const base = state.selectedAttDate || state.todayStr;
+      const parts = base.split('-').map(Number);
+      if (parts.length !== 3) return;
+      const dt = new Date(parts[0], parts[1] - 1, parts[2] + deltaDays);
+      const nextStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      state.selectedAttDate = nextStr;
       renderApp();
     };
 
-    window.saveAttendanceSettings = async (e) => {
-      if (e) e.preventDefault();
-      const startTime = document.getElementById('att-set-start')?.value || '06:00';
-      const lateThreshold = document.getElementById('att-set-late')?.value || '07:00';
-      const endTime = document.getElementById('att-set-end')?.value || '13:00';
-      const autoAlpaEnabled = document.getElementById('att-set-auto-alpa')?.checked ?? true;
+    window.resetAttDateToday = () => {
+      state.selectedAttDate = state.todayStr;
+      renderApp();
+    };
 
-      const updated = {
-        ...state.attendanceSettings,
-        startTime,
-        lateThreshold,
-        endTime,
-        autoAlpaEnabled
+    window.setDateHolidayManual = async (dateStr, isHoliday, name = 'Libur Sekolah') => {
+      state.customHolidays = {
+        ...(state.customHolidays || {}),
+        [dateStr]: { isHoliday, name }
       };
-      state.attendanceSettings = updated;
-      saveLocalCache();
-
-      if (!IS_PREVIEW && supabase) {
-        try {
-          await supabase.from('settings').upsert({ id: 'attendance_config', data: updated, updated_at: new Date().toISOString() });
-        } catch (err) {}
-      }
-
-      await window.checkAndRunAutoAlpa(false);
-      showToast(`Pengaturan jam presensi disimpan (Masuk: ${startTime}, Telat: >${lateThreshold}, Pulang: ${endTime})!`);
-      renderApp();
-    };
-
-    window.checkAndRunAutoAlpa = async (silent = true) => {
-      const cfg = state.attendanceSettings || { startTime: '06:00', lateThreshold: '07:00', endTime: '13:00', autoAlpaEnabled: true };
-      if (!cfg.autoAlpaEnabled) return 0;
-
-      const todayHol = window.getHolidayInfo(state.todayStr);
-      if (todayHol) {
-        if (!silent) showToast(`Hari ini (${state.todayStr}) adalah ${todayHol.name} (Kode: L). Siswa otomatis dianggap Libur.`);
-        return 0;
-      }
-
-      const nowTime = new Date().toTimeString().substring(0, 5);
-      if (nowTime <= cfg.endTime) {
-        if (!silent) showToast(`Belum melewati jam pulang (${cfg.endTime}). Auto-Alpa aktif setelah pukul ${cfg.endTime}.`, 'error');
-        return 0;
-      }
-
-      const toUpsert = [];
-      for (const st of state.students) {
-        const existingRec = state.attendanceRecords.find(r => r.studentId === st.id && r.date === state.todayStr);
-        if (!existingRec) {
-          const recordId = `att_${state.todayStr}_${st.id}`;
-          const newRec = {
-            id: recordId,
-            studentId: st.id,
-            studentName: st.name,
-            nisn: st.nisn,
-            classId: st.classId,
-            date: state.todayStr,
-            status: 'Alpa',
-            time: cfg.endTime,
-            method: 'Otomatis (> Jam Pulang)'
-          };
-          state.attendanceRecords.push(newRec);
-          toUpsert.push(mapAttendanceToDb(newRec));
-        }
-      }
-
-      if (toUpsert.length > 0) {
-        saveLocalCache();
-        if (!IS_PREVIEW && supabase) {
-          try { await supabase.from('attendance').upsert(toUpsert); } catch {}
-        }
-        if (!silent) {
-          showToast(`${toUpsert.length} siswa yang belum presensi otomatis ditandai Alpa.`);
-          renderApp();
-        }
-      }
-      return toUpsert.length;
-    };
-
-    window.forceRunAutoAlpaNow = async () => {
-      const cfg = state.attendanceSettings || { startTime: '06:00', lateThreshold: '07:00', endTime: '13:00', autoAlpaEnabled: true };
-      const nowTime = new Date().toTimeString().substring(0, 5);
-      const activeDate = state.selectedAttDate || state.todayStr;
-
-      const holInfo = window.getHolidayInfo(activeDate);
-      if (holInfo) {
-        return showToast(`Tanggal ${activeDate} adalah Hari Libur (${holInfo.name} - Kode L). Tidak dapat menandai Alpa otomatis pada hari libur!`, 'error');
-      }
-
-      const effClass = state.filterAttClass;
-      const targetStudents = state.students.filter(s => effClass === 'Semua' || s.classId === effClass);
-
-      const toUpsert = [];
-      for (const st of targetStudents) {
-        const existingRec = state.attendanceRecords.find(r => r.studentId === st.id && r.date === activeDate);
-        if (!existingRec) {
-          const recordId = `att_${activeDate}_${st.id}`;
-          const newRec = {
-            id: recordId,
-            studentId: st.id,
-            studentName: st.name,
-            nisn: st.nisn,
-            classId: st.classId,
-            date: activeDate,
-            status: 'Alpa',
-            time: activeDate === state.todayStr ? nowTime : cfg.endTime,
-            method: 'Otomatis Alpa'
-          };
-          state.attendanceRecords.push(newRec);
-          toUpsert.push(mapAttendanceToDb(newRec));
-        }
-      }
-
-      if (toUpsert.length === 0) {
-        showToast(`Seluruh siswa pada tanggal ${activeDate} sudah memiliki status presensi.`);
-      } else {
-        saveLocalCache();
-        if (!IS_PREVIEW && supabase) {
-          try { await supabase.from('attendance').upsert(toUpsert); } catch {}
-        }
-        showToast(`Berhasil! ${toUpsert.length} siswa tanpa keterangan pada ${activeDate} otomatis ditandai Alpa.`);
-        renderApp();
-      }
-    };
-
-    window.setDateHolidayManual = async (dateStr, isHoliday = true, customName = '') => {
-      const targetDate = dateStr || state.selectedAttDate || state.todayStr;
-      if (!state.customHolidays) state.customHolidays = {};
-
-      if (isHoliday) {
-        const desc = customName || 'Libur Sekolah / Cuti Bersama';
-        state.customHolidays[targetDate] = { isHoliday: true, name: desc };
-        const toRemoveIds = [];
-        state.attendanceRecords = state.attendanceRecords.filter(r => {
-          if (r.date === targetDate && (r.status === 'Alpa' || r.status === 'Libur')) {
-            toRemoveIds.push(r.id);
-            return false;
-          }
-          return true;
-        });
-        if (!IS_PREVIEW && supabase && toRemoveIds.length > 0) {
-          try { await supabase.from('attendance').delete().in('id', toRemoveIds); } catch {}
-        }
-        showToast(`Tanggal ${targetDate} ditetapkan sebagai Hari Libur (Kode: L — ${desc}).`);
-      } else {
-        state.customHolidays[targetDate] = { isHoliday: false, name: 'Hari Efektif Masuk' };
-        state.attendanceRecords = state.attendanceRecords.filter(r => !(r.date === targetDate && r.status === 'Libur'));
-        showToast(`Tanggal ${targetDate} dijadikan Hari Efektif Masuk Sekolah.`);
-      }
-
       saveLocalCache();
       if (!IS_PREVIEW && supabase) {
         try {
-          await supabase.from('settings').upsert({ id: 'holiday_calendar', data: { dates: state.customHolidays }, updated_at: new Date().toISOString() });
+          await supabase.from('settings').upsert({
+            id: 'holiday_calendar',
+            data: { dates: state.customHolidays },
+            updated_at: new Date().toISOString()
+          });
         } catch {}
       }
+      showToast(isHoliday ? `Tanggal ${dateStr} ditandai Libur (L)` : `Tanggal ${dateStr} dijadikan Hari Masuk`);
       renderApp();
-    };
-
-    window.saveCustomHolidayRange = async (e) => {
-      e.preventDefault();
-      const startStr = document.getElementById('hol-start-date')?.value;
-      const endStr = document.getElementById('hol-end-date')?.value || startStr;
-      const desc = document.getElementById('hol-desc')?.value?.trim() || 'Libur Sekolah / Tanggal Merah';
-      if (!startStr) return showToast('Pilih tanggal mulai libur!', 'error');
-
-      const sParts = startStr.split('-').map(Number);
-      const eParts = endStr.split('-').map(Number);
-      let cur = new Date(sParts[0], sParts[1] - 1, sParts[2]);
-      const endDt = new Date(eParts[0], eParts[1] - 1, eParts[2]);
-
-      if (cur > endDt) return showToast('Tanggal selesai tidak boleh sebelum tanggal mulai!', 'error');
-
-      if (!state.customHolidays) state.customHolidays = {};
-      let countDays = 0;
-      const keysToCleanAlpa = [];
-      while (cur <= endDt && countDays < 120) {
-        const y = cur.getFullYear();
-        const m = String(cur.getMonth() + 1).padStart(2, '0');
-        const d = String(cur.getDate()).padStart(2, '0');
-        const key = `${y}-${m}-${d}`;
-        state.customHolidays[key] = { isHoliday: true, name: desc };
-        keysToCleanAlpa.push(key);
-        state.attendanceRecords = state.attendanceRecords.filter(r => !(r.date === key && r.status === 'Alpa'));
-        cur.setDate(cur.getDate() + 1);
-        countDays++;
-      }
-
-      saveLocalCache();
-      if (!IS_PREVIEW && supabase) {
-        try {
-          if (keysToCleanAlpa.length > 0) {
-            await supabase.from('attendance').delete().in('date', keysToCleanAlpa).eq('status', 'Alpa');
-          }
-          await supabase.from('settings').upsert({ id: 'holiday_calendar', data: { dates: state.customHolidays }, updated_at: new Date().toISOString() });
-        } catch {}
-      }
-
-      document.getElementById('modal-holiday-manager')?.classList.add('hidden');
-      showToast(`Berhasil menambahkan ${countDays} hari libur (${desc} - Kode L)!`);
-      renderApp();
-    };
-
-    window.removeCustomHolidayDate = async (dateKey) => {
-      if (state.customHolidays && state.customHolidays[dateKey]) {
-        delete state.customHolidays[dateKey];
-        saveLocalCache();
-        if (!IS_PREVIEW && supabase) {
-          try {
-            await supabase.from('settings').upsert({ id: 'holiday_calendar', data: { dates: state.customHolidays }, updated_at: new Date().toISOString() });
-          } catch {}
-        }
-        showToast(`Pengaturan manual tanggal ${dateKey} dihapus.`);
-        renderApp();
-      }
     };
 
     window.openHolidayManagerModal = () => {
       document.getElementById('modal-holiday-manager')?.classList.remove('hidden');
     };
 
-    window.updateAttDate = (val) => { if (val) { state.selectedAttDate = val; renderApp(); } };
+    window.saveCustomHolidayRange = async (e) => {
+      e.preventDefault();
+      const startStr = document.getElementById('hol-start-date')?.value;
+      const endStr = document.getElementById('hol-end-date')?.value || startStr;
+      const desc = (document.getElementById('hol-desc')?.value || 'Libur Sekolah').trim();
+      if (!startStr) return;
 
-    window.shiftAttDate = (daysOffset) => {
-      const baseStr = state.selectedAttDate || state.todayStr;
-      const parts = baseStr.split('-').map(Number);
-      const dt = new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
-      dt.setDate(dt.getDate() + daysOffset);
-      state.selectedAttDate = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      const sParts = startStr.split('-').map(Number);
+      const eParts = endStr.split('-').map(Number);
+      const startDt = new Date(sParts[0], sParts[1] - 1, sParts[2]);
+      const endDt = new Date(eParts[0], eParts[1] - 1, eParts[2]);
+      const nextCustom = { ...(state.customHolidays || {}) };
+
+      for (let d = new Date(startDt); d <= endDt; d.setDate(d.getDate() + 1)) {
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        nextCustom[key] = { isHoliday: true, name: desc };
+      }
+
+      state.customHolidays = nextCustom;
+      saveLocalCache();
+      if (!IS_PREVIEW && supabase) {
+        try {
+          await supabase.from('settings').upsert({
+            id: 'holiday_calendar',
+            data: { dates: state.customHolidays },
+            updated_at: new Date().toISOString()
+          });
+        } catch {}
+      }
+      showToast('Rentang hari libur berhasil disimpan!');
       renderApp();
     };
 
-    window.resetAttDateToday = () => {
-      state.todayStr = getLocalTodayStr();
-      state.selectedAttDate = state.todayStr;
+    window.removeCustomHolidayDate = async (dateKey) => {
+      const nextCustom = { ...(state.customHolidays || {}) };
+      delete nextCustom[dateKey];
+      state.customHolidays = nextCustom;
+      saveLocalCache();
+      if (!IS_PREVIEW && supabase) {
+        try {
+          await supabase.from('settings').upsert({
+            id: 'holiday_calendar',
+            data: { dates: state.customHolidays },
+            updated_at: new Date().toISOString()
+          });
+        } catch {}
+      }
+      showToast(`Pengaturan libur ${dateKey} dihapus.`);
+      renderApp();
+    };
+
+    window.saveAttendanceSettings = async (e) => {
+      e.preventDefault();
+      const startTime = document.getElementById('att-set-start')?.value || '06:00';
+      const lateThreshold = document.getElementById('att-set-late')?.value || '07:00';
+      const endTime = document.getElementById('att-set-end')?.value || '13:00';
+      const autoAlpaEnabled = document.getElementById('att-set-auto-alpa')?.checked ?? true;
+
+      state.attendanceSettings = {
+        ...state.attendanceSettings,
+        startTime,
+        lateThreshold,
+        endTime,
+        autoAlpaEnabled
+      };
+      saveLocalCache();
+      if (!IS_PREVIEW && supabase) {
+        try {
+          await supabase.from('settings').upsert({
+            id: 'attendance_config',
+            data: state.attendanceSettings,
+            updated_at: new Date().toISOString()
+          });
+        } catch {}
+      }
+      showToast(`Pengaturan jam presensi siswa disimpan (${startTime} – ${lateThreshold}, pulang ${endTime})!`);
+      renderApp();
+    };
+
+    window.checkAndRunAutoAlpa = async (silent = false) => {
+      const cfg = state.attendanceSettings || { endTime: '13:00', autoAlpaEnabled: true };
+      const activeDate = state.selectedAttDate || state.todayStr;
+      const nowTime = new Date().toTimeString().substring(0, 5);
+      if (silent && (!cfg.autoAlpaEnabled || activeDate !== state.todayStr || nowTime <= cfg.endTime)) return 0;
+      if (window.getHolidayInfo(activeDate)) return 0;
+
+      const toUpsert = [];
+      for (const st of state.students) {
+        const exists = state.attendanceRecords.find(r => (String(r.studentId) === String(st.id) || (st.nisn && String(r.nisn) === String(st.nisn))) && r.date === activeDate);
+        if (!exists) {
+          const rec = {
+            id: `att_${activeDate}_${st.id}`,
+            studentId: st.id,
+            studentName: st.name,
+            nisn: st.nisn,
+            classId: st.classId,
+            date: activeDate,
+            status: 'Alpa',
+            time: nowTime,
+            method: 'Auto Alpa'
+          };
+          state.attendanceRecords.push(rec);
+          toUpsert.push(mapAttendanceToDb(rec));
+        }
+      }
+      if (toUpsert.length > 0) {
+        saveLocalCache();
+        if (!IS_PREVIEW && supabase) {
+          try { await supabase.from('attendance').upsert(toUpsert); } catch {}
+        }
+      }
+      return toUpsert.length;
+    };
+
+    window.forceRunAutoAlpaNow = async () => {
+      const count = await window.checkAndRunAutoAlpa(false);
+      showToast(count > 0 ? `${count} siswa yang belum absen ditandai Alpa!` : 'Semua siswa sudah memiliki status kehadiran.');
       renderApp();
     };
 
     function renderAttendanceView() {
-      const cfg = state.attendanceSettings || { startTime: '06:00', lateThreshold: '07:00', endTime: '13:00', autoAlpaEnabled: true };
-      const nowTime = new Date().toTimeString().substring(0, 5);
+      const effClass = state.filterAttClass || 'Semua';
       const activeDate = state.selectedAttDate || state.todayStr;
       const isToday = activeDate === state.todayStr;
       const holidayInfo = window.getHolidayInfo(activeDate);
+      const cfg = state.attendanceSettings || { startTime: '06:00', lateThreshold: '07:00', endTime: '13:00', autoAlpaEnabled: true };
+      const nowTime = new Date().toTimeString().substring(0, 5);
 
-      if (isToday && !holidayInfo && cfg.autoAlpaEnabled && nowTime > cfg.endTime) {
-        const autoRows = [];
-        state.students.forEach(st => {
-          const hasRec = state.attendanceRecords.some(r => r.studentId === st.id && r.date === state.todayStr);
-          if (!hasRec) {
-            const recordId = `att_${state.todayStr}_${st.id}`;
-            const newRec = {
-              id: recordId,
-              studentId: st.id,
-              studentName: st.name,
-              nisn: st.nisn,
-              classId: st.classId,
-              date: state.todayStr,
-              status: 'Alpa',
-              time: cfg.endTime,
-              method: 'Otomatis (> Jam Pulang)'
-            };
-            state.attendanceRecords.push(newRec);
-            autoRows.push(mapAttendanceToDb(newRec));
-          }
-        });
-        if (autoRows.length > 0) {
-          saveLocalCache();
-          if (!IS_PREVIEW && supabase) supabase.from('attendance').upsert(autoRows).then(() => {});
-        }
-      }
-
-      const effClass = state.filterAttClass;
       const visStudents = state.students.filter(s => effClass === 'Semua' || s.classId === effClass);
 
-      let currentPeriodBadge = '';
-      if (holidayInfo) {
-        currentPeriodBadge = `<span class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 border border-rose-300 font-bold text-[11px]">🏖️ HARI LIBUR (Kode: L) — ${escapeHtml(holidayInfo.name)}</span>`;
-      } else if (!isToday) {
-        currentPeriodBadge = `<span class="px-2.5 py-1 rounded-lg bg-purple-100 text-purple-800 border border-purple-300 font-bold text-[11px]">📅 Mode Edit Tanggal: ${activeDate}</span>`;
-      } else if (nowTime < cfg.startTime) {
-        currentPeriodBadge = `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold text-[11px]">⏳ Belum Masuk (${nowTime})</span>`;
-      } else if (nowTime <= cfg.lateThreshold) {
-        currentPeriodBadge = `<span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-bold text-[11px]">🟢 Jam Masuk Tepat Waktu (${nowTime})</span>`;
-      } else if (nowTime <= cfg.endTime) {
-        currentPeriodBadge = `<span class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-bold text-[11px]">🟡 Lewat Batas Masuk -> Otomatis Terlambat (${nowTime})</span>`;
-      } else {
-        currentPeriodBadge = `<span class="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-800 font-bold text-[11px]">🔴 Lewat Jam Pulang -> Otomatis Alpa (${nowTime})</span>`;
-      }
+      const currentPeriodBadge = holidayInfo
+        ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">🏖️ Hari Libur (L)</span>`
+        : !isToday
+          ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800">📅 Arsip Tanggal ${activeDate}</span>`
+          : nowTime > cfg.endTime
+            ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">🔴 Lewat Jam Pulang (${cfg.endTime})</span>`
+            : nowTime > cfg.lateThreshold
+              ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">⏰ Jam Terlambat (&gt; ${cfg.lateThreshold})</span>`
+              : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">🟢 Jam Tepat Waktu (${cfg.startTime}–${cfg.lateThreshold})</span>`;
 
       const rows = visStudents.length === 0
         ? `<tr><td colspan="7" class="p-6 text-center text-slate-400 font-bold">Belum ada murid pada filter kelas ini.</td></tr>`
@@ -3764,24 +3707,19 @@
               effectiveStatus === 'Izin' ? 'bg-indigo-100 text-indigo-800' :
               effectiveStatus === 'Libur' ? 'bg-rose-100 text-rose-700 border border-rose-300' :
               effectiveStatus === 'Alpa' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600';
-
             const statusDisplayLabel = effectiveStatus === 'Libur' ? 'Libur (L)' : effectiveStatus;
-            const subMethodText = rec?.method || (holidayInfo ? holidayInfo.name : '');
             const safeNisnJs = escapeJsStr(st.nisn);
 
             return `
               <tr class="border-b border-slate-100 hover:bg-slate-50">
                 <td class="p-3">${idx + 1}</td>
                 <td class="p-3 font-bold text-slate-900">${escapeHtml(st.name)}</td>
-                <td class="p-3 font-bold text-blue-700">${escapeHtml(st.classId)}</td>
-                <td class="p-3 font-mono">${escapeHtml(st.nisn)}</td>
-                <td class="p-3">
-                  <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${badgeColor}">${statusDisplayLabel}</span>
-                  ${subMethodText ? `<span class="block text-[9px] text-slate-400 mt-0.5">${escapeHtml(subMethodText)}</span>` : ''}
-                </td>
+                <td class="p-3">${escapeHtml(st.classId)}</td>
+                <td class="p-3 font-mono text-purple-700">${escapeHtml(st.nisn)}</td>
+                <td class="p-3"><span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${badgeColor}">${statusDisplayLabel}</span></td>
                 <td class="p-3 font-mono">${rec?.time || (effectiveStatus === 'Libur' ? 'LIBUR' : '-')}</td>
                 <td class="p-3 text-center">
-                  <div class="flex justify-center gap-1">
+                  <div class="inline-flex gap-1">
                     ${[
                       { label: 'Hadir', code: 'H' },
                       { label: 'Terlambat', code: 'T' },
@@ -3790,11 +3728,55 @@
                       { label: 'Alpa', code: 'A' },
                       { label: 'Libur', code: 'L' }
                     ].map(opt => `
-                      <button type="button" onclick="window.recordAttendance('${safeNisnJs}', '${opt.label}', 'Klik Manual', true)" title="Set ${opt.label} (${opt.code})" class="px-2.5 py-1 rounded-lg text-[10px] font-bold border cursor-pointer ${effectiveStatus === opt.label ? (opt.code === 'L' ? 'bg-rose-600 text-white border-rose-600' : 'bg-slate-900 text-white border-slate-900') : 'bg-white hover:bg-slate-100 text-slate-700'}">${opt.code}</button>
+                      <button type="button" onclick="window.recordAttendance('${safeNisnJs}', '${opt.label}', 'Klik Manual', true)" class="w-7 h-7 rounded-lg text-[11px] font-extrabold border cursor-pointer transition-all ${effectiveStatus === opt.label ? (opt.code === 'L' ? 'bg-rose-600 text-white border-rose-600' : 'bg-purple-700 text-white border-purple-700') : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">${opt.code}</button>
                     `).join('')}
                   </div>
                 </td>
               </tr>
+            `;
+          }).join('');
+
+      const mobileAttCards = visStudents.length === 0
+        ? `<div class="p-6 text-center text-xs text-slate-400 font-bold glass-surface rounded-2xl">Belum ada murid pada filter kelas ini.</div>`
+        : visStudents.map((st, idx) => {
+            const rec = state.attendanceRecords.find(r => r.studentId === st.id && r.date === activeDate);
+            const effectiveStatus = rec?.status || (holidayInfo ? 'Libur' : 'Belum Presensi');
+            const badgeColor =
+              effectiveStatus === 'Hadir' ? 'bg-emerald-100 text-emerald-800' :
+              effectiveStatus === 'Terlambat' ? 'bg-amber-100 text-amber-800' :
+              effectiveStatus === 'Sakit' ? 'bg-blue-100 text-blue-800' :
+              effectiveStatus === 'Izin' ? 'bg-indigo-100 text-indigo-800' :
+              effectiveStatus === 'Libur' ? 'bg-rose-100 text-rose-700 border border-rose-300' :
+              effectiveStatus === 'Alpa' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-600';
+            const statusDisplayLabel = effectiveStatus === 'Libur' ? 'Libur (L)' : effectiveStatus;
+            const safeNisnJs = escapeJsStr(st.nisn);
+
+            return `
+              <div class="glass-surface p-3.5 rounded-2xl shadow-2xs space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0 flex-1">
+                    <div class="font-extrabold text-xs text-slate-900 leading-snug">${idx + 1}. ${escapeHtml(st.name)}</div>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[10px]">
+                      <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-bold">${escapeHtml(st.classId)}</span>
+                      <span class="font-mono text-slate-500">${escapeHtml(st.nisn)}</span>
+                      <span class="font-mono text-slate-400">• ${rec?.time || (effectiveStatus === 'Libur' ? 'LIBUR' : '--:--')}</span>
+                    </div>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 ${badgeColor}">${statusDisplayLabel}</span>
+                </div>
+                <div class="grid grid-cols-6 gap-1.5 pt-1">
+                  ${[
+                    { label: 'Hadir', code: 'H' },
+                    { label: 'Terlambat', code: 'T' },
+                    { label: 'Sakit', code: 'S' },
+                    { label: 'Izin', code: 'I' },
+                    { label: 'Alpa', code: 'A' },
+                    { label: 'Libur', code: 'L' }
+                  ].map(opt => `
+                    <button type="button" onclick="window.recordAttendance('${safeNisnJs}', '${opt.label}', 'Klik Manual', true)" class="py-2 rounded-xl text-[11px] font-extrabold border cursor-pointer transition-all ${effectiveStatus === opt.label ? (opt.code === 'L' ? 'bg-rose-600 text-white border-rose-600 shadow-xs' : 'bg-purple-700 text-white border-purple-700 shadow-xs') : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">${opt.code}</button>
+                  `).join('')}
+                </div>
+              </div>
             `;
           }).join('');
 
@@ -3805,117 +3787,137 @@
         .sort((a, b) => a[0].localeCompare(b[0]));
 
       return `
-        <div class="space-y-4">
-          <div class="glass-surface p-6 rounded-3xl flex flex-col lg:flex-row items-center justify-between gap-4">
-            <div class="space-y-1 text-center lg:text-left">
-              <div class="flex flex-wrap items-center justify-center lg:justify-start gap-2">
-                <h3 class="font-black text-base">Presensi Harian Siswa (${escapeHtml(effClass)})</h3>
+        <div class="space-y-3.5 sm:space-y-4">
+          <div class="glass-surface p-4 sm:p-6 rounded-3xl flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 sm:gap-4">
+            <div class="space-y-1 text-left">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="font-black text-sm sm:text-base text-slate-900">Presensi Harian Siswa (${escapeHtml(effClass)})</h3>
                 ${currentPeriodBadge}
               </div>
-              <p class="text-xs text-slate-500">Pilih tanggal, filter kelas, atau klik tombol cepat <b>H / T / S / I / A / L (Libur)</b> untuk mengubah kehadiran.</p>
+              <p class="hidden sm:block text-xs text-slate-500">Pilih tanggal, filter kelas, atau klik tombol cepat <b>H / T / S / I / A / L (Libur)</b> untuk mengubah kehadiran.</p>
             </div>
-            <div class="flex flex-wrap items-center justify-center gap-2">
-              <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
-                <button type="button" onclick="window.shiftAttDate(-1)" title="Tanggal Sebelumnya" class="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-bold border border-slate-200 cursor-pointer shadow-2xs">◀ Tgl Sebelumnya</button>
-                <input type="date" value="${activeDate}" onchange="window.updateAttDate(this.value)" class="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-800 cursor-pointer" />
-                <button type="button" onclick="window.shiftAttDate(1)" title="Tanggal Berikutnya" class="px-2.5 py-1.5 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-bold border border-slate-200 cursor-pointer shadow-2xs">▶</button>
-                ${!isToday ? `<button type="button" onclick="window.resetAttDateToday()" class="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold cursor-pointer shadow-2xs">Hari Ini</button>` : ''}
-              </div>
 
-              <select onchange="window.updateAttClassFilter(this.value)" class="p-2.5 border rounded-xl text-xs font-bold bg-white">
-                <option value="Semua" ${effClass === 'Semua' ? 'selected' : ''}>Semua Kelas (${state.students.length})</option>
-                ${ALL_CLASS_NAMES.map(c => `<option value="${c}" ${effClass === c ? 'selected' : ''}>${c}</option>`).join('')}
-              </select>
-              <form onsubmit="window.handleQuickScan(event)" class="flex gap-2">
-                <input type="text" id="scan-nisn-input" placeholder="Ketik / Scan NISN..." class="p-2.5 border border-purple-200 rounded-xl text-xs font-mono font-bold w-44 focus:outline-none focus:border-purple-500 bg-white" />
-                <button type="submit" class="px-4 py-2.5 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">Catat Absen</button>
-              </form>
-              <button type="button" onclick="window.openCameraScannerModal()" class="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs cursor-pointer flex items-center gap-1.5">
-                📷 Scan Kamera
-              </button>
-            </div>
-          </div>
-
-          <div class="p-4 rounded-2xl border ${holidayInfo ? 'bg-rose-50 border-rose-200' : 'bg-amber-50/70 border-amber-200'} flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div class="flex items-center gap-2.5">
-              <span class="text-lg">${holidayInfo ? '🏖️' : '🗓️'}</span>
-              <div>
-                <div class="font-black ${holidayInfo ? 'text-rose-900' : 'text-amber-950'}">
-                  ${holidayInfo
-                    ? `Tanggal ${activeDate} adalah HARI LIBUR (Kode: L) — ${escapeHtml(holidayInfo.name)}`
-                    : `Kalender Hari Libur Otomatis & Manual (${activeDate} : Hari Efektif Sekolah)`}
+            <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
+              <div class="grid grid-cols-2 sm:flex items-center gap-2">
+                <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200">
+                  <button type="button" onclick="window.shiftAttDate(-1)" title="Tanggal Sebelumnya" class="px-2 py-1.5 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-bold border border-slate-200 cursor-pointer shadow-2xs">◀</button>
+                  <input type="date" value="${activeDate}" onchange="window.updateAttDate(this.value)" class="min-w-0 flex-1 px-1.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] sm:text-xs font-bold text-slate-800 cursor-pointer" />
+                  <button type="button" onclick="window.shiftAttDate(1)" title="Tanggal Berikutnya" class="px-2 py-1.5 bg-white hover:bg-slate-50 text-slate-700 rounded-lg text-xs font-bold border border-slate-200 cursor-pointer shadow-2xs">▶</button>
+                  ${!isToday ? `<button type="button" onclick="window.resetAttDateToday()" class="hidden sm:inline-block px-2 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold cursor-pointer">Hari Ini</button>` : ''}
                 </div>
-                <p class="text-[11px] text-slate-600">
-                  Hari Minggu, Tanggal Merah Nasional, dan Cuti Bersama otomatis dianggap <b>Libur (Kode: L)</b> dan tidak ditandai Alpa.
-                </p>
+
+                <select onchange="window.updateAttClassFilter(this.value)" class="p-2.5 border rounded-xl text-xs font-bold bg-white w-full sm:w-auto">
+                  <option value="Semua" ${effClass === 'Semua' ? 'selected' : ''}>Semua Kelas (${state.students.length})</option>
+                  ${ALL_CLASS_NAMES.map(c => `<option value="${c}" ${effClass === c ? 'selected' : ''}>${c}</option>`).join('')}
+                </select>
               </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              ${holidayInfo ? `
-                <button type="button" onclick="window.setDateHolidayManual('${activeDate}', false)" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-[11px] cursor-pointer shadow-2xs">
-                  🔄 Jadikan Hari Masuk Sekolah
+
+              <div class="flex flex-col sm:flex-row gap-2">
+                <form onsubmit="window.handleQuickScan(event)" class="flex gap-2 flex-1">
+                  <input type="text" id="scan-nisn-input" placeholder="Ketik / Scan NISN..." class="flex-1 sm:w-44 p-2.5 border border-purple-200 rounded-xl text-xs font-mono font-bold focus:outline-none focus:border-purple-500 bg-white" />
+                  <button type="submit" class="px-3.5 sm:px-4 py-2.5 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs shrink-0" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">Catat</button>
+                </form>
+                <button type="button" onclick="window.openCameraScannerModal()" class="w-full sm:w-auto px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs cursor-pointer flex items-center justify-center gap-1.5 shadow-xs">
+                  ${renderIcon('camera', 'w-4 h-4')}<span>Scan Kamera QR</span>
                 </button>
-              ` : `
-                <button type="button" onclick="window.setDateHolidayManual('${activeDate}', true, 'Libur Sekolah / Cuti Bersama')" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-[11px] cursor-pointer shadow-2xs">
-                  🏖️ Set Tanggal Ini Libur (Kode: L)
-                </button>
-              `}
-              <button type="button" onclick="window.openHolidayManagerModal()" class="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 rounded-xl font-bold text-[11px] cursor-pointer shadow-2xs">
-                🗓️ Kelola Kalender Libur (L)
-              </button>
+              </div>
             </div>
           </div>
 
-          ${!isToday ? `
-            <div class="bg-purple-50 border border-purple-200 px-4 py-3 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div class="flex items-center gap-2 text-purple-900">
-                <span>🗓️</span>
-                <span>Anda sedang membuka data presensi tanggal <b>${activeDate}</b>. Klik tombol <b>H / T / S / I / A / L</b> pada tabel di bawah untuk memperbaiki status kehadiran siswa.</span>
-              </div>
-              <button type="button" onclick="window.resetAttDateToday()" class="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-bold text-[11px] cursor-pointer">Kembali ke Hari Ini (${state.todayStr})</button>
-            </div>
-          ` : ''}
+          <button type="button" onclick="window.toggleAttSettingsPanel()" class="md:hidden w-full glass-surface px-4 py-3 rounded-2xl flex items-center justify-between text-xs font-bold text-purple-950 border border-purple-200 cursor-pointer shadow-2xs">
+            <span class="flex items-center gap-2">
+              ${renderIcon('sliders', 'w-4 h-4 text-purple-700')}
+              <span>Pengaturan Jam (${cfg.startTime}–${cfg.lateThreshold}) &amp; Hari Libur</span>
+            </span>
+            ${renderIcon(state.isAttSettingsOpen ? 'chevron-up' : 'chevron-down', 'w-4 h-4 text-purple-700')}
+          </button>
 
-          <div class="bg-purple-50/80 p-4 rounded-2xl border border-purple-200 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <span class="text-sm">⏰</span>
+          <div class="${state.isAttSettingsOpen ? 'block' : 'hidden'} md:block space-y-3.5">
+            <div class="p-4 rounded-2xl border ${holidayInfo ? 'bg-rose-50 border-rose-200' : 'bg-amber-50/70 border-amber-200'} flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div class="flex items-center gap-2.5">
+                <span class="w-9 h-9 rounded-xl ${holidayInfo ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'} flex items-center justify-center shrink-0">${renderIcon('calendar', 'w-4 h-4')}</span>
                 <div>
-                  <h4 class="text-xs font-black text-purple-950">Pengaturan Jam Masuk, Batas Terlambat & Jam Pulang (Otomatis)</h4>
-                  <p class="text-[11px] text-slate-600">Siswa yang sudah diset <b>Sakit (S)</b>, <b>Izin (I)</b>, atau pada <b>Hari Libur (L)</b> dikecualikan.</p>
+                  <div class="font-black ${holidayInfo ? 'text-rose-900' : 'text-amber-950'}">
+                    ${holidayInfo
+                      ? `Tanggal ${activeDate} adalah HARI LIBUR (Kode: L) — ${escapeHtml(holidayInfo.name)}`
+                      : `Kalender Hari Libur Otomatis & Manual (${activeDate} : Hari Efektif Sekolah)`}
+                  </div>
+                  <p class="text-[11px] text-slate-600">
+                    Hari Minggu, Tanggal Merah Nasional, dan Cuti Bersama otomatis dianggap <b>Libur (Kode: L)</b> dan tidak ditandai Alpa.
+                  </p>
                 </div>
               </div>
-              <button type="button" onclick="window.forceRunAutoAlpaNow()" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-[11px] font-bold cursor-pointer shadow-2xs">
-                ⚡ Tandai Alpa Siswa Belum Absen
-              </button>
-            </div>
-
-            <form onsubmit="window.saveAttendanceSettings(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end pt-1 text-xs">
-              <div class="bg-white p-2.5 rounded-xl border border-purple-200">
-                <label class="text-[10px] font-bold text-slate-500 block mb-1">🟢 Jam Mulai Masuk</label>
-                <input type="time" id="att-set-start" value="${cfg.startTime}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
-              </div>
-              <div class="bg-white p-2.5 rounded-xl border border-amber-300">
-                <label class="text-[10px] font-bold text-amber-800 block mb-1">🟡 Batas Tepat Waktu (Mulai Telat)</label>
-                <input type="time" id="att-set-late" value="${cfg.lateThreshold}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
-              </div>
-              <div class="bg-white p-2.5 rounded-xl border border-rose-300">
-                <label class="text-[10px] font-bold text-rose-800 block mb-1">🔴 Jam Pulang (Batas Alpa)</label>
-                <input type="time" id="att-set-end" value="${cfg.endTime}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
-              </div>
-              <div class="bg-white p-2.5 rounded-xl border border-slate-200 flex items-center gap-2 h-[54px]">
-                <input type="checkbox" id="att-set-auto-alpa" ${cfg.autoAlpaEnabled ? 'checked' : ''} class="w-4 h-4 accent-purple-600 rounded cursor-pointer" />
-                <label for="att-set-auto-alpa" class="text-[11px] font-bold text-slate-700 leading-tight cursor-pointer">Auto-Alpa jika lewat Jam Pulang</label>
-              </div>
-              <div>
-                <button type="submit" class="w-full py-3 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">
-                  💾 Simpan Pengaturan Jam
+              <div class="flex flex-wrap items-center gap-2">
+                ${holidayInfo ? `
+                  <button type="button" onclick="window.setDateHolidayManual('${activeDate}', false)" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-[11px] cursor-pointer shadow-2xs">
+                    Jadikan Hari Masuk Sekolah
+                  </button>
+                ` : `
+                  <button type="button" onclick="window.setDateHolidayManual('${activeDate}', true, 'Libur Sekolah / Cuti Bersama')" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-[11px] cursor-pointer shadow-2xs">
+                    Set Tanggal Ini Libur (L)
+                  </button>
+                `}
+                <button type="button" onclick="window.openHolidayManagerModal()" class="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 rounded-xl font-bold text-[11px] cursor-pointer shadow-2xs">
+                  Kelola Kalender Libur (L)
                 </button>
               </div>
-            </form>
+            </div>
+
+            ${!isToday ? `
+              <div class="bg-purple-50 border border-purple-200 px-4 py-3 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2 text-purple-900">
+                  ${renderIcon('calendar', 'w-4 h-4')}
+                  <span>Anda sedang membuka data presensi tanggal <b>${activeDate}</b>.</span>
+                </div>
+                <button type="button" onclick="window.resetAttDateToday()" class="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-bold text-[11px] cursor-pointer">Kembali ke Hari Ini (${state.todayStr})</button>
+              </div>
+            ` : ''}
+
+            <div class="bg-purple-50/80 p-4 rounded-2xl border border-purple-200 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">${renderIcon('clock', 'w-4 h-4')}</span>
+                  <div>
+                    <h4 class="text-xs font-black text-purple-950">Pengaturan Jam Masuk, Batas Terlambat & Jam Pulang (Otomatis)</h4>
+                    <p class="text-[11px] text-slate-600">Siswa yang sudah diset <b>Sakit (S)</b>, <b>Izin (I)</b>, atau pada <b>Hari Libur (L)</b> dikecualikan.</p>
+                  </div>
+                </div>
+                <button type="button" onclick="window.forceRunAutoAlpaNow()" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-[11px] font-bold cursor-pointer shadow-2xs">
+                  Tandai Alpa Siswa Belum Absen
+                </button>
+              </div>
+
+              <form onsubmit="window.saveAttendanceSettings(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end pt-1 text-xs">
+                <div class="bg-white p-2.5 rounded-xl border border-purple-200">
+                  <label class="text-[10px] font-bold text-slate-500 block mb-1">Jam Mulai Masuk</label>
+                  <input type="time" id="att-set-start" value="${cfg.startTime}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
+                </div>
+                <div class="bg-white p-2.5 rounded-xl border border-amber-300">
+                  <label class="text-[10px] font-bold text-amber-800 block mb-1">Batas Tepat Waktu (Mulai Telat)</label>
+                  <input type="time" id="att-set-late" value="${cfg.lateThreshold}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
+                </div>
+                <div class="bg-white p-2.5 rounded-xl border border-rose-300">
+                  <label class="text-[10px] font-bold text-rose-800 block mb-1">Jam Pulang (Batas Alpa)</label>
+                  <input type="time" id="att-set-end" value="${cfg.endTime}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
+                </div>
+                <div class="bg-white p-2.5 rounded-xl border border-slate-200 flex items-center gap-2 h-[54px]">
+                  <input type="checkbox" id="att-set-auto-alpa" ${cfg.autoAlpaEnabled ? 'checked' : ''} class="w-4 h-4 accent-purple-600 rounded cursor-pointer" />
+                  <label for="att-set-auto-alpa" class="text-[11px] font-bold text-slate-700 leading-tight cursor-pointer">Auto-Alpa jika lewat Jam Pulang</label>
+                </div>
+                <div>
+                  <button type="submit" class="w-full py-3 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">
+                    Simpan Pengaturan Jam
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
 
-          <div class="glass-surface p-6 rounded-3xl overflow-x-auto">
+          <div class="md:hidden space-y-2.5">
+            ${mobileAttCards}
+          </div>
+
+          <div class="hidden md:block glass-surface p-6 rounded-3xl overflow-x-auto">
             <table class="w-full text-xs text-left">
               <thead class="bg-slate-100 font-bold text-slate-700">
                 <tr><th class="p-3">No</th><th class="p-3">Nama Siswa</th><th class="p-3">Kelas</th><th class="p-3">NISN</th><th class="p-3">Status (${activeDate})</th><th class="p-3">Waktu</th><th class="p-3 text-center">Ubah Status Cepat (H/T/S/I/A/L)</th></tr>
@@ -4182,7 +4184,7 @@
             </div>
           </div>
 
-          <table class="daily-recap-table w-full text-[7.5pt] border-collapse border border-slate-600" style="table-layout: fixed; width: 100%;">
+          <table class="daily-recap-table w-full text-[7.5pt] border-collapse border border-slate-600" style="table-layout: fixed; width: 100%; min-width: 780px;">
             ${colGroupHtml}
             <thead>
               <tr class="bg-slate-100 font-bold text-center">
@@ -4314,28 +4316,28 @@
               <button type="button" onclick="window.downloadRecapMonthly()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer">📥 Unduh Bulanan</button>
               <button type="button" onclick="window.downloadRecapSemester()" class="px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold cursor-pointer">📥 Unduh Semester</button>
               <button type="button" onclick="window.downloadRecapYearly()" class="px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold cursor-pointer">📥 Unduh Tahunan</button>
+          <div class="bg-purple-50/80 border border-purple-200 p-3.5 rounded-2xl flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 no-print">
+            <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+              <span class="col-span-2 sm:col-span-1 text-xs font-black text-purple-900 inline-flex items-center gap-1.5">${renderIcon('settings', 'w-3.5 h-3.5')}<span>Pengaturan Cetak:</span></span>
+              <div class="flex flex-col sm:flex-row sm:items-center gap-1">
+                <label class="text-[11px] sm:text-xs font-bold text-slate-700">Jenis Kertas:</label>
+                <select onchange="window.updatePrintSetting('recap', 'paper', this.value)" class="w-full sm:w-auto p-1.5 border border-purple-200 rounded-xl text-xs font-bold bg-white text-purple-900 cursor-pointer">
+                  <option value="F4" ${currentRecapSet.paper === 'F4' ? 'selected' : ''}>F4 / Folio</option>
+                  <option value="A4" ${currentRecapSet.paper === 'A4' ? 'selected' : ''}>A4</option>
+                  <option value="Letter" ${currentRecapSet.paper === 'Letter' ? 'selected' : ''}>Letter</option>
+                  <option value="Legal" ${currentRecapSet.paper === 'Legal' ? 'selected' : ''}>Legal</option>
+                </select>
+              </div>
+              <div class="flex flex-col sm:flex-row sm:items-center gap-1">
+                <label class="text-[11px] sm:text-xs font-bold text-slate-700">Orientasi:</label>
+                <select onchange="window.updatePrintSetting('recap', 'orientation', this.value)" class="w-full sm:w-auto p-1.5 border border-purple-200 rounded-xl text-xs font-bold bg-white text-purple-900 cursor-pointer">
+                  <option value="landscape" ${currentRecapSet.orientation === 'landscape' ? 'selected' : ''}>Landscape (Mendatar)</option>
+                  <option value="portrait" ${currentRecapSet.orientation === 'portrait' ? 'selected' : ''}>Portrait (Tegak)</option>
+                </select>
+              </div>
             </div>
-          </div>
-
-          <div class="bg-purple-50/80 border border-purple-200 p-3.5 rounded-2xl flex flex-wrap items-center justify-between gap-3 no-print">
-            <div class="flex items-center gap-2">
-              <span class="text-xs font-black text-purple-900">⚙️ Pengaturan Cetak:</span>
-              <label class="text-xs font-bold text-slate-700 ml-2">Jenis Kertas:</label>
-              <select onchange="window.updatePrintSetting('recap', 'paper', this.value)" class="p-1.5 border border-purple-200 rounded-xl text-xs font-bold bg-white text-purple-900 cursor-pointer">
-                <option value="F4" ${currentRecapSet.paper === 'F4' ? 'selected' : ''}>F4 / Folio</option>
-                <option value="A4" ${currentRecapSet.paper === 'A4' ? 'selected' : ''}>A4</option>
-                <option value="Letter" ${currentRecapSet.paper === 'Letter' ? 'selected' : ''}>Letter</option>
-                <option value="Legal" ${currentRecapSet.paper === 'Legal' ? 'selected' : ''}>Legal</option>
-              </select>
-
-              <label class="text-xs font-bold text-slate-700 ml-2">Orientasi:</label>
-              <select onchange="window.updatePrintSetting('recap', 'orientation', this.value)" class="p-1.5 border border-purple-200 rounded-xl text-xs font-bold bg-white text-purple-900 cursor-pointer">
-                <option value="landscape" ${currentRecapSet.orientation === 'landscape' ? 'selected' : ''}>Landscape (Mendatar)</option>
-                <option value="portrait" ${currentRecapSet.orientation === 'portrait' ? 'selected' : ''}>Portrait (Tegak)</option>
-              </select>
-            </div>
-            <button type="button" onclick="window.triggerUniversalPrint('Rekap Presensi - SDN Gedongboyountung', 'recap', ${state.filterRecapType === 'Detail Harian'})" class="px-5 py-2.5 text-white rounded-xl text-xs font-bold cursor-pointer shadow-md flex items-center gap-1.5" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">
-              🖨️ Cetak Laporan
+            <button type="button" onclick="window.triggerUniversalPrint('Rekap Presensi - SDN Gedongboyountung', 'recap', ${state.filterRecapType === 'Detail Harian'})" class="w-full sm:w-auto px-5 py-2.5 text-white rounded-xl text-xs font-bold cursor-pointer shadow-md flex items-center justify-center gap-1.5" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">
+              ${renderIcon('printer', 'w-4 h-4')}<span>Cetak Laporan</span>
             </button>
           </div>
 
@@ -5656,98 +5658,195 @@
                 </td>
                 <td class="p-3 text-center">
                   <div class="flex flex-wrap items-center justify-center gap-1">
-                    <button type="button" onclick="window.openTeacherFaceModal('in', '${safeIdJs}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[10px] cursor-pointer">🟢 Datang</button>
-                    <button type="button" onclick="window.openTeacherFaceModal('out', '${safeIdJs}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-[10px] cursor-pointer">🔵 Pulang</button>
-                    <button type="button" onclick="window.openTeacherDlModal('${safeIdJs}')" class="px-2.5 py-1 bg-sky-100 hover:bg-sky-200 text-sky-900 rounded-lg font-bold text-[10px] cursor-pointer">🚗 DL</button>
+                    <button type="button" onclick="window.openTeacherFaceModal('in', '${safeIdJs}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[10px] cursor-pointer">Datang</button>
+                    <button type="button" onclick="window.openTeacherFaceModal('out', '${safeIdJs}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-[10px] cursor-pointer">Pulang</button>
+                    <button type="button" onclick="window.openTeacherDlModal('${safeIdJs}')" class="px-2.5 py-1 bg-sky-100 hover:bg-sky-200 text-sky-900 rounded-lg font-bold text-[10px] cursor-pointer">DL</button>
                   </div>
                 </td>
               </tr>
             `;
           }).join('');
 
+      const mobileTeacherCards = listTeachers.length === 0
+        ? `<div class="p-6 text-center text-xs text-slate-400 font-bold glass-surface rounded-2xl">Belum ada data guru / PTK.</div>`
+        : listTeachers.map((tc) => {
+            const safeIdJs = escapeJsStr(tc.id);
+            const rec = state.teacherAttendanceRecords.find(r =>
+              (String(r.teacherId) === String(tc.id) || (tc.nip && String(r.nip) === String(tc.nip))) &&
+              r.date === activeDate
+            );
+            const earlyOut = isTeacherEarlyCheckout(rec, tcEnd);
+            const statusBadge = !rec
+              ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">Belum Absen</span>`
+              : rec.status === 'Dinas Luar'
+                ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800">Dinas Luar</span>`
+                : rec.status === 'Terlambat'
+                  ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Terlambat</span>`
+                  : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Hadir</span>`;
+
+            const photosHtml = (rec?.inPhoto || rec?.outPhoto)
+              ? `<div class="flex items-center gap-1.5 shrink-0">
+                  ${rec.inPhoto ? `<img src="${rec.inPhoto}" onclick="window.openTeacherPhotoZoom(this.src, 'Selfie Datang — ${escapeJsStr(tc.name)} (${rec.checkInTime || '-'})')" class="w-11 h-11 rounded-xl object-cover border-2 border-emerald-400 cursor-pointer shadow-2xs" />` : ''}
+                  ${rec.outPhoto ? `<img src="${rec.outPhoto}" onclick="window.openTeacherPhotoZoom(this.src, 'Selfie Pulang — ${escapeJsStr(tc.name)} (${rec.checkOutTime || '-'})')" class="w-11 h-11 rounded-xl object-cover border-2 border-blue-400 cursor-pointer shadow-2xs" />` : ''}
+                </div>`
+              : `<div class="w-11 h-11 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">${renderIcon('scan-face', 'w-5 h-5')}</div>`;
+
+            return `
+              <div class="glass-surface p-3.5 rounded-2xl shadow-2xs space-y-3">
+                <div class="flex items-start gap-3">
+                  ${photosHtml}
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-start justify-between gap-1.5">
+                      <div class="font-extrabold text-xs text-slate-900 leading-snug break-words">${escapeHtml(tc.name)}</div>
+                      <div class="shrink-0 flex flex-col items-end gap-1">
+                        ${statusBadge}
+                        ${earlyOut ? `<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-100 text-rose-800 border border-rose-200">Pulang Cepat</span>` : ''}
+                      </div>
+                    </div>
+                    <div class="text-[10px] font-mono text-slate-500 mt-0.5">NIP: ${escapeHtml(tc.nip || '-')}</div>
+                    <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                      ${tc.deviceId
+                        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-800 border border-purple-200 font-mono text-[10px] font-bold">${renderIcon('lock', 'w-3 h-3')}${escapeHtml(tc.deviceId)}</span>`
+                        : `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[10px] font-semibold">Belum Terkunci HP</span>`}
+                      ${!isGuru && tc.deviceId ? `<button type="button" onclick="window.resetTeacherDeviceBinding('${safeIdJs}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold cursor-pointer">${renderIcon('unlock', 'w-3 h-3')}Reset HP</button>` : ''}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-xl px-3 py-2 flex items-center justify-between">
+                    <span class="text-[10px] font-bold text-emerald-800">Datang</span>
+                    <span class="font-mono font-black text-xs text-emerald-700">${escapeHtml(rec?.checkInTime || '--:--')}</span>
+                  </div>
+                  <div class="${earlyOut ? 'bg-rose-50/80 border-rose-200' : 'bg-blue-50/70 border-blue-200/80'} border rounded-xl px-3 py-2 flex items-center justify-between">
+                    <span class="text-[10px] font-bold ${earlyOut ? 'text-rose-800' : 'text-blue-800'}">Pulang</span>
+                    <span class="font-mono font-black text-xs ${earlyOut ? 'text-rose-700' : 'text-blue-700'}">${escapeHtml(rec?.checkOutTime || '--:--')}</span>
+                  </div>
+                </div>
+
+                ${rec ? `
+                  <div class="flex items-center justify-between text-[10px] text-slate-500 px-0.5">
+                    <span class="inline-flex items-center gap-1">${renderIcon('map-pin', 'w-3 h-3 text-purple-600')}${rec.status === 'Dinas Luar' ? escapeHtml(rec.dlNote || 'Dinas Luar') : `GPS: ${rec.inDistanceM != null ? rec.inDistanceM + 'm' : '-'}${rec.outDistanceM != null ? ' / ' + rec.outDistanceM + 'm' : ''}`}</span>
+                    <span>${activeDate}</span>
+                  </div>
+                ` : ''}
+
+                <div class="grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-100">
+                  <button type="button" onclick="window.openTeacherFaceModal('in', '${safeIdJs}')" class="py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-[11px] cursor-pointer flex items-center justify-center gap-1">${renderIcon('log-in', 'w-3.5 h-3.5')}<span>Datang</span></button>
+                  <button type="button" onclick="window.openTeacherFaceModal('out', '${safeIdJs}')" class="py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-[11px] cursor-pointer flex items-center justify-center gap-1">${renderIcon('log-out', 'w-3.5 h-3.5')}<span>Pulang</span></button>
+                  <button type="button" onclick="window.openTeacherDlModal('${safeIdJs}')" class="py-2 bg-sky-100 hover:bg-sky-200 text-sky-900 rounded-xl font-bold text-[11px] cursor-pointer flex items-center justify-center gap-1">${renderIcon('briefcase', 'w-3.5 h-3.5')}<span>Dinas Luar</span></button>
+                </div>
+              </div>
+            `;
+          }).join('');
+
       return `
-        <div class="space-y-4">
-          <div class="glass-surface p-5 rounded-3xl flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div>
-              <h3 class="font-black text-base text-slate-900">🤳 Presensi Guru (GPS Radius + Kunci HP + Selfie Bukti)</h3>
-              <p class="text-xs text-slate-500">
-                Jam Guru: <b>${tcStart}–${tcLate} WIB</b> (Telat &gt; <b>${tcLate}</b>, Pulang: <b>${tcEnd}</b>) • Radius: <b>${cfg.radiusMeters || 100}m</b> • Kunci HP: <b>${bindingOn ? 'AKTIF' : 'OFF'}</b> • ID HP Anda: <span class="font-mono font-bold text-purple-700">${myDeviceId}</span>
-              </p>
+        <div class="space-y-3.5 sm:space-y-4">
+          <div class="glass-surface p-4 sm:p-5 rounded-3xl flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="space-y-2">
+              <div class="flex items-center gap-2">
+                <span class="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">${renderIcon('scan-face', 'w-4 h-4')}</span>
+                <h3 class="font-black text-sm sm:text-base text-slate-900 leading-tight">Presensi Guru (GPS + Kunci HP + Selfie)</h3>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px]">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 font-bold">${renderIcon('clock', 'w-3 h-3 text-purple-600')}${tcStart}–${tcLate} • Pulang ${tcEnd}</span>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 font-bold">${renderIcon('map-pin', 'w-3 h-3')}Radius ${cfg.radiusMeters || 100}m</span>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-purple-50 text-purple-800 font-mono font-bold">${renderIcon(bindingOn ? 'lock' : 'unlock', 'w-3 h-3')}${myDeviceId}</span>
+              </div>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <input type="date" value="${activeDate}" onchange="window.updateTeacherAttDate(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-white" />
+
+            <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
+              <div class="grid grid-cols-2 sm:flex items-center gap-2">
+                <input type="date" value="${activeDate}" onchange="window.updateTeacherAttDate(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-white w-full sm:w-auto" />
+                <button type="button" onclick="window.openTeacherDlModal()" class="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs inline-flex items-center justify-center gap-1.5">${renderIcon('briefcase', 'w-3.5 h-3.5')}<span>Dinas Luar</span></button>
+              </div>
+              <div class="grid grid-cols-2 sm:flex items-center gap-2">
+                <button type="button" onclick="window.openTeacherFaceModal('in')" class="px-3.5 py-2.5 sm:py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs inline-flex items-center justify-center gap-1.5">${renderIcon('log-in', 'w-3.5 h-3.5')}<span>Absen Datang</span></button>
+                <button type="button" onclick="window.openTeacherFaceModal('out')" class="px-3.5 py-2.5 sm:py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs inline-flex items-center justify-center gap-1.5">${renderIcon('log-out', 'w-3.5 h-3.5')}<span>Absen Pulang</span></button>
+              </div>
               ${!isGuru ? `
-                <button type="button" onclick="window.toggleDeviceBindingMode()" class="px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer ${bindingOn ? 'bg-purple-100 text-purple-900 border-purple-300' : 'bg-slate-100 text-slate-700 border-slate-300'}">
-                  ${bindingOn ? '🔒 Kunci HP: ON' : '🔓 Kunci HP: OFF'}
+                <button type="button" onclick="window.toggleDeviceBindingMode()" class="px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer inline-flex items-center justify-center gap-1.5 ${bindingOn ? 'bg-purple-100 text-purple-900 border-purple-300' : 'bg-slate-100 text-slate-700 border-slate-300'}">
+                  ${renderIcon(bindingOn ? 'lock' : 'unlock', 'w-3.5 h-3.5')}<span>${bindingOn ? 'Kunci HP: ON' : 'Kunci HP: OFF'}</span>
                 </button>
               ` : ''}
-              <button type="button" onclick="window.openTeacherFaceModal('in')" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs">🟢 Absen Datang</button>
-              <button type="button" onclick="window.openTeacherFaceModal('out')" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs">🔵 Absen Pulang</button>
-              <button type="button" onclick="window.openTeacherDlModal()" class="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs">🚗 Dinas Luar</button>
             </div>
           </div>
 
           ${!isGuru ? `
-            <div class="bg-purple-50/80 p-4 rounded-2xl border border-purple-200 space-y-2.5 text-xs">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="font-black text-purple-950">⏰ Pengaturan Jam Masuk, Batas Terlambat &amp; Jam Pulang Guru (Terpisah dari Murid)</span>
-                <span class="text-[11px] text-purple-800 font-semibold">${lockEarly ? `🔒 Absen pulang dikunci sebelum ${tcEnd} WIB` : `⚠️ Pulang sebelum ${tcEnd} WIB otomatis ditandai Pulang Cepat`}</span>
-              </div>
-              <form onsubmit="window.saveTeacherAttendanceTimeSettings(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
-                <div class="bg-white p-2.5 rounded-xl border border-purple-200">
-                  <label class="text-[10px] font-bold text-slate-500 block mb-1">🟢 Jam Mulai Masuk Guru</label>
-                  <input type="time" id="tc-set-start" value="${tcStart}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
-                </div>
-                <div class="bg-white p-2.5 rounded-xl border border-amber-300">
-                  <label class="text-[10px] font-bold text-amber-800 block mb-1">🟡 Batas Tepat Waktu (Mulai Telat)</label>
-                  <input type="time" id="tc-set-late" value="${tcLate}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
-                </div>
-                <div class="bg-white p-2.5 rounded-xl border border-blue-300">
-                  <label class="text-[10px] font-bold text-blue-800 block mb-1">🔵 Jam Pulang Guru</label>
-                  <input type="time" id="tc-set-end" value="${tcEnd}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
-                </div>
-                <div class="bg-white p-2.5 rounded-xl border border-rose-200 flex items-center gap-2 h-[54px]">
-                  <input type="checkbox" id="tc-set-lock-early" ${lockEarly ? 'checked' : ''} class="w-4 h-4 accent-purple-600 rounded cursor-pointer shrink-0" />
-                  <label for="tc-set-lock-early" class="text-[11px] font-bold text-slate-700 leading-tight cursor-pointer">Kunci absen pulang sebelum jam pulang</label>
-                </div>
-                <div>
-                  <button type="submit" class="w-full py-3 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">
-                    💾 Simpan Jam Guru
-                  </button>
-                </div>
-              </form>
-            </div>
+            <button type="button" onclick="window.toggleTeacherAttSettingsPanel()" class="md:hidden w-full glass-surface px-4 py-3 rounded-2xl flex items-center justify-between text-xs font-bold text-purple-950 border border-purple-200 cursor-pointer shadow-2xs">
+              <span class="flex items-center gap-2">
+                ${renderIcon('sliders', 'w-4 h-4 text-purple-700')}
+                <span>Pengaturan Jam Guru &amp; Radius GPS Sekolah</span>
+              </span>
+              ${renderIcon(state.isTeacherAttSettingsOpen ? 'chevron-up' : 'chevron-down', 'w-4 h-4 text-purple-700')}
+            </button>
 
-            <div class="glass-surface p-4 rounded-2xl space-y-2.5 text-xs">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="font-black text-purple-950">📍 Pengaturan Titik Koordinat & Radius Lokasi Sekolah</span>
-                <button type="button" onclick="window.useCurrentSchoolLocation()" class="px-3 py-1 bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-lg font-bold text-[11px] cursor-pointer">🎯 Ambil Koordinat Lokasi Saat Ini</button>
+            <div class="${state.isTeacherAttSettingsOpen ? 'block' : 'hidden'} md:block space-y-3.5">
+              <div class="bg-purple-50/80 p-4 rounded-2xl border border-purple-200 space-y-2.5 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="font-black text-purple-950 inline-flex items-center gap-1.5">${renderIcon('clock', 'w-4 h-4 text-purple-700')}<span>Pengaturan Jam Masuk, Batas Terlambat &amp; Jam Pulang Guru (Terpisah dari Murid)</span></span>
+                  <span class="text-[11px] text-purple-800 font-semibold">${lockEarly ? `Absen pulang dikunci sebelum ${tcEnd} WIB` : `Pulang sebelum ${tcEnd} WIB otomatis ditandai Pulang Cepat`}</span>
+                </div>
+                <form onsubmit="window.saveTeacherAttendanceTimeSettings(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
+                  <div class="bg-white p-2.5 rounded-xl border border-purple-200">
+                    <label class="text-[10px] font-bold text-slate-500 block mb-1">Jam Mulai Masuk Guru</label>
+                    <input type="time" id="tc-set-start" value="${tcStart}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
+                  </div>
+                  <div class="bg-white p-2.5 rounded-xl border border-amber-300">
+                    <label class="text-[10px] font-bold text-amber-800 block mb-1">Batas Tepat Waktu (Mulai Telat)</label>
+                    <input type="time" id="tc-set-late" value="${tcLate}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
+                  </div>
+                  <div class="bg-white p-2.5 rounded-xl border border-blue-300">
+                    <label class="text-[10px] font-bold text-blue-800 block mb-1">Jam Pulang Guru</label>
+                    <input type="time" id="tc-set-end" value="${tcEnd}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
+                  </div>
+                  <div class="bg-white p-2.5 rounded-xl border border-rose-200 flex items-center gap-2 h-[54px]">
+                    <input type="checkbox" id="tc-set-lock-early" ${lockEarly ? 'checked' : ''} class="w-4 h-4 accent-purple-600 rounded cursor-pointer shrink-0" />
+                    <label for="tc-set-lock-early" class="text-[11px] font-bold text-slate-700 leading-tight cursor-pointer">Kunci absen pulang sebelum jam pulang</label>
+                  </div>
+                  <div>
+                    <button type="submit" class="w-full py-3 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">
+                      Simpan Jam Guru
+                    </button>
+                  </div>
+                </form>
               </div>
-              <form onsubmit="window.saveSchoolRadiusSettings(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
-                <div>
-                  <label class="text-[10px] font-bold text-slate-600 block mb-1">Latitude Sekolah</label>
-                  <input type="number" step="any" id="tc-school-lat" value="${cfg.schoolLat ?? -7.0865}" class="w-full p-2 border rounded-xl font-mono bg-white" />
+
+              <div class="glass-surface p-4 rounded-2xl space-y-2.5 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="font-black text-purple-950 inline-flex items-center gap-1.5">${renderIcon('map-pin', 'w-4 h-4 text-purple-700')}<span>Pengaturan Titik Koordinat &amp; Radius Lokasi Sekolah</span></span>
+                  <button type="button" onclick="window.useCurrentSchoolLocation()" class="px-3 py-1 bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-lg font-bold text-[11px] cursor-pointer">Ambil Koordinat Lokasi Saat Ini</button>
                 </div>
-                <div>
-                  <label class="text-[10px] font-bold text-slate-600 block mb-1">Longitude Sekolah</label>
-                  <input type="number" step="any" id="tc-school-lng" value="${cfg.schoolLng ?? 112.4165}" class="w-full p-2 border rounded-xl font-mono bg-white" />
-                </div>
-                <div>
-                  <label class="text-[10px] font-bold text-slate-600 block mb-1">Radius Maksimal (Meter)</label>
-                  <input type="number" min="10" max="5000" id="tc-radius-meters" value="${cfg.radiusMeters ?? 100}" class="w-full p-2 border rounded-xl font-mono bg-white" />
-                </div>
-                <div class="flex items-center gap-2">
-                  <label class="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 cursor-pointer">
-                    <input type="checkbox" id="tc-enforce-radius" ${cfg.enforceRadius !== false ? 'checked' : ''} class="w-4 h-4 accent-purple-600 rounded" />
-                    <span>Blokir luar radius</span>
-                  </label>
-                  <button type="submit" class="ml-auto px-3.5 py-2 text-white rounded-xl font-bold text-xs cursor-pointer" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">Simpan</button>
-                </div>
-              </form>
+                <form onsubmit="window.saveSchoolRadiusSettings(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
+                  <div>
+                    <label class="text-[10px] font-bold text-slate-600 block mb-1">Latitude Sekolah</label>
+                    <input type="number" step="any" id="tc-school-lat" value="${cfg.schoolLat ?? -7.0865}" class="w-full p-2 border rounded-xl font-mono bg-white" />
+                  </div>
+                  <div>
+                    <label class="text-[10px] font-bold text-slate-600 block mb-1">Longitude Sekolah</label>
+                    <input type="number" step="any" id="tc-school-lng" value="${cfg.schoolLng ?? 112.4165}" class="w-full p-2 border rounded-xl font-mono bg-white" />
+                  </div>
+                  <div>
+                    <label class="text-[10px] font-bold text-slate-600 block mb-1">Radius Maksimal (Meter)</label>
+                    <input type="number" min="10" max="5000" id="tc-radius-meters" value="${cfg.radiusMeters ?? 100}" class="w-full p-2 border rounded-xl font-mono bg-white" />
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <label class="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 cursor-pointer">
+                      <input type="checkbox" id="tc-enforce-radius" ${cfg.enforceRadius !== false ? 'checked' : ''} class="w-4 h-4 accent-purple-600 rounded" />
+                      <span>Blokir luar radius</span>
+                    </label>
+                    <button type="submit" class="ml-auto px-3.5 py-2 text-white rounded-xl font-bold text-xs cursor-pointer" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">Simpan</button>
+                  </div>
+                </form>
+              </div>
             </div>
           ` : ''}
 
-          <div class="glass-surface p-5 rounded-3xl overflow-x-auto">
+          <div class="md:hidden space-y-2.5">
+            ${mobileTeacherCards}
+          </div>
+
+          <div class="hidden md:block glass-surface p-5 rounded-3xl overflow-x-auto">
             <table class="w-full text-xs text-left">
               <thead class="bg-slate-100 font-bold text-slate-700">
                 <tr>
@@ -6081,28 +6180,28 @@
               <input type="month" value="${monthStr}" onchange="window.updateRecapMonthYear(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-white" />
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button type="button" onclick="window.downloadTeacherRecapExcel()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer">📥 Unduh Excel Guru</button>
+          <div class="bg-purple-50/80 border border-purple-200 p-3.5 rounded-2xl flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3 no-print">
+            <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+              <span class="col-span-2 sm:col-span-1 text-xs font-black text-purple-900 inline-flex items-center gap-1.5">${renderIcon('settings', 'w-3.5 h-3.5')}<span>Pengaturan Cetak:</span></span>
+              <div class="flex flex-col sm:flex-row sm:items-center gap-1">
+                <label class="text-[11px] sm:text-xs font-bold text-slate-700">Jenis Kertas:</label>
+                <select onchange="window.updatePrintSetting('recap', 'paper', this.value)" class="w-full sm:w-auto p-1.5 border border-purple-200 rounded-xl text-xs font-bold bg-white text-purple-900 cursor-pointer">
+                  <option value="F4" ${currentRecapSet.paper === 'F4' ? 'selected' : ''}>F4 / Folio</option>
+                  <option value="A4" ${currentRecapSet.paper === 'A4' ? 'selected' : ''}>A4</option>
+                  <option value="Letter" ${currentRecapSet.paper === 'Letter' ? 'selected' : ''}>Letter</option>
+                  <option value="Legal" ${currentRecapSet.paper === 'Legal' ? 'selected' : ''}>Legal</option>
+                </select>
+              </div>
+              <div class="flex flex-col sm:flex-row sm:items-center gap-1">
+                <label class="text-[11px] sm:text-xs font-bold text-slate-700">Orientasi:</label>
+                <select onchange="window.updatePrintSetting('recap', 'orientation', this.value)" class="w-full sm:w-auto p-1.5 border border-purple-200 rounded-xl text-xs font-bold bg-white text-purple-900 cursor-pointer">
+                  <option value="landscape" ${currentRecapSet.orientation === 'landscape' ? 'selected' : ''}>Landscape (Mendatar)</option>
+                  <option value="portrait" ${currentRecapSet.orientation === 'portrait' ? 'selected' : ''}>Portrait (Tegak)</option>
+                </select>
+              </div>
             </div>
-          </div>
-
-          <div class="bg-purple-50/80 border border-purple-200 p-3.5 rounded-2xl flex flex-wrap items-center justify-between gap-3 no-print">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-xs font-black text-purple-900">⚙️ Pengaturan Cetak:</span>
-              <label class="text-xs font-bold text-slate-700 ml-2">Jenis Kertas:</label>
-              <select onchange="window.updatePrintSetting('recap', 'paper', this.value)" class="p-1.5 border border-purple-200 rounded-xl text-xs font-bold bg-white text-purple-900 cursor-pointer">
-                <option value="F4" ${currentRecapSet.paper === 'F4' ? 'selected' : ''}>F4 / Folio</option>
-                <option value="A4" ${currentRecapSet.paper === 'A4' ? 'selected' : ''}>A4</option>
-                <option value="Letter" ${currentRecapSet.paper === 'Letter' ? 'selected' : ''}>Letter</option>
-                <option value="Legal" ${currentRecapSet.paper === 'Legal' ? 'selected' : ''}>Legal</option>
-              </select>
-              <label class="text-xs font-bold text-slate-700 ml-2">Orientasi:</label>
-              <select onchange="window.updatePrintSetting('recap', 'orientation', this.value)" class="p-1.5 border border-purple-200 rounded-xl text-xs font-bold bg-white text-purple-900 cursor-pointer">
-                <option value="landscape" ${currentRecapSet.orientation === 'landscape' ? 'selected' : ''}>Landscape (Mendatar)</option>
-                <option value="portrait" ${currentRecapSet.orientation === 'portrait' ? 'selected' : ''}>Portrait (Tegak)</option>
-              </select>
-            </div>
-            <button type="button" onclick="window.triggerUniversalPrint('Rekap Presensi Guru - SDN Gedongboyountung', 'recap', ${isDetailMode})" class="px-5 py-2.5 text-white rounded-xl text-xs font-bold cursor-pointer shadow-md flex items-center gap-1.5" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">
-              🖨️ Cetak Rekap Guru
+            <button type="button" onclick="window.triggerUniversalPrint('Rekap Presensi Guru - SDN Gedongboyountung', 'recap', ${isDetailMode})" class="w-full sm:w-auto px-5 py-2.5 text-white rounded-xl text-xs font-bold cursor-pointer shadow-md flex items-center justify-center gap-1.5" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">
+              ${renderIcon('printer', 'w-4 h-4')}<span>Cetak Rekap Guru</span>
             </button>
           </div>
 
@@ -6666,7 +6765,7 @@
               <nav class="p-2.5 space-y-1 text-xs overflow-y-auto max-h-[calc(100vh-175px)]">
                 ${menus.map(m => `
                   <button onclick="window.switchTab('${m.id}')" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold transition-all cursor-pointer ${state.activeTab === m.id ? 'text-white shadow-md' : 'text-purple-200 hover:bg-white/10 hover:text-white'}" style="${state.activeTab === m.id ? 'background: linear-gradient(90deg, #8b5cf6 0%, #6d28d9 100%);' : ''}">
-                    <span class="text-sm">${m.icon}</span><span>${m.label}</span>
+                    ${renderIcon(m.icon, 'w-4 h-4')}<span>${m.label}</span>
                   </button>
                 `).join('')}
               </nav>
@@ -6674,7 +6773,7 @@
             <div class="p-3.5 border-t border-white/10 text-xs space-y-2" style="background-color: rgba(20, 5, 45, 0.45);">
               <div class="font-bold text-white truncate">${state.currentUser.name}</div>
               <div class="text-[10px] text-purple-300 font-semibold uppercase">${state.currentUser.role}</div>
-              <button onclick="window.handleLogout()" class="w-full py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold cursor-pointer transition-all shadow-xs">Keluar</button>
+              <button onclick="window.handleLogout()" class="w-full py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold cursor-pointer transition-all shadow-xs inline-flex items-center justify-center gap-1.5">${renderIcon('log-out', 'w-3.5 h-3.5')}<span>Keluar</span></button>
             </div>
           </aside>
 
@@ -6682,17 +6781,17 @@
             <header class="sticky top-0 z-30 h-12 sm:h-14 glass-card px-3.5 sm:px-5 flex items-center justify-between gap-2 no-print shadow-sm">
               <div class="font-bold text-white text-sm sm:text-base tracking-wide flex items-center gap-2 min-w-0">
                 <span class="md:hidden shrink-0">${renderSchoolLogoHtml("w-7 h-7", "text-[9px]")}</span>
-                <span class="hidden md:inline">☰</span>
+                <span class="hidden md:inline-flex">${renderIcon('menu', 'w-4 h-4')}</span>
                 <span class="truncate">${menus.find(m => m.id === state.activeTab)?.label || 'Dashboard'}</span>
               </div>
               <div class="flex items-center gap-1.5 sm:gap-2 text-xs shrink-0">
                 <button type="button" onclick="window.triggerInstallPwa()" class="px-2.5 sm:px-3 py-1 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full font-bold flex items-center gap-1 cursor-pointer shadow-2xs text-[11px] sm:text-xs">
-                  <span>📲</span>
+                  ${renderIcon('smartphone', 'w-3.5 h-3.5')}
                   <span class="hidden sm:inline">Install Aplikasi</span>
                   <span class="sm:hidden">Install</span>
                 </button>
                 <span class="px-2.5 sm:px-3 py-1 bg-white/15 rounded-full font-semibold text-white text-[10px] sm:text-xs">${state.todayStr}</span>
-                <button onclick="window.handleLogout()" class="hidden md:inline-flex px-3 py-1 bg-rose-500 hover:bg-rose-600 text-white rounded-full font-bold cursor-pointer">Keluar</button>
+                <button onclick="window.handleLogout()" class="hidden md:inline-flex items-center gap-1 px-3 py-1 bg-rose-500 hover:bg-rose-600 text-white rounded-full font-bold cursor-pointer">${renderIcon('log-out', 'w-3.5 h-3.5')}<span>Keluar</span></button>
               </div>
             </header>
             <main class="p-3 sm:p-4 md:p-6 max-w-7xl w-full mx-auto flex-1 min-w-0 overflow-x-hidden">
@@ -6704,15 +6803,15 @@
             ${mobilePrimaryMenus.map(m => {
               const isActive = state.activeTab === m.id && !state.isMobileMoreOpen;
               return `
-                <button type="button" onclick="window.switchTab('${m.id}')" class="flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl text-[10px] font-bold transition-all cursor-pointer min-w-0 ${isActive ? 'text-white shadow-xs' : 'text-slate-600 hover:text-purple-700'}" style="${isActive ? 'background: linear-gradient(90deg, #7c3aed, #5b21b6);' : ''}">
-                  <span class="text-base leading-none mb-0.5">${m.icon}</span>
+                <button type="button" onclick="window.switchTab('${m.id}')" class="flex-1 flex flex-col items-center justify-center py-0.5 px-1 rounded-xl text-[10px] transition-all cursor-pointer min-w-0 ${isActive ? 'text-purple-700 font-extrabold' : 'text-slate-500 font-semibold hover:text-purple-700'}">
+                  <span class="px-3 py-1 rounded-full mb-0.5 transition-all ${isActive ? 'bg-purple-100 text-purple-700' : 'text-slate-500'}">${renderIcon(m.icon, 'w-[18px] h-[18px]')}</span>
                   <span class="truncate w-full text-center leading-tight">${m.label}</span>
                 </button>
               `;
             }).join('')}
             ${hasMoreMenu ? `
-              <button type="button" onclick="window.toggleMobileMoreDrawer()" class="flex-1 flex flex-col items-center justify-center py-1 px-1 rounded-xl text-[10px] font-bold transition-all cursor-pointer min-w-0 ${(isMoreTabActive || state.isMobileMoreOpen) ? 'text-white shadow-xs' : 'text-slate-600 hover:text-purple-700'}" style="${(isMoreTabActive || state.isMobileMoreOpen) ? 'background: linear-gradient(90deg, #7c3aed, #5b21b6);' : ''}">
-                <span class="text-base leading-none mb-0.5">☰</span>
+              <button type="button" onclick="window.toggleMobileMoreDrawer()" class="flex-1 flex flex-col items-center justify-center py-0.5 px-1 rounded-xl text-[10px] transition-all cursor-pointer min-w-0 ${(isMoreTabActive || state.isMobileMoreOpen) ? 'text-purple-700 font-extrabold' : 'text-slate-500 font-semibold hover:text-purple-700'}">
+                <span class="px-3 py-1 rounded-full mb-0.5 transition-all ${(isMoreTabActive || state.isMobileMoreOpen) ? 'bg-purple-100 text-purple-700' : 'text-slate-500'}">${renderIcon('grid', 'w-[18px] h-[18px]')}</span>
                 <span class="truncate w-full text-center leading-tight">Lainnya</span>
               </button>
             ` : ''}
@@ -6734,16 +6833,16 @@
                     const active = state.activeTab === m.id;
                     const displayLabel = m.id === 'cards' ? 'Kartu Identitas' : m.label;
                     return `
-                      <button type="button" onclick="window.switchTab('${m.id}')" class="p-3 rounded-2xl border flex flex-col items-center justify-center gap-1.5 text-center transition-all cursor-pointer ${active ? 'text-white border-purple-600 shadow-sm' : 'bg-purple-50/60 hover:bg-purple-100/70 text-purple-950 border-purple-100'}" style="${active ? 'background: linear-gradient(135deg, #7c3aed, #5b21b6);' : ''}">
-                        <span class="text-xl">${m.icon}</span>
+                      <button type="button" onclick="window.switchTab('${m.id}')" class="p-3 rounded-2xl border flex flex-col items-center justify-center gap-2 text-center transition-all cursor-pointer ${active ? 'text-white border-purple-600 shadow-sm' : 'bg-purple-50/60 hover:bg-purple-100/70 text-purple-950 border-purple-100'}" style="${active ? 'background: linear-gradient(135deg, #7c3aed, #5b21b6);' : ''}">
+                        <span class="w-9 h-9 rounded-xl flex items-center justify-center ${active ? 'bg-white/20 text-white' : 'bg-white text-purple-700 shadow-2xs'}">${renderIcon(m.icon, 'w-5 h-5')}</span>
                         <span class="text-[11px] font-bold leading-tight">${displayLabel}</span>
                       </button>
                     `;
                   }).join('')}
                 </div>
                 <div class="pt-2 border-t border-slate-100 flex gap-2">
-                  <button type="button" onclick="window.handleLogout()" class="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs cursor-pointer shadow-xs">
-                    🚪 Keluar Akun
+                  <button type="button" onclick="window.handleLogout()" class="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs cursor-pointer shadow-xs inline-flex items-center justify-center gap-1.5">
+                    ${renderIcon('log-out', 'w-4 h-4')}<span>Keluar Akun</span>
                   </button>
                 </div>
               </div>
