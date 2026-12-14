@@ -384,6 +384,14 @@
             </div>
             <div id="tc-liveness-detail" class="text-[10px] text-slate-600">Kedipkan mata 1× di depan kamera sebelum menjepret foto (mencegah foto/layar HP).</div>
           </div>
+          <div id="tc-enroll-progress-box" class="hidden p-2.5 rounded-2xl border bg-purple-50/90 border-purple-200 text-[11px] space-y-1.5">
+            <div class="flex items-center justify-between font-bold text-purple-950">
+              <span>🎯 Pendaftaran Akurat 3-Sampel:</span>
+              <span id="tc-enroll-step-badge" class="px-2 py-0.5 rounded-md bg-white border border-purple-300 text-purple-900 font-extrabold text-[10px]">Sampel 0/3</span>
+            </div>
+            <div id="tc-enroll-step-guide" class="text-[10px] text-purple-800 font-semibold">Langkah 1/3: Hadap lurus ke depan kamera dengan pencahayaan terang.</div>
+            <div id="tc-enroll-thumbs" class="flex items-center gap-2 pt-0.5"></div>
+          </div>
           <div id="tc-face-reset-wrap" class="hidden text-center pt-1">
             <button type="button" id="btn-tc-reset-face" onclick="" class="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-xl text-[11px] font-bold cursor-pointer">🔄 Reset Wajah Terdaftar Guru Ini</button>
           </div>
@@ -817,14 +825,16 @@
       studentCameraStream: null,
       canInstallPwa: false,
       faceRecognitionEnabled: true,
-      faceMatchThreshold: 64,
-      faceMaxEuclideanDistance: 0.36,
+      faceMatchThreshold: 70,
+      faceMaxEuclideanDistance: 0.30,
+      faceMinCosineSimilarity: 0.90,
       faceBlinkRequired: true,
       faceAllowFallback: false,
       tempFaceTeacherId: null,
       tempFacePhotoData: '',
       tcBlinkDetected: false,
       tcLiveDescriptor128: null,
+      tcEnrollSamples: [],
       attendanceSettings: {
         startTime: '06:00',
         lateThreshold: '07:00',
@@ -5817,17 +5827,108 @@
       return Math.sqrt(sumSq);
     }
 
+    function computeCosineSimilarity128(descA, descB) {
+      if (!Array.isArray(descA) || !Array.isArray(descB) || descA.length !== 128 || descB.length !== 128) {
+        return 0;
+      }
+      let dot = 0, normA = 0, normB = 0;
+      for (let i = 0; i < 128; i++) {
+        const a = Number(descA[i]) || 0;
+        const b = Number(descB[i]) || 0;
+        dot += a * b;
+        normA += a * a;
+        normB += b * b;
+      }
+      const denom = Math.sqrt(normA) * Math.sqrt(normB);
+      return denom > 0 ? dot / denom : 0;
+    }
+
+    function averageFaceDescriptors128(descriptorsList) {
+      const valid = (descriptorsList || []).filter(d => Array.isArray(d) && d.length === 128);
+      if (valid.length === 0) return null;
+      const avg = new Array(128).fill(0);
+      for (const vec of valid) {
+        for (let i = 0; i < 128; i++) {
+          avg[i] += Number(vec[i]) || 0;
+        }
+      }
+      for (let i = 0; i < 128; i++) {
+        avg[i] = avg[i] / valid.length;
+      }
+      return avg.map(v => Number(v.toFixed(6)));
+    }
+
+    function updateEnrollProgressUI() {
+      const box = document.getElementById('tc-enroll-progress-box');
+      const badge = document.getElementById('tc-enroll-step-badge');
+      const guide = document.getElementById('tc-enroll-step-guide');
+      const thumbs = document.getElementById('tc-enroll-thumbs');
+      const capBtn = document.getElementById('btn-tc-capture-face');
+      const subBtn = document.getElementById('btn-tc-submit-face');
+      if (!box) return;
+
+      if (state.tcFaceActionType !== 'enroll') {
+        box.classList.add('hidden');
+        if (capBtn) capBtn.textContent = '📸 Ambil Foto Wajah';
+        if (subBtn) subBtn.textContent = '✅ Kirim Absen';
+        return;
+      }
+
+      box.classList.remove('hidden');
+      const count = (state.tcEnrollSamples || []).length;
+      const guides = [
+        'Langkah 1/3: Hadap lurus ke depan kamera dengan cahaya cukup.',
+        'Langkah 2/3: Miringkan wajah sedikit ke KIRI (±10°), lalu klik Ambil Sampel.',
+        'Langkah 3/3: Miringkan wajah sedikit ke KANAN (±10°), lalu klik Ambil Sampel.',
+        '✅ 3/3 Sampel lengkap! Klik "Simpan Wajah" untuk menyimpan profil biometrik akurat.'
+      ];
+      if (badge) badge.textContent = `Sampel ${count}/3`;
+      if (guide) guide.textContent = guides[Math.min(count, 3)];
+      if (thumbs) {
+        thumbs.innerHTML = [0, 1, 2].map(idx => {
+          const item = state.tcEnrollSamples[idx];
+          if (item?.photoDataUrl) {
+            return `<div class="relative"><img src="${item.photoDataUrl}" class="w-10 h-10 rounded-xl object-cover border-2 border-emerald-500" /><span class="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-600 text-white text-[9px] font-black flex items-center justify-center">${idx + 1}</span></div>`;
+          }
+          return `<div class="w-10 h-10 rounded-xl border border-dashed border-purple-300 bg-white/80 text-purple-400 flex items-center justify-center font-bold text-[10px]">${idx + 1}</div>`;
+        }).join('');
+      }
+      if (capBtn) {
+        capBtn.textContent = count < 3 ? `📸 Ambil Sampel ${count + 1}/3` : '🔄 Ulangi 3 Sampel';
+      }
+      if (subBtn) {
+        subBtn.textContent = count >= 3 ? '💾 Simpan Wajah (3/3)' : `💾 Simpan Wajah (${count}/3)`;
+      }
+    }
+
+    async function extractBiometricDescriptor128FromVideo(videoEl, minConfidence = 0.68) {
+      await ensureFaceApiModelsLoaded();
+      const allFaces = await faceapi
+        .detectAllFaces(videoEl, new faceapi.SsdMobilenetv1Options({ minConfidence }))
+        .withFaceLandmarks()
+        .withFaceDescriptors();
+
+      if (!allFaces || allFaces.length === 0) {
+        throw new Error('Wajah tidak terdeteksi jelas di kamera. Pastikan wajah terang & menghadap depan.');
+      }
+      if (allFaces.length > 1) {
+        throw new Error('Terdeteksi lebih dari 1 wajah di kamera! Pastikan hanya 1 orang di depan kamera.');
+      }
+      const det = allFaces[0];
+      if (!det?.descriptor) {
+        throw new Error('Gagal mengekstrak vektor biometrik wajah 128-dimensi.');
+      }
+      const boxW = det.detection?.box?.width || 0;
+      if (boxW < 95) {
+        throw new Error('Wajah terlalu jauh dari kamera. Dekatkan wajah agar mengisi lingkaran.');
+      }
+      return Array.from(det.descriptor).map(v => Number(Number(v).toFixed(6)));
+    }
+
     function updateFaceLivenessUI(statusText = '', isPassed = false) {
       const badgeEl = document.getElementById('tc-blink-badge');
       const detailEl = document.getElementById('tc-liveness-detail');
       if (!badgeEl || !detailEl) return;
-
-      if (!state.faceBlinkRequired) {
-        badgeEl.className = 'px-2 py-0.5 rounded-md bg-slate-100 border border-slate-300 text-slate-700 font-extrabold text-[10px]';
-        badgeEl.textContent = 'Opsional (Nonaktif)';
-        detailEl.textContent = 'Deteksi kedipan mata sedang dimatikan; pastikan wajah asli berada di kamera.';
-        return;
-      }
 
       if (state.tcBlinkDetected || isPassed) {
         badgeEl.className = 'px-2 py-0.5 rounded-md bg-emerald-100 border border-emerald-400 text-emerald-900 font-extrabold text-[10px]';
@@ -5957,7 +6058,7 @@
         if (String(other.id) === String(targetTeacherId)) continue;
         if (!Array.isArray(other.faceDescriptor) || other.faceDescriptor.length !== 128) continue;
         const dist = computeEuclideanDistance128(descriptor128, other.faceDescriptor);
-        if (dist !== null && dist <= 0.38) {
+        if (dist !== null && dist <= 0.35) {
           return { teacher: other, distance: dist };
         }
       }
@@ -6141,13 +6242,13 @@
       }
       showToast(
         state.faceRecognitionEnabled
-          ? '🟢 Pencocokan Wajah Terdaftar AKTIF (ON)'
-          : '⚪ Pencocokan Wajah Terdaftar NONAKTIF (OFF)'
+          ? '🟢 Pencocokan Wajah Terdaftar AKTIF (ON) — Wajah akan dicocokkan dengan biometrik terdaftar.'
+          : '⚪ Pencocokan Wajah Terdaftar NONAKTIF (OFF) — Hanya merekam foto bukti wajah.'
       );
       renderApp();
     };
 
-    window.saveTeacherFaceEnrollment = async (teacherId, photoDataUrl) => {
+    window.saveTeacherFaceEnrollment = async (teacherId, photoDataUrl, precomputedDescriptor128 = null) => {
       const tc = state.teachers.find(t => String(t.id) === String(teacherId));
       if (!tc || !photoDataUrl) {
         window.showToast('Ambil foto wajah guru terlebih dahulu!', 'error');
@@ -6161,19 +6262,24 @@
       }
 
       const croppedFaceUrl = faceCheck.croppedDataUrl;
-      let descriptor128 = null;
-      try {
-        descriptor128 = await extractBiometricDescriptor128FromDataUrl(photoDataUrl);
-      } catch (err) {
-        window.showToast(`❌ ${err?.message || 'Gagal mengekstrak biometrik wajah 128-dimensi'}`, 'error');
-        return false;
+      let descriptor128 = Array.isArray(precomputedDescriptor128) && precomputedDescriptor128.length === 128
+        ? precomputedDescriptor128
+        : null;
+
+      if (!descriptor128) {
+        try {
+          descriptor128 = await extractBiometricDescriptor128FromDataUrl(photoDataUrl);
+        } catch (err) {
+          window.showToast(`❌ ${err?.message || 'Gagal mengekstrak biometrik wajah 128-dimensi'}`, 'error');
+          return false;
+        }
       }
 
-      // Tolak pendaftaran wajah yang sama pada dua akun guru berbeda (Euclidean Distance <= 0.38)
+      // Tolak pendaftaran wajah yang sama pada dua akun guru berbeda (Euclidean Distance <= 0.35)
       const duplicateMatch = findDuplicateTeacherFace(teacherId, descriptor128);
       if (duplicateMatch) {
         window.showToast(
-          `❌ Wajah ini sudah terdaftar pada akun guru "${duplicateMatch.teacher.name}" (Jarak: ${duplicateMatch.distance.toFixed(2)} ≤ 0.38). Pendaftaran duplikat ditolak!`,
+          `❌ Wajah ini sudah terdaftar pada akun guru "${duplicateMatch.teacher.name}" (Jarak: ${duplicateMatch.distance.toFixed(2)} ≤ 0.35). Pendaftaran duplikat ditolak!`,
           'error'
         );
         return false;
@@ -6202,7 +6308,7 @@
         }
       }
 
-      window.showToast(`✅ Wajah biometrik 128-dimensi ${tc.name} berhasil didaftarkan!`);
+      window.showToast(`✅ Profil wajah biometrik 3-sampel ${tc.name} berhasil didaftarkan!`);
       renderApp();
       return true;
     };
@@ -6269,6 +6375,8 @@
       state.tcFaceActionType = 'enroll';
       state.tempFaceTeacherId = presetTeacherId || null;
       state.tcFacePhotoData = '';
+      state.tcLiveDescriptor128 = null;
+      state.tcEnrollSamples = [];
 
       const isGuru = state.currentUser?.role === 'Guru';
       const defaultId = isGuru
@@ -6291,15 +6399,15 @@
       const titleEl = document.getElementById('tc-face-modal-title');
       const subEl = document.getElementById('tc-face-modal-sub');
       if (titleEl) {
-        titleEl.textContent = '🤳 Pendaftaran Wajah Referensi Guru';
+        titleEl.textContent = '🤳 Pendaftaran Wajah Referensi Guru (3-Sampel)';
       }
       if (subEl) {
-        subEl.textContent = 'Ambil foto wajah depan guru untuk disimpan sebagai referensi pencocokan wajah';
+        subEl.textContent = 'Ambil 3 sampel wajah (lurus, sedikit kiri, sedikit kanan) untuk akurasi maksimal';
       }
 
       const gpsBox = document.getElementById('tc-gps-status-box');
       if (gpsBox) gpsBox.classList.add('hidden');
-
+      updateEnrollProgressUI();
       const targetGuruObj = state.teachers.find(t => String(t.id) === String(defaultId));
       const resetWrap = document.getElementById('tc-face-reset-wrap');
       const resetBtn = document.getElementById('btn-tc-reset-face');
@@ -6387,11 +6495,33 @@
     window.captureTeacherFaceSnap = async () => {
       const vidEl = document.getElementById('tc-face-video');
       const imgEl = document.getElementById('tc-face-preview-img');
+
+      // Jika dalam mode pendaftaran 3-sampel dan sudah 3/3 lalu klik ulang, reset sampel & hidupkan video lagi
+      if (state.tcFaceActionType === 'enroll' && state.tcEnrollSamples.length >= 3) {
+        state.tcEnrollSamples = [];
+        state.tcFacePhotoData = '';
+        state.tcLiveDescriptor128 = null;
+        if (imgEl) { imgEl.src = ''; imgEl.classList.add('hidden'); }
+        if (vidEl) vidEl.classList.remove('hidden');
+        updateEnrollProgressUI();
+        showToast('🔄 Sampel di-reset. Silakan ambil ulang 3 sampel wajah.');
+        return;
+      }
+
       if (!vidEl || vidEl.videoWidth === 0) {
         return showToast('Kamera wajah belum aktif atau tidak tersedia.', 'error');
       }
       if (state.faceBlinkRequired && !state.tcBlinkDetected) {
         return showToast('❌ Kedipan mata belum terdeteksi! Kedipkan mata 1× di depan kamera sebelum mengambil foto.', 'error');
+      }
+
+      // Ekstrak vektor 128-dimensi langsung dari video resolusi penuh (jauh lebih tajam daripada JPEG kecil)
+      let desc128 = null;
+      try {
+        const minConf = state.tcFaceActionType === 'enroll' ? 0.72 : 0.65;
+        desc128 = await extractBiometricDescriptor128FromVideo(vidEl, minConf);
+      } catch (err) {
+        return showToast(`❌ ${err?.message || 'Wajah tidak terdeteksi jelas saat penjepretan.'}`, 'error');
       }
 
       const canvas = document.createElement('canvas');
@@ -6404,21 +6534,48 @@
       ctx.drawImage(vidEl, 0, 0, canvas.width, canvas.height);
       ctx.restore();
 
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.80);
       const faceCheck = await detectAndCropFaceDataUrl(dataUrl);
       if (!faceCheck.ok) {
-        state.tcFacePhotoData = '';
         return showToast(`❌ ${faceCheck.reason}`, 'error');
       }
 
-      try {
-        const desc128 = await extractBiometricDescriptor128FromDataUrl(dataUrl);
-        state.tcLiveDescriptor128 = desc128;
-      } catch (err) {
-        state.tcFacePhotoData = '';
-        return showToast(`❌ ${err?.message || 'Wajah tidak terdeteksi jelas saat penjepretan.'}`, 'error');
+      // Mode Pendaftaran 3-Sampel (Rata-rata Vektor 128-Dimensi)
+      if (state.tcFaceActionType === 'enroll') {
+        if (state.tcEnrollSamples.length > 0) {
+          const distFromFirst = computeEuclideanDistance128(state.tcEnrollSamples[0].descriptor128, desc128);
+          if (distFromFirst !== null && distFromFirst > 0.36) {
+            return showToast('❌ Sampel wajah terlalu berbeda dari sampel pertama! Pastikan orang yang sama di depan kamera.', 'error');
+          }
+        }
+
+        state.tcEnrollSamples.push({
+          descriptor128: desc128,
+          photoDataUrl: faceCheck.croppedDataUrl
+        });
+        playBeep();
+        updateEnrollProgressUI();
+
+        if (state.tcEnrollSamples.length < 3) {
+          showToast(`✅ Sampel ${state.tcEnrollSamples.length}/3 tersimpan! Lanjut posisi berikutnya.`);
+          return;
+        }
+
+        const averaged128 = averageFaceDescriptors128(state.tcEnrollSamples.map(s => s.descriptor128));
+        state.tcLiveDescriptor128 = averaged128;
+        state.tcFacePhotoData = state.tcEnrollSamples[0].photoDataUrl;
+        stopFaceLivenessMonitor();
+        if (imgEl) {
+          imgEl.src = state.tcFacePhotoData;
+          imgEl.classList.remove('hidden');
+        }
+        if (vidEl) vidEl.classList.add('hidden');
+        showToast('🎉 3/3 Sampel wajah lengkap & dirata-rata! Klik "Simpan Wajah (3/3)".');
+        return;
       }
 
+      // Mode Absen Datang / Pulang
+      state.tcLiveDescriptor128 = desc128;
       stopFaceLivenessMonitor();
       state.tcFacePhotoData = faceCheck.croppedDataUrl;
       if (imgEl) {
@@ -6426,11 +6583,16 @@
         imgEl.classList.remove('hidden');
       }
       if (vidEl) vidEl.classList.add('hidden');
+      playBeep();
       showToast('📸 Wajah & kedipan mata terverifikasi — foto berhasil diambil!');
     };
 
     window.submitTeacherFaceAttendance = async () => {
-      if (!state.tcFacePhotoData) {
+      if (state.tcFaceActionType === 'enroll') {
+        if (state.tcEnrollSamples.length < 3 || !state.tcLiveDescriptor128 || !state.tcFacePhotoData) {
+          return showToast(`Ambil lengkap 3 sampel wajah terlebih dahulu (saat ini ${state.tcEnrollSamples.length}/3)!`, 'error');
+        }
+      } else if (!state.tcFacePhotoData) {
         return showToast('Silakan klik "Ambil Foto Wajah" terlebih dahulu (wajah & kedipan mata wajib terdeteksi)!', 'error');
       }
 
@@ -6441,7 +6603,7 @@
 
       if (state.tcFaceActionType === 'enroll') {
         const targetEnrollId = selectedId || state.tempFaceTeacherId;
-        const enrolled = await window.saveTeacherFaceEnrollment(targetEnrollId, state.tcFacePhotoData);
+        const enrolled = await window.saveTeacherFaceEnrollment(targetEnrollId, state.tcFacePhotoData, state.tcLiveDescriptor128);
         if (enrolled) window.closeTeacherFaceModal();
         return;
       }
@@ -6476,12 +6638,30 @@
         }
 
         const euDist = computeEuclideanDistance128(refDesc, liveDesc128);
-        const maxDist = Math.min(0.36, Number(state.faceMaxEuclideanDistance ?? 0.36));
+        const cosSim = computeCosineSimilarity128(refDesc, liveDesc128);
+        const maxDist = Math.min(0.30, Number(state.faceMaxEuclideanDistance ?? 0.30));
+        const minCosSim = Math.max(0.90, Number(state.faceMinCosineSimilarity ?? 0.90));
         const rawMatchPct = euDist !== null ? Math.max(0, Math.min(100, Math.round((1 - euDist) * 100))) : 0;
         const minMatchPct = Math.round((1 - maxDist) * 100);
-        if (euDist === null || euDist > maxDist || rawMatchPct < minMatchPct) {
+
+        // Verifikasi 1-to-N: tolak jika wajah justru lebih cocok dengan akun guru lain
+        const closerOther = state.teachers.find(other => {
+          if (String(other.id) === String(tc.id)) return false;
+          if (!Array.isArray(other.faceDescriptor) || other.faceDescriptor.length !== 128) return false;
+          const dOther = computeEuclideanDistance128(other.faceDescriptor, liveDesc128);
+          return dOther !== null && euDist !== null && dOther < euDist && dOther <= 0.34;
+        });
+        if (closerOther) {
           return showToast(
-            `❌ Wajah TIDAK COCOK dengan ${tc.name}! (Kecocokan: ${rawMatchPct}% < Min. ${minMatchPct}% • Jarak: ${euDist !== null ? euDist.toFixed(2) : '-'} > ${maxDist.toFixed(2)}). Absen ditolak.`,
+            `❌ Wajah terdeteksi lebih cocok dengan akun guru lain (${closerOther.name}), bukan ${tc.name}. Absen ditolak!`,
+            'error'
+          );
+        }
+
+        // Wajib lolos KEDUA metrik: Euclidean <= 0.30 (>= 70%) DAN Cosine Similarity >= 0.90
+        if (euDist === null || euDist > maxDist || rawMatchPct < minMatchPct || cosSim < minCosSim) {
+          return showToast(
+            `❌ Wajah TIDAK COCOK dengan ${tc.name}! (Kecocokan: ${rawMatchPct}% < Min. ${minMatchPct}% • Jarak: ${euDist !== null ? euDist.toFixed(2) : '-'} > ${maxDist.toFixed(2)} • Cosine: ${(cosSim * 100).toFixed(0)}%). Absen ditolak.`,
             'error'
           );
         }
@@ -6587,6 +6767,7 @@
       state.tcFacePhotoData = '';
       state.tcBlinkDetected = false;
       state.tcLiveDescriptor128 = null;
+      state.tcEnrollSamples = [];
       document.getElementById('modal-teacher-face-att')?.classList.add('hidden');
     };
 
@@ -6668,10 +6849,13 @@
     window.openTeacherFaceModal = async (actionType = 'in', presetTeacherId = '') => {
       state.tcFaceActionType = actionType === 'out' ? 'out' : 'in';
       state.tcFacePhotoData = '';
+      state.tcLiveDescriptor128 = null;
+      state.tcEnrollSamples = [];
       state.tcCurrentGps = null;
 
       const resetWrap = document.getElementById('tc-face-reset-wrap');
       if (resetWrap) resetWrap.classList.add('hidden');
+      updateEnrollProgressUI();
 
       const isGuru = state.currentUser?.role === 'Guru';
       const defaultId = isGuru
@@ -6904,7 +7088,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 class="font-black text-base text-slate-900">🤳 Presensi Guru (Datang, Pulang, GPS Wajah & Dinas Luar)</h3>
-              <p class="text-xs text-slate-500">Radius sekolah aktif: <b>${cfg.radiusMeters || 100} meter</b> • Biometrik 128-Dimensi (Min. Cocok <b>${Math.round((1 - Math.min(0.36, Number(state.faceMaxEuclideanDistance ?? 0.36))) * 100)}%</b> / Jarak ≤ <b>${Math.min(0.36, Number(state.faceMaxEuclideanDistance ?? 0.36)).toFixed(2)}</b>) & Kedipan Mata (EAR).</p>
+              <p class="text-xs text-slate-500">Radius sekolah aktif: <b>${cfg.radiusMeters || 100} meter</b> • Biometrik 128-Dimensi 3-Sampel (Min. Cocok <b>70%</b> / Jarak ≤ <b>0.30</b> & Cosine ≥ <b>90%</b>) & Kedipan Mata (EAR).</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-purple-200">
