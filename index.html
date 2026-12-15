@@ -395,6 +395,74 @@
       </div>
     </div>
 
+    <!-- MODAL EDIT & KOREKSI PRESENSI GURU (KHUSUS ADMIN) -->
+    <div id="modal-teacher-admin-edit" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-[1000003] flex items-center justify-center p-4 no-print">
+      <div class="bg-white max-w-md w-full rounded-3xl p-6 space-y-4 shadow-2xl border border-slate-200 text-xs">
+        <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+          <div>
+            <h3 class="font-black text-base text-slate-900">✏️ Edit Presensi Guru (Admin)</h3>
+            <p id="tc-admin-edit-teacher-label" class="text-[11px] text-purple-800 font-bold mt-0.5">-</p>
+          </div>
+          <button type="button" onclick="document.getElementById('modal-teacher-admin-edit').classList.add('hidden')" class="px-2.5 py-1 bg-slate-100 rounded-xl font-bold cursor-pointer">✕</button>
+        </div>
+        <form onsubmit="window.saveAdminEditTeacherAtt(event)" class="space-y-3">
+          <input type="hidden" id="tc-admin-edit-teacher-id" value="" />
+          <input type="hidden" id="tc-admin-edit-date" value="" />
+          <div>
+            <label class="font-bold block mb-1 text-slate-700">Status Kehadiran *</label>
+            <select id="tc-admin-edit-status" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white">
+              <option value="Hadir">✅ Hadir (H)</option>
+              <option value="Terlambat">⏰ Terlambat (T)</option>
+              <option value="Dinas Luar">🚗 Dinas Luar (DL)</option>
+              <option value="Sakit">🩺 Sakit (S)</option>
+              <option value="Izin">📝 Izin (I)</option>
+              <option value="Cuti">🏖️ Cuti (C)</option>
+              <option value="Alpa">❌ Alpa / Tanpa Keterangan (A)</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="font-bold text-slate-700">Jam Datang</label>
+                <button type="button" onclick="document.getElementById('tc-admin-edit-in').value=''" class="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer">Kosongkan</button>
+              </div>
+              <input type="time" id="tc-admin-edit-in" class="w-full p-2.5 border border-slate-300 rounded-xl font-mono font-bold bg-white" />
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="font-bold text-slate-700">Jam Pulang</label>
+                <button type="button" onclick="document.getElementById('tc-admin-edit-out').value=''" class="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer">Kosongkan</button>
+              </div>
+              <input type="time" id="tc-admin-edit-out" class="w-full p-2.5 border border-slate-300 rounded-xl font-mono font-bold bg-white" />
+            </div>
+          </div>
+          <div>
+            <label class="font-bold block mb-1 text-slate-700">Keterangan / Alasan / No. Surat (Opsional)</label>
+            <textarea id="tc-admin-edit-note" rows="2" placeholder="Contoh: Izin keperluan keluarga / Surat dokter / Koreksi lupa absen pulang" class="w-full p-2.5 border border-slate-300 rounded-xl"></textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="document.getElementById('modal-teacher-admin-edit').classList.add('hidden')" class="px-4 py-2 border border-slate-300 rounded-xl font-bold cursor-pointer">Batal</button>
+            <button type="submit" class="px-4 py-2 text-white rounded-xl font-bold cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">💾 Simpan Koreksi</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL KONFIRMASI RESET PRESENSI GURU (NON-BLOCKING) -->
+    <div id="modal-teacher-att-reset-confirm" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-[1000004] flex items-center justify-center p-4 no-print">
+      <div class="bg-white max-w-sm w-full rounded-3xl p-6 space-y-4 shadow-2xl border border-slate-200 text-center">
+        <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto text-xl font-black">🗑️</div>
+        <div class="space-y-1">
+          <h3 class="font-black text-base text-slate-900">Reset Presensi Guru?</h3>
+          <p id="tc-reset-confirm-desc" class="text-xs text-slate-600">Catatan presensi guru pada tanggal terpilih akan dihapus.</p>
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="document.getElementById('modal-teacher-att-reset-confirm').classList.add('hidden')" class="flex-1 py-2.5 border border-slate-300 rounded-xl font-bold text-xs text-slate-700 hover:bg-slate-50 cursor-pointer">Batal</button>
+          <button type="button" onclick="window.executeResetTeacherAtt()" class="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs cursor-pointer shadow-sm">Ya, Reset Data</button>
+        </div>
+      </div>
+    </div>
+
     <!-- MODAL PRATINJAU PERBESAR GAMBAR LAMPIRAN JURNAL -->
     <div id="modal-journal-photo-zoom" onclick="this.classList.add('hidden')" class="hidden fixed inset-0 bg-black/85 backdrop-blur-xs z-[1000005] flex items-center justify-center p-3 sm:p-5 no-print">
       <div onclick="event.stopPropagation()" class="bg-white max-w-3xl w-full rounded-3xl p-4 space-y-3 shadow-2xl border border-slate-200">
@@ -823,6 +891,7 @@
       teacherImportPreview: [],
       pendingBulkDeleteTarget: null,
       pendingBulkPasswordTarget: null,
+      pendingResetTeacherAtt: null,
       filterAttClass: 'Semua',
       selectedAttDate: getLocalTodayStr(),
       filterRecapClass: 'Semua',
@@ -5723,6 +5792,219 @@
       renderApp();
     };
 
+    window.openAdminEditTeacherAttModal = (teacherId) => {
+      if (state.currentUser?.role !== 'Admin') {
+        return showToast('Hanya Admin yang dapat mengedit presensi guru.', 'error');
+      }
+      const tc = state.teachers.find(t => String(t.id) === String(teacherId));
+      if (!tc) return;
+      const activeDate = state.selectedTeacherAttDate || state.todayStr;
+      const rec = state.teacherAttendanceRecords.find(r =>
+        (String(r.teacherId) === String(tc.id) || (tc.nip && String(r.nip) === String(tc.nip))) &&
+        r.date === activeDate
+      );
+
+      document.getElementById('tc-admin-edit-teacher-id').value = tc.id;
+      document.getElementById('tc-admin-edit-date').value = activeDate;
+      const lbl = document.getElementById('tc-admin-edit-teacher-label');
+      if (lbl) lbl.textContent = `${tc.name} (NIP: ${tc.nip || '-'}) • Tanggal: ${activeDate}`;
+      document.getElementById('tc-admin-edit-status').value = rec?.status || 'Hadir';
+      document.getElementById('tc-admin-edit-in').value = rec?.checkInTime || '';
+      document.getElementById('tc-admin-edit-out').value = rec?.checkOutTime || '';
+      document.getElementById('tc-admin-edit-note').value = rec?.dlNote || '';
+
+      document.getElementById('modal-teacher-admin-edit')?.classList.remove('hidden');
+    };
+
+    window.saveAdminEditTeacherAtt = async (e) => {
+      e.preventDefault();
+      if (state.currentUser?.role !== 'Admin') {
+        return showToast('Hanya Admin yang dapat mengedit presensi guru.', 'error');
+      }
+      const teacherId = document.getElementById('tc-admin-edit-teacher-id')?.value;
+      const activeDate = document.getElementById('tc-admin-edit-date')?.value || state.selectedTeacherAttDate || state.todayStr;
+      const status = document.getElementById('tc-admin-edit-status')?.value || 'Hadir';
+      const rawIn = (document.getElementById('tc-admin-edit-in')?.value || '').trim();
+      const rawOut = (document.getElementById('tc-admin-edit-out')?.value || '').trim();
+      const note = (document.getElementById('tc-admin-edit-note')?.value || '').trim();
+
+      const tc = state.teachers.find(t => String(t.id) === String(teacherId));
+      if (!tc) return;
+
+      const cfg = state.attendanceSettings || {};
+      const recordId = `tatt_${activeDate}_${tc.id}`;
+      const existing = state.teacherAttendanceRecords.find(r =>
+        r.id === recordId || ((String(r.teacherId) === String(tc.id) || (tc.nip && String(r.nip) === String(tc.nip))) && r.date === activeDate)
+      );
+
+      let checkInTime = rawIn;
+      if (!checkInTime && (status === 'Hadir' || status === 'Terlambat')) {
+        checkInTime = status === 'Terlambat'
+          ? (cfg.teacherLateThreshold || cfg.lateThreshold || '07:05')
+          : (cfg.teacherStartTime || cfg.startTime || '06:30');
+      }
+
+      const prevFlag = String(existing?.gpsFlag || '');
+      const nextFlag = prevFlag.includes('GPS Mencurigakan')
+        ? (prevFlag.includes('Edit Admin') ? prevFlag : `${prevFlag} • Edit Admin`)
+        : 'Edit Admin';
+
+      const updatedRec = {
+        id: existing?.id || recordId,
+        teacherId: tc.id,
+        teacherName: tc.name,
+        nip: tc.nip || '',
+        date: activeDate,
+        checkInTime,
+        checkOutTime: rawOut,
+        status,
+        inLat: existing?.inLat ?? null,
+        inLng: existing?.inLng ?? null,
+        inDistanceM: existing?.inDistanceM ?? null,
+        inPhoto: existing?.inPhoto || '',
+        outLat: existing?.outLat ?? null,
+        outLng: existing?.outLng ?? null,
+        outDistanceM: existing?.outDistanceM ?? null,
+        outPhoto: existing?.outPhoto || '',
+        dlNote: note,
+        gpsFlag: nextFlag
+      };
+
+      state.teacherAttendanceRecords = [
+        updatedRec,
+        ...state.teacherAttendanceRecords.filter(r =>
+          !(r.id === updatedRec.id || ((String(r.teacherId) === String(tc.id) || (tc.nip && String(r.nip) === String(tc.nip))) && r.date === activeDate))
+        )
+      ];
+      if (activeDate && activeDate.length >= 7) {
+        state.filterRecapMonthYear = activeDate.substring(0, 7);
+      }
+      saveLocalCache();
+
+      if (!IS_PREVIEW && supabase) {
+        try {
+          const payload = mapTeacherAttToDb(updatedRec);
+          const { error } = await supabase.from('teacher_attendance').upsert(payload);
+          if (error && String(error.message || '').includes('gps_flag')) {
+            const { gps_flag, ...legacyPayload } = payload;
+            await supabase.from('teacher_attendance').upsert(legacyPayload);
+          }
+        } catch {}
+      }
+
+      document.getElementById('modal-teacher-admin-edit')?.classList.add('hidden');
+      showToast(`✏️ Presensi ${tc.name} (${activeDate}) diperbarui menjadi ${status}!`);
+      renderApp();
+    };
+
+    window.openResetTeacherAttModal = (teacherId) => {
+      if (state.currentUser?.role !== 'Admin') {
+        return showToast('Hanya Admin yang dapat mereset presensi guru.', 'error');
+      }
+      const tc = state.teachers.find(t => String(t.id) === String(teacherId));
+      const activeDate = state.selectedTeacherAttDate || state.todayStr;
+      state.pendingResetTeacherAtt = { teacherId, date: activeDate };
+      const descEl = document.getElementById('tc-reset-confirm-desc');
+      if (descEl) {
+        descEl.textContent = `Hapus catatan presensi ${tc?.name || 'Guru'} pada tanggal ${activeDate}?`;
+      }
+      document.getElementById('modal-teacher-att-reset-confirm')?.classList.remove('hidden');
+    };
+
+    window.executeResetTeacherAtt = async () => {
+      const pending = state.pendingResetTeacherAtt;
+      if (!pending || state.currentUser?.role !== 'Admin') return;
+      const tc = state.teachers.find(t => String(t.id) === String(pending.teacherId));
+      const targetDate = pending.date;
+
+      const matchedIds = state.teacherAttendanceRecords
+        .filter(r =>
+          (String(r.teacherId) === String(pending.teacherId) || (tc?.nip && String(r.nip) === String(tc.nip))) &&
+          r.date === targetDate
+        )
+        .map(r => r.id);
+
+      state.teacherAttendanceRecords = state.teacherAttendanceRecords.filter(r =>
+        !((String(r.teacherId) === String(pending.teacherId) || (tc?.nip && String(r.nip) === String(tc.nip))) && r.date === targetDate)
+      );
+      saveLocalCache();
+
+      if (!IS_PREVIEW && supabase) {
+        try {
+          if (matchedIds.length > 0) {
+            await supabase.from('teacher_attendance').delete().in('id', matchedIds);
+          }
+          await supabase.from('teacher_attendance').delete().eq('teacher_id', pending.teacherId).eq('date', targetDate);
+        } catch {}
+      }
+
+      state.pendingResetTeacherAtt = null;
+      document.getElementById('modal-teacher-att-reset-confirm')?.classList.add('hidden');
+      showToast(`🗑️ Presensi ${tc?.name || 'Guru'} pada ${targetDate} berhasil di-reset.`);
+      renderApp();
+    };
+
+    function getTeacherDayStatusInfo(rec, dateKey, holInfo, todayStr, tcEnd) {
+      const isPastDay = dateKey < todayStr;
+      if (rec) {
+        const st = rec.status || 'Hadir';
+        const earlyOut = isTeacherEarlyCheckout(rec, tcEnd);
+        const missingOut = (st === 'Hadir' || st === 'Terlambat') && Boolean(rec.checkInTime) && !rec.checkOutTime && isPastDay;
+        const codeMap = {
+          'Hadir': 'H',
+          'Terlambat': 'T',
+          'Dinas Luar': 'DL',
+          'Sakit': 'S',
+          'Izin': 'I',
+          'Cuti': 'C',
+          'Alpa': 'A',
+          'Libur': 'L'
+        };
+        return {
+          code: codeMap[st] || 'H',
+          status: st,
+          earlyOut,
+          missingOut,
+          rec
+        };
+      }
+      if (holInfo) {
+        return { code: 'L', status: 'Libur', earlyOut: false, missingOut: false, rec: null, holName: holInfo.name };
+      }
+      if (isPastDay) {
+        return { code: 'A', status: 'Alpa', earlyOut: false, missingOut: false, rec: null };
+      }
+      return { code: '', status: '', earlyOut: false, missingOut: false, rec: null };
+    }
+
+    function renderTeacherStatusBadge(status, isPastUnrecorded = false) {
+      if (!status && !isPastUnrecorded) {
+        return `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">Belum Absen</span>`;
+      }
+      const st = status || 'Alpa';
+      const map = {
+        'Hadir': 'bg-emerald-100 text-emerald-800',
+        'Terlambat': 'bg-amber-100 text-amber-800',
+        'Dinas Luar': 'bg-sky-100 text-sky-800',
+        'Sakit': 'bg-blue-100 text-blue-800',
+        'Izin': 'bg-indigo-100 text-indigo-800',
+        'Cuti': 'bg-violet-100 text-violet-800',
+        'Alpa': 'bg-rose-100 text-rose-800',
+        'Libur': 'bg-rose-50 text-rose-700 border border-rose-200'
+      };
+      const labelMap = {
+        'Hadir': '✅ Hadir',
+        'Terlambat': '⏰ Terlambat',
+        'Dinas Luar': '🚗 Dinas Luar (DL)',
+        'Sakit': '🩺 Sakit (S)',
+        'Izin': '📝 Izin (I)',
+        'Cuti': '🏖️ Cuti (C)',
+        'Alpa': '❌ Alpa (A)',
+        'Libur': '🏖️ Libur (L)'
+      };
+      return `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${map[st] || 'bg-slate-100 text-slate-700'}">${labelMap[st] || escapeHtml(st)}</span>`;
+    }
+
     window.saveTeacherAttendanceTimeSettings = async (e) => {
       e.preventDefault();
       const teacherStartTime = document.getElementById('tc-set-start')?.value || '06:00';
@@ -5793,28 +6075,40 @@
               : `<span class="inline-block mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[10px] font-semibold">Belum Terkunci HP</span>`;
 
             const earlyOut = isTeacherEarlyCheckout(rec, tcEnd);
+            const holInfo = window.getHolidayInfo(activeDate);
+            const isPastDate = activeDate < state.todayStr;
+            const missingOut = rec && (rec.status === 'Hadir' || rec.status === 'Terlambat') && rec.checkInTime && !rec.checkOutTime && isPastDate;
+            const autoAlpaPast = !rec && !holInfo && isPastDate;
 
-            const statusBadge = !rec
-              ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">Belum Absen</span>`
-              : rec.status === 'Dinas Luar'
-                ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800">🚗 Dinas Luar (DL)</span>`
-                : rec.status === 'Terlambat'
-                  ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">⏰ Terlambat</span>`
-                  : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">✅ Hadir</span>`;
+            const statusBadge = renderTeacherStatusBadge(rec?.status || (holInfo ? 'Libur' : (autoAlpaPast ? 'Alpa' : '')), autoAlpaPast);
 
             const earlyBadgeHtml = earlyOut
-              ? `<span title="Pulang sebelum pukul ${tcEnd} WIB" class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">⚠️ Pulang Cepat</span>`
+              ? `<span title="Pulang sebelum pukul ${tcEnd} WIB" class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">⚠️ Pulang Cepat</span>`
               : '';
 
-            const gpsFlagBadgeHtml = rec?.gpsFlag
-              ? `<span title="${escapeHtml(rec.gpsFlag)}" class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-900 border border-orange-300">⚠️ GPS Mencurigakan</span>`
+            const tapBadgeHtml = missingOut
+              ? `<span title="Tidak Absen Pulang (TAP)" class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-800 border border-orange-200">⚠️ TAP</span>`
+              : '';
+
+            const hasGpsAnomaly = rec?.gpsFlag && String(rec.gpsFlag).includes('GPS Mencurigakan');
+            const isAdminEdited = rec?.gpsFlag && String(rec.gpsFlag).includes('Edit Admin');
+
+            const gpsFlagBadgeHtml = hasGpsAnomaly
+              ? `<span title="${escapeHtml(rec.gpsFlag)}" class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-900 border border-orange-300">⚠️ GPS Mencurigakan</span>`
+              : '';
+
+            const adminEditBadgeHtml = isAdminEdited
+              ? `<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-200">✏️ Edit Admin</span>`
               : '';
 
             const distInfo = !rec
-              ? ''
-              : rec.status === 'Dinas Luar'
-                ? `<div class="text-[10px] text-sky-700 font-medium mt-0.5">${escapeHtml(rec.dlNote || 'Dinas Luar')}</div>`
-                : `<div class="text-[10px] text-slate-500 font-mono mt-0.5">GPS: ${rec.inDistanceM != null ? rec.inDistanceM + 'm' : '-'}${rec.outDistanceM != null ? ' / ' + rec.outDistanceM + 'm' : ''}</div>`;
+              ? (autoAlpaPast ? `<div class="text-[10px] text-rose-600 font-medium mt-0.5">Tidak ada catatan absensi pada hari efektif</div>` : '')
+              : ['Dinas Luar', 'Sakit', 'Izin', 'Cuti', 'Alpa'].includes(rec.status)
+                ? `<div class="text-[10px] text-slate-600 font-medium mt-0.5">${escapeHtml(rec.dlNote || rec.status)}</div>`
+                : `<div class="text-[10px] text-slate-500 font-mono mt-0.5">GPS: ${rec.inDistanceM != null ? rec.inDistanceM + 'm' : '-'}${rec.outDistanceM != null ? ' / ' + rec.outDistanceM + 'm' : ''}${rec.dlNote ? ' • ' + escapeHtml(rec.dlNote) : ''}</div>`;
+
+            const outDisplayDesktop = rec?.checkOutTime || (missingOut ? 'TAP' : '--:--');
+            const outClassDesktop = earlyOut ? 'text-rose-700' : (missingOut ? 'text-orange-600' : 'text-blue-700');
 
             return `
               <tr class="border-b border-slate-100 hover:bg-slate-50">
@@ -5827,10 +6121,10 @@
                 </td>
                 <td class="p-3 font-mono text-xs">
                   <div>Datang: <b class="text-emerald-700">${escapeHtml(rec?.checkInTime || '--:--')}</b></div>
-                  <div>Pulang: <b class="${earlyOut ? 'text-rose-700' : 'text-blue-700'}">${escapeHtml(rec?.checkOutTime || '--:--')}</b></div>
+                  <div>Pulang: <b class="${outClassDesktop}">${escapeHtml(outDisplayDesktop)}</b></div>
                 </td>
                 <td class="p-3">
-                  <div class="flex flex-wrap items-center gap-1">${statusBadge}${earlyBadgeHtml}${gpsFlagBadgeHtml}</div>
+                  <div class="flex flex-wrap items-center gap-1">${statusBadge}${earlyBadgeHtml}${tapBadgeHtml}${gpsFlagBadgeHtml}${adminEditBadgeHtml}</div>
                   ${distInfo}
                 </td>
                 <td class="p-3 text-center">
@@ -5838,6 +6132,10 @@
                     <button type="button" onclick="window.openTeacherFaceModal('in', '${safeIdJs}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[10px] cursor-pointer">Datang</button>
                     <button type="button" onclick="window.openTeacherFaceModal('out', '${safeIdJs}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-[10px] cursor-pointer">Pulang</button>
                     <button type="button" onclick="window.openTeacherDlModal('${safeIdJs}')" class="px-2.5 py-1 bg-sky-100 hover:bg-sky-200 text-sky-900 rounded-lg font-bold text-[10px] cursor-pointer">DL</button>
+                    ${!isGuru ? `
+                      <button type="button" onclick="window.openAdminEditTeacherAttModal('${safeIdJs}')" title="Edit status & jam presensi guru" class="px-2.5 py-1 bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-lg font-bold text-[10px] cursor-pointer">✏️ Edit</button>
+                      ${rec ? `<button type="button" onclick="window.openResetTeacherAttModal('${safeIdJs}')" title="Hapus/reset data presensi tanggal ini" class="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg font-bold text-[10px] cursor-pointer">🗑️</button>` : ''}
+                    ` : ''}
                   </div>
                 </td>
               </tr>
@@ -5853,13 +6151,14 @@
               r.date === activeDate
             );
             const earlyOut = isTeacherEarlyCheckout(rec, tcEnd);
-            const statusBadge = !rec
-              ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">Belum Absen</span>`
-              : rec.status === 'Dinas Luar'
-                ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800">Dinas Luar</span>`
-                : rec.status === 'Terlambat'
-                  ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Terlambat</span>`
-                  : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Hadir</span>`;
+            const holInfo = window.getHolidayInfo(activeDate);
+            const isPastDate = activeDate < state.todayStr;
+            const missingOut = rec && (rec.status === 'Hadir' || rec.status === 'Terlambat') && rec.checkInTime && !rec.checkOutTime && isPastDate;
+            const autoAlpaPast = !rec && !holInfo && isPastDate;
+            const hasGpsAnomaly = rec?.gpsFlag && String(rec.gpsFlag).includes('GPS Mencurigakan');
+            const isAdminEdited = rec?.gpsFlag && String(rec.gpsFlag).includes('Edit Admin');
+
+            const statusBadge = renderTeacherStatusBadge(rec?.status || (holInfo ? 'Libur' : (autoAlpaPast ? 'Alpa' : '')), autoAlpaPast);
 
             const photosHtml = (rec?.inPhoto || rec?.outPhoto)
               ? `<div class="flex items-center gap-1.5 shrink-0">
@@ -5867,6 +6166,8 @@
                   ${rec.outPhoto ? `<img src="${rec.outPhoto}" onclick="window.openTeacherPhotoZoom(this.src, 'Selfie Pulang — ${escapeJsStr(tc.name)} (${rec.checkOutTime || '-'})')" class="w-11 h-11 rounded-xl object-cover border-2 border-blue-400 cursor-pointer shadow-2xs" />` : ''}
                 </div>`
               : `<div class="w-11 h-11 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">${renderIcon('scan-face', 'w-5 h-5')}</div>`;
+
+            const outDisplayMobile = rec?.checkOutTime || (missingOut ? 'TAP' : '--:--');
 
             return `
               <div class="glass-surface p-3.5 rounded-2xl shadow-2xs space-y-3">
@@ -5878,7 +6179,9 @@
                       <div class="shrink-0 flex flex-col items-end gap-1">
                         ${statusBadge}
                         ${earlyOut ? `<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-100 text-rose-800 border border-rose-200">Pulang Cepat</span>` : ''}
-                        ${rec?.gpsFlag ? `<span title="${escapeHtml(rec.gpsFlag)}" class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-orange-100 text-orange-900 border border-orange-300">⚠️ GPS Mencurigakan</span>` : ''}
+                        ${missingOut ? `<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-orange-100 text-orange-800 border border-orange-200">TAP</span>` : ''}
+                        ${hasGpsAnomaly ? `<span title="${escapeHtml(rec.gpsFlag)}" class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-orange-100 text-orange-900 border border-orange-300">⚠️ GPS Mencurigakan</span>` : ''}
+                        ${isAdminEdited ? `<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-purple-100 text-purple-800 border border-purple-200">✏️ Edit Admin</span>` : ''}
                       </div>
                     </div>
                     <div class="text-[10px] font-mono text-slate-500 mt-0.5">NIP: ${escapeHtml(tc.nip || '-')}</div>
@@ -5896,16 +6199,16 @@
                     <span class="text-[10px] font-bold text-emerald-800">Datang</span>
                     <span class="font-mono font-black text-xs text-emerald-700">${escapeHtml(rec?.checkInTime || '--:--')}</span>
                   </div>
-                  <div class="${earlyOut ? 'bg-rose-50/80 border-rose-200' : 'bg-blue-50/70 border-blue-200/80'} border rounded-xl px-3 py-2 flex items-center justify-between">
-                    <span class="text-[10px] font-bold ${earlyOut ? 'text-rose-800' : 'text-blue-800'}">Pulang</span>
-                    <span class="font-mono font-black text-xs ${earlyOut ? 'text-rose-700' : 'text-blue-700'}">${escapeHtml(rec?.checkOutTime || '--:--')}</span>
+                  <div class="${earlyOut ? 'bg-rose-50/80 border-rose-200' : (missingOut ? 'bg-orange-50/80 border-orange-200' : 'bg-blue-50/70 border-blue-200/80')} border rounded-xl px-3 py-2 flex items-center justify-between">
+                    <span class="text-[10px] font-bold ${earlyOut ? 'text-rose-800' : (missingOut ? 'text-orange-800' : 'text-blue-800')}">Pulang</span>
+                    <span class="font-mono font-black text-xs ${earlyOut ? 'text-rose-700' : (missingOut ? 'text-orange-700' : 'text-blue-700')}">${escapeHtml(outDisplayMobile)}</span>
                   </div>
                 </div>
 
                 ${rec ? `
                   <div class="flex items-center justify-between text-[10px] text-slate-500 px-0.5">
-                    <span class="inline-flex items-center gap-1">${renderIcon('map-pin', 'w-3 h-3 text-purple-600')}${rec.status === 'Dinas Luar' ? escapeHtml(rec.dlNote || 'Dinas Luar') : `GPS: ${rec.inDistanceM != null ? rec.inDistanceM + 'm' : '-'}${rec.outDistanceM != null ? ' / ' + rec.outDistanceM + 'm' : ''}`}</span>
-                    <span>${activeDate}</span>
+                    <span class="inline-flex items-center gap-1 truncate">${renderIcon('map-pin', 'w-3 h-3 text-purple-600')}${['Dinas Luar', 'Sakit', 'Izin', 'Cuti', 'Alpa'].includes(rec.status) ? escapeHtml(rec.dlNote || rec.status) : `GPS: ${rec.inDistanceM != null ? rec.inDistanceM + 'm' : '-'}${rec.outDistanceM != null ? ' / ' + rec.outDistanceM + 'm' : ''}${rec.dlNote ? ' • ' + escapeHtml(rec.dlNote) : ''}`}</span>
+                    <span class="shrink-0">${activeDate}</span>
                   </div>
                 ` : ''}
 
@@ -5914,6 +6217,12 @@
                   <button type="button" onclick="window.openTeacherFaceModal('out', '${safeIdJs}')" class="py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-[11px] cursor-pointer flex items-center justify-center gap-1">${renderIcon('log-out', 'w-3.5 h-3.5')}<span>Pulang</span></button>
                   <button type="button" onclick="window.openTeacherDlModal('${safeIdJs}')" class="py-2 bg-sky-100 hover:bg-sky-200 text-sky-900 rounded-xl font-bold text-[11px] cursor-pointer flex items-center justify-center gap-1">${renderIcon('briefcase', 'w-3.5 h-3.5')}<span>Dinas Luar</span></button>
                 </div>
+                ${!isGuru ? `
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="window.openAdminEditTeacherAttModal('${safeIdJs}')" class="flex-1 py-2 bg-purple-100 hover:bg-purple-200 text-purple-950 rounded-xl font-bold text-[11px] cursor-pointer">✏️ Edit Status / Jam (Admin)</button>
+                    ${rec ? `<button type="button" onclick="window.openResetTeacherAttModal('${safeIdJs}')" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl font-bold text-[11px] cursor-pointer">🗑️ Reset</button>` : ''}
+                  </div>
+                ` : ''}
               </div>
             `;
           }).join('');
@@ -6073,18 +6382,15 @@
         headerDays += `<th>${d}</th>`;
       }
 
-      let rows = `<tr><th colspan="${daysInMonth + 8}" style="background:#1e3a8a;color:#fff;font-size:14px;">REKAP PRESENSI GURU (JAM DATANG &amp; PULANG) PERIODE ${monthStr} - ${escapeHtml((state.schoolInfo.name || 'SDN GEDONGBOYOUNTUNG').toUpperCase())}</th></tr>`;
-      rows += `<tr style="background:#e2e8f0;font-weight:bold;"><th>No</th><th>Nama Guru / PTK</th><th>NIP</th><th>Ket</th>${headerDays}<th>H</th><th>T</th><th>DL</th><th>PC</th></tr>`;
+      let rows = `<tr><th colspan="${daysInMonth + 12}" style="background:#1e3a8a;color:#fff;font-size:14px;">REKAP PRESENSI GURU (JAM DATANG &amp; PULANG) PERIODE ${monthStr} - ${escapeHtml((state.schoolInfo.name || 'SDN GEDONGBOYOUNTUNG').toUpperCase())}</th></tr>`;
+      rows += `<tr style="background:#e2e8f0;font-weight:bold;"><th>No</th><th>Nama Guru / PTK</th><th>NIP</th><th>Ket</th>${headerDays}<th>H</th><th>T</th><th>DL</th><th>S</th><th>I</th><th>C</th><th>A</th><th>%</th></tr>`;
 
       list.forEach((tc, idx) => {
         const recs = state.teacherAttendanceRecords.filter(r =>
           (String(r.teacherId) === String(tc.id) || (tc.nip && String(r.nip) === String(tc.nip))) &&
           String(r.date || '').startsWith(monthStr)
         );
-        const h = recs.filter(r => r.status === 'Hadir').length;
-        const t = recs.filter(r => r.status === 'Terlambat').length;
-        const dl = recs.filter(r => r.status === 'Dinas Luar').length;
-        const pc = recs.filter(r => isTeacherEarlyCheckout(r, tcEnd)).length;
+        let h = 0, t = 0, dl = 0, s = 0, iz = 0, c = 0, a = 0, effDays = 0;
 
         let inCells = '';
         let outCells = '';
@@ -6092,25 +6398,37 @@
           const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
           const hol = window.getHolidayInfo(dateKey);
           const rec = recs.find(r => r.date === dateKey);
-          if (rec) {
-            if (rec.status === 'Dinas Luar') {
-              inCells += `<td>DL</td>`;
-              outCells += `<td>DL</td>`;
-            } else {
-              const earlyOut = isTeacherEarlyCheckout(rec, tcEnd);
-              inCells += `<td style="mso-number-format:'\\@';">${escapeHtml(rec.checkInTime || '-')}</td>`;
-              outCells += `<td style="mso-number-format:'\\@';${earlyOut ? 'color:#be123c;font-weight:bold;' : ''}">${escapeHtml(rec.checkOutTime ? (earlyOut ? rec.checkOutTime + ' (PC)' : rec.checkOutTime) : '-')}</td>`;
-            }
-          } else if (hol) {
+          const info = getTeacherDayStatusInfo(rec, dateKey, hol, state.todayStr, tcEnd);
+
+          if (info.code === 'H') { h++; effDays++; }
+          else if (info.code === 'T') { t++; effDays++; }
+          else if (info.code === 'DL') { dl++; effDays++; }
+          else if (info.code === 'S') { s++; effDays++; }
+          else if (info.code === 'I') { iz++; effDays++; }
+          else if (info.code === 'C') { c++; effDays++; }
+          else if (info.code === 'A') { a++; effDays++; }
+
+          if (['DL', 'S', 'I', 'C', 'A'].includes(info.code)) {
+            const colorStyle = info.code === 'A' ? 'color:#be123c;font-weight:bold;' : 'font-weight:bold;';
+            inCells += `<td style="${colorStyle}">${info.code}</td>`;
+            outCells += `<td style="${colorStyle}">${info.code}</td>`;
+          } else if (info.code === 'L') {
             inCells += `<td style="color:#be123c;">L</td>`;
             outCells += `<td style="color:#be123c;">L</td>`;
+          } else if (rec) {
+            const outLabel = rec.checkOutTime
+              ? (info.earlyOut ? `${rec.checkOutTime} (PC)` : rec.checkOutTime)
+              : (info.missingOut ? 'TAP' : '-');
+            inCells += `<td style="mso-number-format:'\\@';">${escapeHtml(rec.checkInTime || '-')}</td>`;
+            outCells += `<td style="mso-number-format:'\\@';${info.earlyOut ? 'color:#be123c;font-weight:bold;' : ''}">${escapeHtml(outLabel)}</td>`;
           } else {
             inCells += `<td></td>`;
             outCells += `<td></td>`;
           }
         }
 
-        rows += `<tr><td rowspan="2">${idx + 1}</td><td rowspan="2">${escapeHtml(tc.name)}</td><td rowspan="2" style="mso-number-format:'\\@';">${escapeHtml(tc.nip || '-')}</td><td>Datang</td>${inCells}<td rowspan="2">${h}</td><td rowspan="2">${t}</td><td rowspan="2">${dl}</td><td rowspan="2">${pc}</td></tr>`;
+        const pctStr = effDays > 0 ? `${Math.round(((h + t + dl) / effDays) * 100)}%` : '-';
+        rows += `<tr><td rowspan="2">${idx + 1}</td><td rowspan="2">${escapeHtml(tc.name)}</td><td rowspan="2" style="mso-number-format:'\\@';">${escapeHtml(tc.nip || '-')}</td><td>Datang</td>${inCells}<td rowspan="2">${h}</td><td rowspan="2">${t}</td><td rowspan="2">${dl}</td><td rowspan="2">${s}</td><td rowspan="2">${iz}</td><td rowspan="2">${c}</td><td rowspan="2">${a}</td><td rowspan="2">${pctStr}</td></tr>`;
         rows += `<tr><td>Pulang</td>${outCells}</tr>`;
       });
 
@@ -6149,13 +6467,14 @@
       let tableContentHtml = '';
 
       if (isDetailMode) {
-        const noColPct = 2.5;
-        const nameColPct = 17.5;
-        const ketColPct = 4.2;
-        const hColPct = 2.1;
-        const tColPct = 2.1;
-        const dlColPct = 2.4;
-        const dayColPct = ((100 - noColPct - nameColPct - ketColPct - hColPct - tColPct - dlColPct) / daysInMonth).toFixed(3);
+        const noColPct = 2.2;
+        const nameColPct = 15.5;
+        const ketColPct = 3.8;
+        const sumCols = ['H', 'T', 'DL', 'S', 'I', 'C', 'A', '%'];
+        const sumColPct = 1.9;
+        const pctColPct = 2.6;
+        const totalFixedPct = noColPct + nameColPct + ketColPct + (sumColPct * 7) + pctColPct;
+        const dayColPct = ((100 - totalFixedPct) / daysInMonth).toFixed(3);
 
         let colGroupHtml = `<colgroup><col style="width: ${noColPct}%;" /><col style="width: ${nameColPct}%;" /><col style="width: ${ketColPct}%;" />`;
         let headerDaysHtml = '';
@@ -6163,20 +6482,18 @@
           const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
           const isHol = window.getHolidayInfo(dateKey);
           colGroupHtml += `<col style="width: ${dayColPct}%;" />`;
-          headerDaysHtml += `<th class="border border-slate-600 p-0.5 text-[7pt] ${isHol ? 'bg-rose-100 text-rose-700' : ''}" title="${escapeHtml(isHol ? isHol.name : '')}">${d}</th>`;
+          headerDaysHtml += `<th class="border border-slate-600 p-0.5 text-[6.8pt] ${isHol ? 'bg-rose-100 text-rose-700' : ''}" title="${escapeHtml(isHol ? isHol.name : '')}">${d}</th>`;
         }
-        colGroupHtml += `<col style="width: ${hColPct}%;" /><col style="width: ${tColPct}%;" /><col style="width: ${dlColPct}%;" /></colgroup>`;
+        colGroupHtml += `<col style="width: ${sumColPct}%;" /><col style="width: ${sumColPct}%;" /><col style="width: ${sumColPct}%;" /><col style="width: ${sumColPct}%;" /><col style="width: ${sumColPct}%;" /><col style="width: ${sumColPct}%;" /><col style="width: ${sumColPct}%;" /><col style="width: ${pctColPct}%;" /></colgroup>`;
 
         const dailyTeacherRows = list.length === 0
-          ? `<tr><td colspan="${daysInMonth + 6}" class="p-6 text-center text-slate-400 font-bold">Belum ada data guru.</td></tr>`
+          ? `<tr><td colspan="${daysInMonth + 11}" class="p-6 text-center text-slate-400 font-bold">Belum ada data guru.</td></tr>`
           : list.map((tc, idx) => {
               const recs = state.teacherAttendanceRecords.filter(r =>
                 (String(r.teacherId) === String(tc.id) || (tc.nip && String(r.nip) === String(tc.nip))) &&
                 String(r.date || '').startsWith(monthStr)
               );
-              const countH = recs.filter(r => r.status === 'Hadir').length;
-              const countT = recs.filter(r => r.status === 'Terlambat').length;
-              const countDL = recs.filter(r => r.status === 'Dinas Luar').length;
+              let countH = 0, countT = 0, countDL = 0, countS = 0, countI = 0, countC = 0, countA = 0, effDays = 0;
 
               let inDayCells = '';
               let outDayCells = '';
@@ -6185,27 +6502,51 @@
                 const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
                 const holInfo = window.getHolidayInfo(dateKey);
                 const rec = recs.find(r => r.date === dateKey);
+                const info = getTeacherDayStatusInfo(rec, dateKey, holInfo, state.todayStr, tcEnd);
 
-                if (rec) {
-                  if (rec.status === 'Dinas Luar') {
-                    inDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-sky-700 bg-sky-50/70" title="${escapeHtml(rec.dlNote || 'Dinas Luar')}">DL</td>`;
-                    outDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-sky-700 bg-sky-50/70">DL</td>`;
-                  } else {
-                    const earlyOut = isTeacherEarlyCheckout(rec, tcEnd);
-                    const inCls = rec.status === 'Terlambat' ? 'text-amber-700 bg-amber-50/70' : 'text-emerald-700 bg-emerald-50/40';
-                    const outCls = earlyOut ? 'text-rose-700 bg-rose-50/80' : (rec.checkOutTime ? 'text-blue-700 bg-blue-50/40' : 'text-slate-300');
-                    const outLabel = rec.checkOutTime ? (earlyOut ? `${rec.checkOutTime}*` : rec.checkOutTime) : '-';
-                    inDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-mono font-bold text-[6pt] ${inCls}">${escapeHtml(rec.checkInTime || '-')}</td>`;
-                    outDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-mono font-bold text-[6pt] ${outCls}" title="${earlyOut ? `Pulang Cepat (< ${tcEnd} WIB)` : ''}">${escapeHtml(outLabel)}</td>`;
-                  }
-                } else if (holInfo) {
-                  inDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-rose-600 bg-rose-50/60" title="${escapeHtml(holInfo.name)}">L</td>`;
+                if (info.code === 'H') { countH++; effDays++; }
+                else if (info.code === 'T') { countT++; effDays++; }
+                else if (info.code === 'DL') { countDL++; effDays++; }
+                else if (info.code === 'S') { countS++; effDays++; }
+                else if (info.code === 'I') { countI++; effDays++; }
+                else if (info.code === 'C') { countC++; effDays++; }
+                else if (info.code === 'A') { countA++; effDays++; }
+
+                if (info.code === 'DL') {
+                  inDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-sky-700 bg-sky-50/70" title="${escapeHtml(rec?.dlNote || 'Dinas Luar')}">DL</td>`;
+                  outDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-sky-700 bg-sky-50/70">DL</td>`;
+                } else if (info.code === 'S') {
+                  inDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-blue-700 bg-blue-50/70" title="${escapeHtml(rec?.dlNote || 'Sakit')}">S</td>`;
+                  outDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-blue-700 bg-blue-50/70">S</td>`;
+                } else if (info.code === 'I') {
+                  inDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-indigo-700 bg-indigo-50/70" title="${escapeHtml(rec?.dlNote || 'Izin')}">I</td>`;
+                  outDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-indigo-700 bg-indigo-50/70">I</td>`;
+                } else if (info.code === 'C') {
+                  inDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-purple-700 bg-purple-50/70" title="${escapeHtml(rec?.dlNote || 'Cuti')}">C</td>`;
+                  outDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-purple-700 bg-purple-50/70">C</td>`;
+                } else if (info.code === 'A') {
+                  inDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-rose-700 bg-rose-50/70" title="${escapeHtml(rec?.dlNote || 'Tanpa Keterangan (Alpa)')}">A</td>`;
+                  outDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-rose-700 bg-rose-50/70">A</td>`;
+                } else if (info.code === 'L') {
+                  inDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-rose-600 bg-rose-50/60" title="${escapeHtml(holInfo?.name || 'Libur')}">L</td>`;
                   outDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-bold text-[6.5pt] text-rose-600 bg-rose-50/60">L</td>`;
+                } else if (rec) {
+                  const inCls = rec.status === 'Terlambat' ? 'text-amber-700 bg-amber-50/70' : 'text-emerald-700 bg-emerald-50/40';
+                  const outCls = info.earlyOut
+                    ? 'text-rose-700 bg-rose-50/80'
+                    : (info.missingOut ? 'text-orange-700 bg-orange-50/80' : (rec.checkOutTime ? 'text-blue-700 bg-blue-50/40' : 'text-slate-300'));
+                  const outLabel = rec.checkOutTime
+                    ? (info.earlyOut ? `${rec.checkOutTime}*` : rec.checkOutTime)
+                    : (info.missingOut ? 'TAP' : '-');
+                  inDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-mono font-bold text-[5.8pt] ${inCls}">${escapeHtml(rec.checkInTime || '-')}</td>`;
+                  outDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center font-mono font-bold text-[5.8pt] ${outCls}" title="${info.earlyOut ? `Pulang Cepat (< ${tcEnd} WIB)` : (info.missingOut ? 'Tidak Absen Pulang (TAP)' : '')}">${escapeHtml(outLabel)}</td>`;
                 } else {
-                  inDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center text-[6.5pt] text-slate-300"></td>`;
-                  outDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center text-[6.5pt] text-slate-300"></td>`;
+                  inDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center text-[6pt] text-slate-300"></td>`;
+                  outDayCells += `<td class="time-cell border border-slate-600 p-0.5 text-center text-[6pt] text-slate-300"></td>`;
                 }
               }
+
+              const pctVal = effDays > 0 ? `${Math.round(((countH + countT + countDL) / effDays) * 100)}%` : '-';
 
               return `
                 <tr>
@@ -6214,14 +6555,19 @@
                     <div class="font-bold text-slate-900 leading-tight">${escapeHtml(tc.name)}</div>
                     <div class="text-[6.5pt] text-slate-500 font-mono leading-tight mt-0.5">${escapeHtml(tc.nip || '-')}</div>
                   </td>
-                  <td class="ket-cell border border-slate-600 px-1 py-0.5 text-center font-bold text-[6.5pt] text-emerald-700 bg-emerald-50/60">Datang</td>
+                  <td class="ket-cell border border-slate-600 px-1 py-0.5 text-center font-bold text-[6.2pt] text-emerald-700 bg-emerald-50/60">Datang</td>
                   ${inDayCells}
                   <td rowspan="2" class="border border-slate-600 p-0.5 text-center font-bold text-emerald-700">${countH}</td>
                   <td rowspan="2" class="border border-slate-600 p-0.5 text-center font-bold text-amber-700">${countT}</td>
                   <td rowspan="2" class="border border-slate-600 p-0.5 text-center font-bold text-sky-700">${countDL}</td>
+                  <td rowspan="2" class="border border-slate-600 p-0.5 text-center font-bold text-blue-700">${countS}</td>
+                  <td rowspan="2" class="border border-slate-600 p-0.5 text-center font-bold text-indigo-700">${countI}</td>
+                  <td rowspan="2" class="border border-slate-600 p-0.5 text-center font-bold text-purple-700">${countC}</td>
+                  <td rowspan="2" class="border border-slate-600 p-0.5 text-center font-bold text-rose-700">${countA}</td>
+                  <td rowspan="2" class="border border-slate-600 p-0.5 text-center font-bold text-slate-800">${pctVal}</td>
                 </tr>
                 <tr>
-                  <td class="ket-cell border border-slate-600 px-1 py-0.5 text-center font-bold text-[6.5pt] text-blue-700 bg-blue-50/60">Pulang</td>
+                  <td class="ket-cell border border-slate-600 px-1 py-0.5 text-center font-bold text-[6.2pt] text-blue-700 bg-blue-50/60">Pulang</td>
                   ${outDayCells}
                 </tr>
               `;
@@ -6229,7 +6575,7 @@
 
         tableContentHtml = `
           <div class="w-full max-w-full overflow-x-auto overscroll-x-contain pb-1" style="-webkit-overflow-scrolling: touch; touch-action: pan-x pan-y;">
-            <table class="daily-recap-table w-full text-[7pt] border-collapse border border-slate-600" style="table-layout: fixed; width: 100%; min-width: 980px;">
+            <table class="daily-recap-table w-full text-[7pt] border-collapse border border-slate-600" style="table-layout: fixed; width: 100%; min-width: 1080px;">
               ${colGroupHtml}
               <thead>
                 <tr class="bg-slate-100 font-bold text-center">
@@ -6237,40 +6583,53 @@
                   <th rowspan="2" class="border border-slate-600 px-1.5 py-1 text-left">Nama Guru / NIP</th>
                   <th rowspan="2" class="border border-slate-600 p-1">Jam</th>
                   <th colspan="${daysInMonth}" class="border border-slate-600 p-0.5">Tanggal (1 - ${daysInMonth}) — Jam Datang &amp; Jam Pulang</th>
-                  <th colspan="3" class="border border-slate-600 p-0.5">Jumlah</th>
+                  <th colspan="8" class="border border-slate-600 p-0.5">Jumlah &amp; %</th>
                 </tr>
                 <tr class="bg-slate-100 font-bold text-center">
                   ${headerDaysHtml}
-                  <th class="border border-slate-600 p-0.5">H</th>
-                  <th class="border border-slate-600 p-0.5">T</th>
-                  <th class="border border-slate-600 p-0.5">DL</th>
+                  ${sumCols.map(c => `<th class="border border-slate-600 p-0.5">${c}</th>`).join('')}
                 </tr>
               </thead>
               <tbody>${dailyTeacherRows}</tbody>
             </table>
           </div>
           <div class="text-[10px] text-slate-500 flex flex-wrap gap-3 pt-1">
-            <span><b class="text-emerald-700">Datang</b> = Jam Scan Masuk</span>
-            <span><b class="text-blue-700">Pulang</b> = Jam Scan Pulang</span>
-            <span><b class="text-rose-700">Jam*</b> = Pulang Cepat (&lt; ${tcEnd} WIB)</span>
+            <span><b class="text-emerald-700">H</b> = Hadir</span>
             <span><b class="text-amber-700">T</b> = Terlambat</span>
             <span><b class="text-sky-700">DL</b> = Dinas Luar</span>
+            <span><b class="text-blue-700">S</b> = Sakit</span>
+            <span><b class="text-indigo-700">I</b> = Izin</span>
+            <span><b class="text-purple-700">C</b> = Cuti</span>
+            <span><b class="text-rose-700">A</b> = Tanpa Keterangan (Alpa)</span>
+            <span><b class="text-orange-700">TAP</b> = Tidak Absen Pulang</span>
+            <span><b class="text-rose-700">Jam*</b> = Pulang Cepat (&lt; ${tcEnd} WIB)</span>
             <span><b class="text-rose-600">L</b> = Hari Libur</span>
           </div>
         `;
       } else {
         const summaryRows = list.length === 0
-          ? `<tr><td colspan="8" class="p-6 text-center text-slate-400 font-bold">Belum ada data guru.</td></tr>`
+          ? `<tr><td colspan="12" class="p-6 text-center text-slate-400 font-bold">Belum ada data guru.</td></tr>`
           : list.map((tc, idx) => {
               const recs = state.teacherAttendanceRecords.filter(r =>
                 (String(r.teacherId) === String(tc.id) || (tc.nip && String(r.nip) === String(tc.nip))) &&
                 String(r.date || '').startsWith(monthStr)
               );
-              const h = recs.filter(r => r.status === 'Hadir').length;
-              const t = recs.filter(r => r.status === 'Terlambat').length;
-              const dl = recs.filter(r => r.status === 'Dinas Luar').length;
-              const totalPulang = recs.filter(r => r.checkOutTime).length;
+              let h = 0, t = 0, dl = 0, s = 0, iz = 0, c = 0, a = 0, effDays = 0;
+              for (let d = 1; d <= daysInMonth; d++) {
+                const dateKey = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const holInfo = window.getHolidayInfo(dateKey);
+                const rec = recs.find(r => r.date === dateKey);
+                const info = getTeacherDayStatusInfo(rec, dateKey, holInfo, state.todayStr, tcEnd);
+                if (info.code === 'H') { h++; effDays++; }
+                else if (info.code === 'T') { t++; effDays++; }
+                else if (info.code === 'DL') { dl++; effDays++; }
+                else if (info.code === 'S') { s++; effDays++; }
+                else if (info.code === 'I') { iz++; effDays++; }
+                else if (info.code === 'C') { c++; effDays++; }
+                else if (info.code === 'A') { a++; effDays++; }
+              }
               const totalPulangCepat = recs.filter(r => isTeacherEarlyCheckout(r, tcEnd)).length;
+              const pctVal = effDays > 0 ? `${Math.round(((h + t + dl) / effDays) * 100)}%` : '-';
               return `
                 <tr class="text-center">
                   <td class="border border-slate-600 p-2">${idx + 1}</td>
@@ -6279,8 +6638,12 @@
                   <td class="border border-slate-600 p-2 font-bold text-emerald-700">${h}</td>
                   <td class="border border-slate-600 p-2 font-bold text-amber-700">${t}</td>
                   <td class="border border-slate-600 p-2 font-bold text-sky-700">${dl}</td>
-                  <td class="border border-slate-600 p-2 font-bold text-blue-700">${totalPulang}</td>
+                  <td class="border border-slate-600 p-2 font-bold text-blue-700">${s}</td>
+                  <td class="border border-slate-600 p-2 font-bold text-indigo-700">${iz}</td>
+                  <td class="border border-slate-600 p-2 font-bold text-purple-700">${c}</td>
+                  <td class="border border-slate-600 p-2 font-bold text-rose-700">${a}</td>
                   <td class="border border-slate-600 p-2 font-bold text-rose-700">${totalPulangCepat}</td>
+                  <td class="border border-slate-600 p-2 font-bold text-slate-900">${pctVal}</td>
                 </tr>
               `;
             }).join('');
@@ -6298,22 +6661,30 @@
           ? `<tr><td colspan="7" class="p-4 text-center text-slate-400 font-bold">Belum ada catatan jam datang/pulang pada bulan ${monthNameStr} ${year}.</td></tr>`
           : monthlyLogs.map((r, i) => {
               const earlyOut = isTeacherEarlyCheckout(r, tcEnd);
+              const isPastLog = String(r.date || '') < state.todayStr;
+              const missingOut = (r.status === 'Hadir' || r.status === 'Terlambat') && r.checkInTime && !r.checkOutTime && isPastLog;
+              const hasGpsAnomaly = r.gpsFlag && String(r.gpsFlag).includes('GPS Mencurigakan');
+              const isAdminEdited = r.gpsFlag && String(r.gpsFlag).includes('Edit Admin');
+
               const ketParts = [];
-              if (r.status === 'Dinas Luar') {
-                ketParts.push(escapeHtml(r.dlNote || 'Dinas Luar'));
-              } else {
-                if (earlyOut) ketParts.push('<span class="text-rose-700 font-bold">Pulang Cepat</span>');
-                if (r.gpsFlag) ketParts.push(`<span class="text-orange-800 font-bold" title="${escapeHtml(r.gpsFlag)}">⚠️ GPS Mencurigakan</span>`);
-                if (r.inDistanceM != null) ketParts.push(`Jarak: ${r.inDistanceM}m`);
+              if (r.dlNote) ketParts.push(escapeHtml(r.dlNote));
+              if (earlyOut) ketParts.push('<span class="text-rose-700 font-bold">Pulang Cepat</span>');
+              if (missingOut) ketParts.push('<span class="text-orange-700 font-bold">TAP (Lupa Pulang)</span>');
+              if (hasGpsAnomaly) ketParts.push(`<span class="text-orange-800 font-bold" title="${escapeHtml(r.gpsFlag)}">⚠️ GPS Mencurigakan</span>`);
+              if (isAdminEdited) ketParts.push('<span class="text-purple-800 font-bold">✏️ Edit Admin</span>');
+              if (r.inDistanceM != null && !['Dinas Luar', 'Sakit', 'Izin', 'Cuti', 'Alpa'].includes(r.status)) {
+                ketParts.push(`Jarak: ${r.inDistanceM}m`);
               }
               const ketText = ketParts.length > 0 ? ketParts.join(' • ') : '-';
+              const outCellText = r.checkOutTime || (missingOut ? 'TAP' : '--:--');
+
               return `
               <tr class="text-center">
                 <td class="border border-slate-600 p-1.5">${i + 1}</td>
                 <td class="border border-slate-600 p-1.5 font-mono font-bold">${escapeHtml(r.date)}</td>
                 <td class="border border-slate-600 p-1.5 text-left font-bold">${escapeHtml(r.teacherName || '-')}</td>
                 <td class="border border-slate-600 p-1.5 font-mono font-bold text-emerald-700">${escapeHtml(r.checkInTime || '--:--')}</td>
-                <td class="border border-slate-600 p-1.5 font-mono font-bold ${earlyOut ? 'text-rose-700' : 'text-blue-700'}">${escapeHtml(r.checkOutTime || '--:--')}</td>
+                <td class="border border-slate-600 p-1.5 font-mono font-bold ${earlyOut ? 'text-rose-700' : (missingOut ? 'text-orange-700' : 'text-blue-700')}">${escapeHtml(outCellText)}</td>
                 <td class="border border-slate-600 p-1.5 font-bold">${escapeHtml(r.status || 'Hadir')}</td>
                 <td class="border border-slate-600 p-1.5 text-left text-[11px]">${ketText}</td>
               </tr>
@@ -6322,17 +6693,21 @@
 
         tableContentHtml = `
           <div class="w-full max-w-full overflow-x-auto overscroll-x-contain pb-1" style="-webkit-overflow-scrolling: touch; touch-action: pan-x pan-y;">
-            <table class="w-full text-xs border-collapse border border-slate-600" style="min-width: 640px;">
+            <table class="w-full text-xs border-collapse border border-slate-600" style="min-width: 780px;">
               <thead>
                 <tr class="bg-slate-100 font-bold text-center">
                   <th class="border border-slate-600 p-2">No</th>
                   <th class="border border-slate-600 p-2 text-left">Nama Guru / PTK</th>
                   <th class="border border-slate-600 p-2">NIP</th>
-                  <th class="border border-slate-600 p-2">Hadir</th>
-                  <th class="border border-slate-600 p-2">Terlambat</th>
-                  <th class="border border-slate-600 p-2">Dinas Luar (DL)</th>
-                  <th class="border border-slate-600 p-2">Absen Pulang</th>
+                  <th class="border border-slate-600 p-2">H</th>
+                  <th class="border border-slate-600 p-2">T</th>
+                  <th class="border border-slate-600 p-2">DL</th>
+                  <th class="border border-slate-600 p-2">S</th>
+                  <th class="border border-slate-600 p-2">I</th>
+                  <th class="border border-slate-600 p-2">C</th>
+                  <th class="border border-slate-600 p-2">A</th>
                   <th class="border border-slate-600 p-2 text-rose-700">Pulang Cepat</th>
+                  <th class="border border-slate-600 p-2">Kehadiran</th>
                 </tr>
               </thead>
               <tbody>${summaryRows}</tbody>
@@ -6342,7 +6717,7 @@
           <div class="pt-2 space-y-2">
             <h4 class="text-xs font-black text-slate-800 uppercase">Rincian Jam Datang &amp; Jam Pulang Guru (${monthNameStr} ${year})</h4>
             <div class="w-full max-w-full overflow-x-auto overscroll-x-contain pb-1" style="-webkit-overflow-scrolling: touch; touch-action: pan-x pan-y;">
-              <table class="w-full text-xs border-collapse border border-slate-600" style="min-width: 640px;">
+              <table class="w-full text-xs border-collapse border border-slate-600" style="min-width: 680px;">
                 <thead>
                   <tr class="bg-slate-100 font-bold text-center">
                     <th class="border border-slate-600 p-1.5 w-10">No</th>
