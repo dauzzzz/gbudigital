@@ -321,85 +321,18 @@
       </div>
     </div>
 
-    <!-- MODAL DINAS LUAR (DL) GURU -->
-    <div id="modal-teacher-dl" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-[1000003] flex items-center justify-center p-4 no-print">
-      <div class="bg-white max-w-md w-full rounded-3xl p-6 space-y-4 shadow-2xl border border-slate-200 text-xs">
-        <div class="flex items-center justify-between border-b pb-2.5">
-          <h3 class="font-black text-base text-slate-900">🚗 Catat Dinas Luar (DL) Guru</h3>
-          <button type="button" onclick="document.getElementById('modal-teacher-dl').classList.add('hidden')" class="px-2.5 py-1 bg-slate-100 rounded-xl font-bold cursor-pointer">✕</button>
+    <!-- MODAL PRATINJAU PERBESAR GAMBAR LAMPIRAN JURNAL -->
+    <div id="modal-journal-photo-zoom" onclick="this.classList.add('hidden')" class="hidden fixed inset-0 bg-black/85 backdrop-blur-xs z-[1000005] flex items-center justify-center p-3 sm:p-5 no-print">
+      <div onclick="event.stopPropagation()" class="bg-white max-w-3xl w-full rounded-3xl p-4 space-y-3 shadow-2xl border border-slate-200">
+        <div class="flex items-center justify-between gap-2">
+          <h4 id="jr-zoom-caption" class="font-black text-xs sm:text-sm text-slate-900 truncate pr-2">Lampiran Foto Jurnal</h4>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <a id="jr-zoom-open-link" href="#" target="_blank" rel="noopener" class="px-2.5 py-1.5 bg-purple-50 hover:bg-purple-100 text-purple-800 rounded-xl text-[11px] font-bold cursor-pointer">↗ Buka Asli</a>
+            <button type="button" onclick="document.getElementById('modal-journal-photo-zoom').classList.add('hidden')" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-bold cursor-pointer">✕ Tutup</button>
+          </div>
         </div>
-        <form onsubmit="window.submitTeacherDinasLuar(event)" class="space-y-3">
-          <div id="tc-dl-teacher-wrap" class="hidden">
-            <label class="font-bold block mb-1 text-slate-700">Pilih Guru / PTK *</label>
-            <select id="tc-dl-teacher-select" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white"></select>
-          </div>
-          <div>
-            <label class="font-bold block mb-1 text-slate-700">Tanggal Dinas Luar</label>
-            <input type="date" id="tc-dl-date" required class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-slate-50" />
-          </div>
-          <div>
-            <label class="font-bold block mb-1 text-slate-700">Keterangan / Tujuan Tugas Dinas Luar *</label>
-            <input type="text" id="tc-dl-note" required placeholder="Contoh: Rapat KKG Kecamatan / Pelatihan Dinas Pendidikan" class="w-full p-2.5 border border-slate-300 rounded-xl" />
-          </div>
-          <p class="text-[11px] text-emerald-700 bg-emerald-50 p-2.5 rounded-xl border border-emerald-200 font-semibold">
-            ℹ️ Status Dinas Luar otomatis tercatat sebagai <b>Hadir (DL)</b> tanpa dibatasi radius lokasi sekolah.
-          </p>
-          <div class="flex justify-end gap-2 pt-1">
-            <button type="button" onclick="document.getElementById('modal-teacher-dl').classList.add('hidden')" class="px-4 py-2 border rounded-xl font-bold cursor-pointer">Batal</button>
-            <button type="submit" class="px-5 py-2 text-white rounded-xl font-bold cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #059669, #047857);">✅ Simpan Dinas Luar</button>
-          </div>
-        </form>
-      </div>
-    </div>
-
-    <!-- MODAL ABSEN SELFIE + GPS RADIUS + KUNCI PERANGKAT GURU (TANPA AI) -->
-    <div id="modal-teacher-face-att" class="hidden fixed inset-0 bg-black/65 backdrop-blur-xs z-[1000003] flex items-center justify-center p-4 no-print">
-      <div class="bg-white max-w-md w-full rounded-3xl p-5 sm:p-6 space-y-3.5 max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 text-xs">
-        <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
-          <div>
-            <h3 id="tc-face-modal-title" class="font-black text-base text-slate-900">🟢 Absen Datang (GPS + Kunci HP + Selfie)</h3>
-            <p id="tc-face-modal-sub" class="text-[11px] text-slate-500 mt-0.5">Foto selfie bukti otomatis berstempel waktu &amp; lokasi</p>
-          </div>
-          <button type="button" onclick="window.closeTeacherFaceModal()" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded-xl font-bold cursor-pointer">✕</button>
-        </div>
-
-        <div id="tc-face-teacher-select-wrap">
-          <label class="font-bold block mb-1 text-slate-700">Pilih Guru / PTK *</label>
-          <select id="tc-face-teacher-select" onchange="window.updateTeacherDeviceStatusUI(this.value)" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white"></select>
-        </div>
-
-        <div id="tc-device-status-box" class="p-3 rounded-2xl border bg-purple-50 border-purple-200 space-y-1">
-          <div class="flex items-center justify-between">
-            <span class="font-black text-[11px] text-slate-800">📱 Status Kunci Perangkat (Device Binding)</span>
-            <span id="tc-device-id-badge" class="px-2 py-0.5 rounded-md bg-white border border-purple-200 font-mono font-bold text-[10px] text-purple-800">HP-00000000</span>
-          </div>
-          <div id="tc-device-detail" class="text-[11px] text-slate-700">Memeriksa identitas perangkat...</div>
-        </div>
-
-        <div id="tc-gps-status-box" class="p-3 rounded-2xl border bg-slate-50 border-slate-200 space-y-1">
-          <div class="flex items-center justify-between">
-            <span class="font-black text-[11px] text-slate-800">📍 Validasi Lokasi GPS Sekolah</span>
-            <button type="button" onclick="window.refreshTeacherGpsLocation()" class="px-2 py-0.5 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg text-[10px] font-bold cursor-pointer">🔄 Perbarui GPS</button>
-          </div>
-          <div id="tc-gps-detail" class="text-[11px] text-slate-600">Mendeteksi lokasi GPS...</div>
-        </div>
-
-        <div class="space-y-2 text-center">
-          <div class="relative w-full h-52 bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center border border-slate-300">
-            <video id="tc-face-video" autoplay playsinline muted class="w-full h-full object-cover" style="transform: scaleX(-1);"></video>
-            <img id="tc-face-preview-img" src="" alt="Preview Selfie Guru" class="hidden w-full h-full object-cover" />
-          </div>
-          <p id="tc-face-hint" class="text-[11px] text-slate-500">Pastikan wajah terlihat jelas lalu klik tombol ambil foto selfie di bawah.</p>
-          <button type="button" onclick="window.captureTeacherFaceSnap()" class="w-full py-2.5 bg-amber-400 hover:bg-amber-500 text-slate-950 font-black rounded-xl text-xs cursor-pointer shadow-xs">
-            📸 Ambil Foto Selfie Bukti
-          </button>
-        </div>
-
-        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-          <button type="button" onclick="window.closeTeacherFaceModal()" class="px-4 py-2.5 border border-slate-300 rounded-xl font-bold text-slate-700 cursor-pointer">Batal</button>
-          <button type="button" onclick="window.submitTeacherFaceAttendance()" class="px-5 py-2.5 text-white rounded-xl font-bold cursor-pointer shadow-md" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">
-            ✅ Simpan Presensi Guru
-          </button>
+        <div class="w-full rounded-2xl border border-slate-200 bg-slate-950 overflow-auto max-h-[78vh] flex items-center justify-center">
+          <img id="jr-zoom-img" src="" alt="Lampiran Foto Jurnal" class="w-full max-h-[76vh] object-contain" />
         </div>
       </div>
     </div>
@@ -499,7 +432,7 @@
     // ============================================================================
     // KONFIGURASI DEPLOYMENT SUPABASE (UBAH IS_PREVIEW = false SAAT DEPLOY)
     // ============================================================================
-    const IS_PREVIEW = false; // Ubah menjadi false SAAT DEPLOY agar mode preview & data dummy hilang dan terhubung 100% ke Supabase
+    const IS_PREVIEW = true; // Ubah menjadi false SAAT DEPLOY agar mode preview & data dummy hilang dan terhubung 100% ke Supabase
     const SUPABASE_URL = "https://vxclvsklkwggqgujlnvs.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_s-qhDdAItB7_7SCrzx6gYg_yW5o8c7Y";
     const JOURNAL_STORAGE_BUCKET = "sisgenta-journals";
@@ -6432,6 +6365,25 @@
     window.updateJournalClassFilter = (v) => { state.filterJournalClass = v; renderApp(); };
     window.updateJournalDateFilter = (v) => { state.filterJournalDate = v; renderApp(); };
 
+    window.openJournalImageZoom = (imgSrc, caption = 'Lampiran Foto Jurnal') => {
+      if (!imgSrc) return;
+      const modal = document.getElementById('modal-journal-photo-zoom');
+      const imgEl = document.getElementById('jr-zoom-img');
+      const capEl = document.getElementById('jr-zoom-caption');
+      const openLink = document.getElementById('jr-zoom-open-link');
+      if (imgEl) imgEl.src = imgSrc;
+      if (capEl) capEl.textContent = caption;
+      if (openLink) openLink.href = imgSrc;
+      if (modal) modal.classList.remove('hidden');
+    };
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        document.getElementById('modal-journal-photo-zoom')?.classList.add('hidden');
+        document.getElementById('modal-teacher-photo-zoom')?.classList.add('hidden');
+      }
+    });
+
     function renderJournalView() {
       const isSiswa = state.currentUser?.role === 'Siswa';
       const filtered = state.journals.filter(j => {
@@ -6445,10 +6397,13 @@
         ? `<div class="col-span-full glass-surface p-8 rounded-3xl text-center text-xs text-slate-400 font-bold">Belum ada catatan jurnal karakter pada filter ini.</div>`
         : filtered.map(j => {
             const safeIdJs = escapeJsStr(j.id);
-            const isImg = j.attachmentUrl && (String(j.attachmentType).startsWith('image/') || /\.(jpg|jpeg|png|webp)$/i.test(j.attachmentName || '') || String(j.attachmentUrl).startsWith('data:image/'));
+            const isImg = j.attachmentUrl && (String(j.attachmentType).startsWith('image/') || /\.(jpg|jpeg|png|webp|gif)$/i.test(j.attachmentName || '') || String(j.attachmentUrl).startsWith('data:image/') || /\.(jpg|jpeg|png|webp|gif)(\?|$)/i.test(j.attachmentUrl || ''));
             const attachHtml = j.attachmentUrl
               ? (isImg
-                  ? `<img src="${j.attachmentUrl}" alt="Lampiran" class="w-full h-40 object-cover rounded-xl border border-slate-200 mt-2" />`
+                  ? `<div data-caption="${escapeHtml(`${j.studentName || 'Siswa'} — ${j.title || 'Lampiran Jurnal'}`)}" onclick="window.openJournalImageZoom(this.querySelector('img').src, this.dataset.caption)" title="Klik untuk memperbesar gambar" class="relative group mt-2 cursor-zoom-in rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+                      <img src="${j.attachmentUrl}" alt="${escapeHtml(j.attachmentName || 'Lampiran Jurnal')}" class="w-full h-40 object-cover transition-transform duration-200 group-hover:scale-[1.02]" />
+                      <span class="absolute bottom-2 right-2 px-2 py-1 rounded-lg bg-slate-900/75 text-white text-[10px] font-bold backdrop-blur-xs">🔍 Perbesar</span>
+                    </div>`
                   : `<a href="${j.attachmentUrl}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 mt-2 px-3 py-1.5 bg-purple-50 text-purple-800 rounded-xl font-bold text-[11px] border border-purple-200">📄 Lihat Lampiran (${escapeHtml(j.attachmentName || 'File')})</a>`)
               : '';
             return `
