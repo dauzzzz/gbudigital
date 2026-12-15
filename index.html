@@ -1621,8 +1621,6 @@
         return [
           { id: 'dashboard', label: 'Dashboard', icon: 'home' },
           { id: 'teacher_attendance', label: 'Presensi Guru', icon: 'scan-face' },
-          { id: 'students', label: 'Data Murid', icon: 'users' },
-          { id: 'classes', label: 'Rombel', icon: 'school' },
           { id: 'attendance', label: 'Presensi Murid', icon: 'calendar-check' },
           { id: 'recap', label: 'Rekap', icon: 'bar-chart' },
           { id: 'journal', label: 'Jurnal', icon: 'book-open' }
@@ -1661,6 +1659,11 @@
     };
 
     window.switchTab = async (tabId) => {
+      const allowedMenuIds = getMenus().map(m => m.id);
+      if (state.currentUser && allowedMenuIds.length > 0 && !allowedMenuIds.includes(tabId)) {
+        showToast('Menu tersebut hanya dapat diakses oleh Admin.', 'error');
+        return;
+      }
       if (state.isCameraScanning) await window.stopCameraScanner();
       if (typeof window.closeTeacherFaceModal === 'function') window.closeTeacherFaceModal();
       state.isMobileMoreOpen = false;
@@ -3533,6 +3536,9 @@
     };
 
     window.setDateHolidayManual = async (dateStr, isHoliday, name = 'Libur Sekolah') => {
+      if (state.currentUser?.role !== 'Admin') {
+        return showToast('Pengaturan hari libur hanya dapat diubah oleh Admin.', 'error');
+      }
       state.customHolidays = {
         ...(state.customHolidays || {}),
         [dateStr]: { isHoliday, name }
@@ -3552,11 +3558,17 @@
     };
 
     window.openHolidayManagerModal = () => {
+      if (state.currentUser?.role !== 'Admin') {
+        return showToast('Pengaturan kalender libur hanya dapat diakses oleh Admin.', 'error');
+      }
       document.getElementById('modal-holiday-manager')?.classList.remove('hidden');
     };
 
     window.saveCustomHolidayRange = async (e) => {
       e.preventDefault();
+      if (state.currentUser?.role !== 'Admin') {
+        return showToast('Pengaturan kalender libur hanya dapat diubah oleh Admin.', 'error');
+      }
       const startStr = document.getElementById('hol-start-date')?.value;
       const endStr = document.getElementById('hol-end-date')?.value || startStr;
       const desc = (document.getElementById('hol-desc')?.value || 'Libur Sekolah').trim();
@@ -3589,6 +3601,9 @@
     };
 
     window.removeCustomHolidayDate = async (dateKey) => {
+      if (state.currentUser?.role !== 'Admin') {
+        return showToast('Pengaturan kalender libur hanya dapat diubah oleh Admin.', 'error');
+      }
       const nextCustom = { ...(state.customHolidays || {}) };
       delete nextCustom[dateKey];
       state.customHolidays = nextCustom;
@@ -3608,6 +3623,9 @@
 
     window.saveAttendanceSettings = async (e) => {
       e.preventDefault();
+      if (state.currentUser?.role !== 'Admin') {
+        return showToast('Pengaturan jam presensi siswa hanya dapat diubah oleh Admin.', 'error');
+      }
       const startTime = document.getElementById('att-set-start')?.value || '06:00';
       const lateThreshold = document.getElementById('att-set-late')?.value || '07:00';
       const endTime = document.getElementById('att-set-end')?.value || '13:00';
@@ -3670,12 +3688,16 @@
     };
 
     window.forceRunAutoAlpaNow = async () => {
+      if (state.currentUser?.role !== 'Admin') {
+        return showToast('Aksi Auto-Alpa manual hanya dapat dijalankan oleh Admin.', 'error');
+      }
       const count = await window.checkAndRunAutoAlpa(false);
       showToast(count > 0 ? `${count} siswa yang belum absen ditandai Alpa!` : 'Semua siswa sudah memiliki status kehadiran.');
       renderApp();
     };
 
     function renderAttendanceView() {
+      const isAdmin = state.currentUser?.role === 'Admin';
       const effClass = state.filterAttClass || 'Semua';
       const activeDate = state.selectedAttDate || state.todayStr;
       const isToday = activeDate === state.todayStr;
@@ -3824,94 +3846,96 @@
             </div>
           </div>
 
-          <button type="button" onclick="window.toggleAttSettingsPanel()" class="md:hidden w-full glass-surface px-4 py-3 rounded-2xl flex items-center justify-between text-xs font-bold text-purple-950 border border-purple-200 cursor-pointer shadow-2xs">
-            <span class="flex items-center gap-2">
-              ${renderIcon('sliders', 'w-4 h-4 text-purple-700')}
-              <span>Pengaturan Jam (${cfg.startTime}–${cfg.lateThreshold}) &amp; Hari Libur</span>
-            </span>
-            ${renderIcon(state.isAttSettingsOpen ? 'chevron-up' : 'chevron-down', 'w-4 h-4 text-purple-700')}
-          </button>
-
-          <div class="${state.isAttSettingsOpen ? 'block' : 'hidden'} md:block space-y-3.5">
-            <div class="p-4 rounded-2xl border ${holidayInfo ? 'bg-rose-50 border-rose-200' : 'bg-amber-50/70 border-amber-200'} flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div class="flex items-center gap-2.5">
-                <span class="w-9 h-9 rounded-xl ${holidayInfo ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'} flex items-center justify-center shrink-0">${renderIcon('calendar', 'w-4 h-4')}</span>
-                <div>
-                  <div class="font-black ${holidayInfo ? 'text-rose-900' : 'text-amber-950'}">
-                    ${holidayInfo
-                      ? `Tanggal ${activeDate} adalah HARI LIBUR (Kode: L) — ${escapeHtml(holidayInfo.name)}`
-                      : `Kalender Hari Libur Otomatis & Manual (${activeDate} : Hari Efektif Sekolah)`}
-                  </div>
-                  <p class="text-[11px] text-slate-600">
-                    Hari Minggu, Tanggal Merah Nasional, dan Cuti Bersama otomatis dianggap <b>Libur (Kode: L)</b> dan tidak ditandai Alpa.
-                  </p>
-                </div>
+          ${!isToday ? `
+            <div class="bg-purple-50 border border-purple-200 px-4 py-3 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2 text-purple-900">
+                ${renderIcon('calendar', 'w-4 h-4')}
+                <span>Anda sedang membuka data presensi tanggal <b>${activeDate}</b>.</span>
               </div>
-              <div class="flex flex-wrap items-center gap-2">
-                ${holidayInfo ? `
-                  <button type="button" onclick="window.setDateHolidayManual('${activeDate}', false)" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-[11px] cursor-pointer shadow-2xs">
-                    Jadikan Hari Masuk Sekolah
-                  </button>
-                ` : `
-                  <button type="button" onclick="window.setDateHolidayManual('${activeDate}', true, 'Libur Sekolah / Cuti Bersama')" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-[11px] cursor-pointer shadow-2xs">
-                    Set Tanggal Ini Libur (L)
-                  </button>
-                `}
-                <button type="button" onclick="window.openHolidayManagerModal()" class="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 rounded-xl font-bold text-[11px] cursor-pointer shadow-2xs">
-                  Kelola Kalender Libur (L)
-                </button>
-              </div>
+              <button type="button" onclick="window.resetAttDateToday()" class="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-bold text-[11px] cursor-pointer">Kembali ke Hari Ini (${state.todayStr})</button>
             </div>
+          ` : ''}
 
-            ${!isToday ? `
-              <div class="bg-purple-50 border border-purple-200 px-4 py-3 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div class="flex items-center gap-2 text-purple-900">
-                  ${renderIcon('calendar', 'w-4 h-4')}
-                  <span>Anda sedang membuka data presensi tanggal <b>${activeDate}</b>.</span>
-                </div>
-                <button type="button" onclick="window.resetAttDateToday()" class="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-bold text-[11px] cursor-pointer">Kembali ke Hari Ini (${state.todayStr})</button>
-              </div>
-            ` : ''}
+          ${isAdmin ? `
+            <button type="button" onclick="window.toggleAttSettingsPanel()" class="md:hidden w-full glass-surface px-4 py-3 rounded-2xl flex items-center justify-between text-xs font-bold text-purple-950 border border-purple-200 cursor-pointer shadow-2xs">
+              <span class="flex items-center gap-2">
+                ${renderIcon('sliders', 'w-4 h-4 text-purple-700')}
+                <span>Pengaturan Jam (${cfg.startTime}–${cfg.lateThreshold}) &amp; Hari Libur</span>
+              </span>
+              ${renderIcon(state.isAttSettingsOpen ? 'chevron-up' : 'chevron-down', 'w-4 h-4 text-purple-700')}
+            </button>
 
-            <div class="bg-purple-50/80 p-4 rounded-2xl border border-purple-200 space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex items-center gap-2">
-                  <span class="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">${renderIcon('clock', 'w-4 h-4')}</span>
+            <div class="${state.isAttSettingsOpen ? 'block' : 'hidden'} md:block space-y-3.5">
+              <div class="p-4 rounded-2xl border ${holidayInfo ? 'bg-rose-50 border-rose-200' : 'bg-amber-50/70 border-amber-200'} flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-9 h-9 rounded-xl ${holidayInfo ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'} flex items-center justify-center shrink-0">${renderIcon('calendar', 'w-4 h-4')}</span>
                   <div>
-                    <h4 class="text-xs font-black text-purple-950">Pengaturan Jam Masuk, Batas Terlambat & Jam Pulang (Otomatis)</h4>
-                    <p class="text-[11px] text-slate-600">Siswa yang sudah diset <b>Sakit (S)</b>, <b>Izin (I)</b>, atau pada <b>Hari Libur (L)</b> dikecualikan.</p>
+                    <div class="font-black ${holidayInfo ? 'text-rose-900' : 'text-amber-950'}">
+                      ${holidayInfo
+                        ? `Tanggal ${activeDate} adalah HARI LIBUR (Kode: L) — ${escapeHtml(holidayInfo.name)}`
+                        : `Kalender Hari Libur Otomatis & Manual (${activeDate} : Hari Efektif Sekolah)`}
+                    </div>
+                    <p class="text-[11px] text-slate-600">
+                      Hari Minggu, Tanggal Merah Nasional, dan Cuti Bersama otomatis dianggap <b>Libur (Kode: L)</b> dan tidak ditandai Alpa.
+                    </p>
                   </div>
                 </div>
-                <button type="button" onclick="window.forceRunAutoAlpaNow()" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-[11px] font-bold cursor-pointer shadow-2xs">
-                  Tandai Alpa Siswa Belum Absen
-                </button>
-              </div>
-
-              <form onsubmit="window.saveAttendanceSettings(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end pt-1 text-xs">
-                <div class="bg-white p-2.5 rounded-xl border border-purple-200">
-                  <label class="text-[10px] font-bold text-slate-500 block mb-1">Jam Mulai Masuk</label>
-                  <input type="time" id="att-set-start" value="${cfg.startTime}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
-                </div>
-                <div class="bg-white p-2.5 rounded-xl border border-amber-300">
-                  <label class="text-[10px] font-bold text-amber-800 block mb-1">Batas Tepat Waktu (Mulai Telat)</label>
-                  <input type="time" id="att-set-late" value="${cfg.lateThreshold}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
-                </div>
-                <div class="bg-white p-2.5 rounded-xl border border-rose-300">
-                  <label class="text-[10px] font-bold text-rose-800 block mb-1">Jam Pulang (Batas Alpa)</label>
-                  <input type="time" id="att-set-end" value="${cfg.endTime}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
-                </div>
-                <div class="bg-white p-2.5 rounded-xl border border-slate-200 flex items-center gap-2 h-[54px]">
-                  <input type="checkbox" id="att-set-auto-alpa" ${cfg.autoAlpaEnabled ? 'checked' : ''} class="w-4 h-4 accent-purple-600 rounded cursor-pointer" />
-                  <label for="att-set-auto-alpa" class="text-[11px] font-bold text-slate-700 leading-tight cursor-pointer">Auto-Alpa jika lewat Jam Pulang</label>
-                </div>
-                <div>
-                  <button type="submit" class="w-full py-3 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">
-                    Simpan Pengaturan Jam
+                <div class="flex flex-wrap items-center gap-2">
+                  ${holidayInfo ? `
+                    <button type="button" onclick="window.setDateHolidayManual('${activeDate}', false)" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-[11px] cursor-pointer shadow-2xs">
+                      Jadikan Hari Masuk Sekolah
+                    </button>
+                  ` : `
+                    <button type="button" onclick="window.setDateHolidayManual('${activeDate}', true, 'Libur Sekolah / Cuti Bersama')" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-[11px] cursor-pointer shadow-2xs">
+                      Set Tanggal Ini Libur (L)
+                    </button>
+                  `}
+                  <button type="button" onclick="window.openHolidayManagerModal()" class="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 rounded-xl font-bold text-[11px] cursor-pointer shadow-2xs">
+                    Kelola Kalender Libur (L)
                   </button>
                 </div>
-              </form>
+              </div>
+
+              <div class="bg-purple-50/80 p-4 rounded-2xl border border-purple-200 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">${renderIcon('clock', 'w-4 h-4')}</span>
+                    <div>
+                      <h4 class="text-xs font-black text-purple-950">Pengaturan Jam Masuk, Batas Terlambat & Jam Pulang (Otomatis)</h4>
+                      <p class="text-[11px] text-slate-600">Siswa yang sudah diset <b>Sakit (S)</b>, <b>Izin (I)</b>, atau pada <b>Hari Libur (L)</b> dikecualikan.</p>
+                    </div>
+                  </div>
+                  <button type="button" onclick="window.forceRunAutoAlpaNow()" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-[11px] font-bold cursor-pointer shadow-2xs">
+                    Tandai Alpa Siswa Belum Absen
+                  </button>
+                </div>
+
+                <form onsubmit="window.saveAttendanceSettings(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end pt-1 text-xs">
+                  <div class="bg-white p-2.5 rounded-xl border border-purple-200">
+                    <label class="text-[10px] font-bold text-slate-500 block mb-1">Jam Mulai Masuk</label>
+                    <input type="time" id="att-set-start" value="${cfg.startTime}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
+                  </div>
+                  <div class="bg-white p-2.5 rounded-xl border border-amber-300">
+                    <label class="text-[10px] font-bold text-amber-800 block mb-1">Batas Tepat Waktu (Mulai Telat)</label>
+                    <input type="time" id="att-set-late" value="${cfg.lateThreshold}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
+                  </div>
+                  <div class="bg-white p-2.5 rounded-xl border border-rose-300">
+                    <label class="text-[10px] font-bold text-rose-800 block mb-1">Jam Pulang (Batas Alpa)</label>
+                    <input type="time" id="att-set-end" value="${cfg.endTime}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
+                  </div>
+                  <div class="bg-white p-2.5 rounded-xl border border-slate-200 flex items-center gap-2 h-[54px]">
+                    <input type="checkbox" id="att-set-auto-alpa" ${cfg.autoAlpaEnabled ? 'checked' : ''} class="w-4 h-4 accent-purple-600 rounded cursor-pointer" />
+                    <label for="att-set-auto-alpa" class="text-[11px] font-bold text-slate-700 leading-tight cursor-pointer">Auto-Alpa jika lewat Jam Pulang</label>
+                  </div>
+                  <div>
+                    <button type="submit" class="w-full py-3 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">
+                      Simpan Pengaturan Jam
+                    </button>
+                  </div>
+                </form>
+              </div>
             </div>
-          </div>
+          ` : ''}
 
           <div class="md:hidden space-y-2.5">
             ${mobileAttCards}
@@ -3926,77 +3950,79 @@
             </table>
           </div>
 
-          <div id="modal-holiday-manager" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-            <div class="bg-white max-w-lg w-full rounded-3xl p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 text-xs">
-              <div class="flex justify-between items-center border-b border-slate-100 pb-3">
-                <div>
-                  <h3 class="font-black text-base text-slate-900">🗓️ Pengaturan Kalender Hari Libur (Kode: L)</h3>
-                  <p class="text-[11px] text-slate-500">Hari Minggu, Tanggal Merah & Cuti Bersama otomatis berkode <b>L</b>.</p>
-                </div>
-                <button type="button" onclick="document.getElementById('modal-holiday-manager').classList.add('hidden')" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 rounded-xl font-bold cursor-pointer">Tutup</button>
-              </div>
-
-              <form onsubmit="window.saveCustomHolidayRange(event)" class="p-4 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-3">
-                <div class="font-bold text-rose-900">➕ Tambah Tanggal / Rentang Libur Sekolah Manual (Kode: L)</div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          ${isAdmin ? `
+            <div id="modal-holiday-manager" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+              <div class="bg-white max-w-lg w-full rounded-3xl p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-2xl border border-slate-200 text-xs">
+                <div class="flex justify-between items-center border-b border-slate-100 pb-3">
                   <div>
-                    <label class="font-bold block mb-1 text-slate-700">Mulai Tanggal *</label>
-                    <input type="date" id="hol-start-date" required value="${activeDate}" class="w-full p-2 border rounded-xl bg-white font-bold" />
+                    <h3 class="font-black text-base text-slate-900">🗓️ Pengaturan Kalender Hari Libur (Kode: L)</h3>
+                    <p class="text-[11px] text-slate-500">Hari Minggu, Tanggal Merah & Cuti Bersama otomatis berkode <b>L</b>.</p>
+                  </div>
+                  <button type="button" onclick="document.getElementById('modal-holiday-manager').classList.add('hidden')" class="px-3 py-1 bg-slate-100 hover:bg-slate-200 rounded-xl font-bold cursor-pointer">Tutup</button>
+                </div>
+
+                <form onsubmit="window.saveCustomHolidayRange(event)" class="p-4 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-3">
+                  <div class="font-bold text-rose-900">➕ Tambah Tanggal / Rentang Libur Sekolah Manual (Kode: L)</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label class="font-bold block mb-1 text-slate-700">Mulai Tanggal *</label>
+                      <input type="date" id="hol-start-date" required value="${activeDate}" class="w-full p-2 border rounded-xl bg-white font-bold" />
+                    </div>
+                    <div>
+                      <label class="font-bold block mb-1 text-slate-700">Sampai Tanggal *</label>
+                      <input type="date" id="hol-end-date" required value="${activeDate}" class="w-full p-2 border rounded-xl bg-white font-bold" />
+                    </div>
                   </div>
                   <div>
-                    <label class="font-bold block mb-1 text-slate-700">Sampai Tanggal *</label>
-                    <input type="date" id="hol-end-date" required value="${activeDate}" class="w-full p-2 border rounded-xl bg-white font-bold" />
+                    <label class="font-bold block mb-1 text-slate-700">Keterangan Hari Libur *</label>
+                    <input type="text" id="hol-desc" required placeholder="Contoh: Libur Semester Ganjil / Cuti Bersama" class="w-full p-2.5 border rounded-xl bg-white" />
                   </div>
-                </div>
-                <div>
-                  <label class="font-bold block mb-1 text-slate-700">Keterangan Hari Libur *</label>
-                  <input type="text" id="hol-desc" required placeholder="Contoh: Libur Semester Ganjil / Cuti Bersama" class="w-full p-2.5 border rounded-xl bg-white" />
-                </div>
-                <button type="submit" class="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold cursor-pointer shadow-xs">
-                  💾 Simpan ke Kalender Libur (Kode: L)
-                </button>
-              </form>
+                  <button type="submit" class="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold cursor-pointer shadow-xs">
+                    💾 Simpan ke Kalender Libur (Kode: L)
+                  </button>
+                </form>
 
-              <div class="space-y-2">
-                <div class="font-bold text-slate-800">📌 Daftar Pengaturan Libur Manual Anda:</div>
-                ${customHolidayEntries.length === 0
-                  ? `<div class="p-3 rounded-xl bg-slate-50 border text-slate-400 text-center">Belum ada tanggal libur manual tambahan.</div>`
-                  : `<div class="max-h-40 overflow-y-auto divide-y border rounded-xl">
-                      ${customHolidayEntries.map(([dtKey, info]) => `
-                        <div class="p-2.5 flex items-center justify-between bg-white">
-                          <div>
-                            <span class="font-mono font-bold text-slate-900 mr-2">${dtKey}</span>
-                            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${info.isHoliday ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">
-                              ${info.isHoliday ? 'Libur (L)' : 'Hari Masuk'}
-                            </span>
-                            <span class="text-slate-600 ml-1">${escapeHtml(info.name || '')}</span>
+                <div class="space-y-2">
+                  <div class="font-bold text-slate-800">📌 Daftar Pengaturan Libur Manual Anda:</div>
+                  ${customHolidayEntries.length === 0
+                    ? `<div class="p-3 rounded-xl bg-slate-50 border text-slate-400 text-center">Belum ada tanggal libur manual tambahan.</div>`
+                    : `<div class="max-h-40 overflow-y-auto divide-y border rounded-xl">
+                        ${customHolidayEntries.map(([dtKey, info]) => `
+                          <div class="p-2.5 flex items-center justify-between bg-white">
+                            <div>
+                              <span class="font-mono font-bold text-slate-900 mr-2">${dtKey}</span>
+                              <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${info.isHoliday ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}">
+                                ${info.isHoliday ? 'Libur (L)' : 'Hari Masuk'}
+                              </span>
+                              <span class="text-slate-600 ml-1">${escapeHtml(info.name || '')}</span>
+                            </div>
+                            <button type="button" onclick="window.removeCustomHolidayDate('${dtKey}')" class="px-2 py-1 bg-slate-100 hover:bg-rose-100 text-rose-600 rounded-lg font-bold text-[10px] cursor-pointer">Hapus</button>
                           </div>
-                          <button type="button" onclick="window.removeCustomHolidayDate('${dtKey}')" class="px-2 py-1 bg-slate-100 hover:bg-rose-100 text-rose-600 rounded-lg font-bold text-[10px] cursor-pointer">Hapus</button>
-                        </div>
-                      `).join('')}
-                    </div>`
-                }
-              </div>
+                        `).join('')}
+                      </div>`
+                  }
+                </div>
 
-              <div class="space-y-2 pt-1">
-                <div class="font-bold text-slate-800">🇮🇩 Kalender Libur Nasional & Cuti Bersama Bulan Ini (${activeMonthPrefix}):</div>
-                ${monthBuiltinHolidays.length === 0
-                  ? `<div class="p-3 rounded-xl bg-slate-50 border text-slate-500 text-center">Tidak ada tanggal merah nasional selain Hari Minggu pada bulan ${activeMonthPrefix}.</div>`
-                  : `<div class="max-h-36 overflow-y-auto divide-y border rounded-xl bg-slate-50">
-                      ${monthBuiltinHolidays.map(([dtKey, desc]) => `
-                        <div class="p-2 flex items-center justify-between">
-                          <div>
-                            <span class="font-mono font-bold text-rose-700 mr-2">${dtKey}</span>
-                            <span class="text-slate-700 font-medium">${escapeHtml(desc)}</span>
+                <div class="space-y-2 pt-1">
+                  <div class="font-bold text-slate-800">🇮🇩 Kalender Libur Nasional & Cuti Bersama Bulan Ini (${activeMonthPrefix}):</div>
+                  ${monthBuiltinHolidays.length === 0
+                    ? `<div class="p-3 rounded-xl bg-slate-50 border text-slate-500 text-center">Tidak ada tanggal merah nasional selain Hari Minggu pada bulan ${activeMonthPrefix}.</div>`
+                    : `<div class="max-h-36 overflow-y-auto divide-y border rounded-xl bg-slate-50">
+                        ${monthBuiltinHolidays.map(([dtKey, desc]) => `
+                          <div class="p-2 flex items-center justify-between">
+                            <div>
+                              <span class="font-mono font-bold text-rose-700 mr-2">${dtKey}</span>
+                              <span class="text-slate-700 font-medium">${escapeHtml(desc)}</span>
+                            </div>
+                            <span class="px-2 py-0.5 bg-rose-100 text-rose-800 rounded font-bold text-[10px]">Kode: L</span>
                           </div>
-                          <span class="px-2 py-0.5 bg-rose-100 text-rose-800 rounded font-bold text-[10px]">Kode: L</span>
-                        </div>
-                      `).join('')}
-                    </div>`
-                }
+                        `).join('')}
+                      </div>`
+                  }
+                </div>
               </div>
             </div>
-          </div>
+          ` : ''}
         </div>
       `;
     }
@@ -6744,11 +6770,14 @@
       }
 
       const menus = getMenus();
+      if (menus.length > 0 && !menus.some(m => m.id === state.activeTab)) {
+        state.activeTab = menus[0].id;
+      }
       const role = state.currentUser.role;
 
       let mobilePrimaryIds = [];
       if (role === 'Siswa') mobilePrimaryIds = ['dashboard', 'journal', 'my_card'];
-      else if (role === 'Guru') mobilePrimaryIds = ['dashboard', 'students', 'attendance', 'recap'];
+      else if (role === 'Guru') mobilePrimaryIds = ['dashboard', 'teacher_attendance', 'attendance', 'recap'];
       else mobilePrimaryIds = ['dashboard', 'students', 'teachers', 'attendance'];
 
       const mobilePrimaryMenus = mobilePrimaryIds.map(id => menus.find(m => m.id === id)).filter(Boolean);
