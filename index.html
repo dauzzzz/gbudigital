@@ -321,6 +321,80 @@
       </div>
     </div>
 
+    <!-- MODAL PRESENSI SELFIE GURU (GPS RADIUS + KUNCI HP + ANTI FAKE GPS) -->
+    <div id="modal-teacher-face-att" class="hidden fixed inset-0 bg-black/70 backdrop-blur-xs z-[1000003] flex items-center justify-center p-4 no-print">
+      <div class="bg-white max-w-md w-full rounded-3xl p-5 space-y-3.5 max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 text-xs">
+        <div class="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+          <div>
+            <h3 id="tc-face-modal-title" class="font-black text-sm sm:text-base text-slate-900">Absen Guru (GPS + Kunci HP + Selfie)</h3>
+            <p id="tc-face-modal-sub" class="text-[11px] text-slate-500 mt-0.5">Foto selfie bukti otomatis berstempel waktu &amp; lokasi</p>
+          </div>
+          <button type="button" onclick="window.closeTeacherFaceModal()" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 rounded-xl font-bold cursor-pointer shrink-0">✕</button>
+        </div>
+
+        <div id="tc-face-teacher-select-wrap" class="space-y-1">
+          <label class="font-bold text-slate-700 block">Pilih Guru / PTK:</label>
+          <select id="tc-face-teacher-select" onchange="window.updateTeacherDeviceStatusUI(this.value)" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white"></select>
+        </div>
+
+        <div id="tc-device-status-box" class="p-3 rounded-2xl border bg-purple-50 border-purple-200 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-black text-[11px] text-slate-800">📱 Status Kunci Perangkat (HP)</span>
+            <span id="tc-device-id-badge" class="px-2 py-0.5 rounded-md bg-white border border-purple-200 font-mono text-[10px] font-bold text-purple-800">-</span>
+          </div>
+          <div id="tc-device-detail" class="text-[11px] text-slate-600">Memeriksa perangkat...</div>
+        </div>
+
+        <div id="tc-gps-status-box" class="p-3 rounded-2xl border bg-slate-50 border-slate-200 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-black text-[11px] text-slate-800">📍 Verifikasi Lokasi GPS &amp; Anti Fake GPS</span>
+            <button type="button" onclick="window.refreshTeacherGpsLocation()" class="px-2 py-0.5 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg text-[10px] font-bold text-purple-800 cursor-pointer">🔄 Cek Ulang GPS</button>
+          </div>
+          <div id="tc-gps-detail" class="text-[11px] text-slate-600">Mendeteksi lokasi GPS...</div>
+        </div>
+
+        <div class="space-y-2 text-center">
+          <div class="w-full bg-slate-900 rounded-2xl overflow-hidden border border-slate-200 relative min-h-[210px] flex items-center justify-center">
+            <video id="tc-face-video" autoplay playsinline muted class="w-full h-56 object-cover scale-x-[-1]"></video>
+            <img id="tc-face-preview-img" src="" alt="Preview Selfie" class="hidden w-full h-56 object-cover" />
+          </div>
+          <p id="tc-face-hint" class="text-[11px] text-slate-500">Pastikan wajah terlihat jelas lalu klik <b>Ambil Foto Selfie</b>.</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="window.captureTeacherFaceSnap()" class="py-2.5 bg-amber-400 hover:bg-amber-500 text-slate-900 font-black rounded-xl text-xs cursor-pointer shadow-xs">📸 Ambil Foto Selfie</button>
+            <button type="button" onclick="window.submitTeacherFaceAttendance()" class="py-2.5 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">✅ Simpan Presensi</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL DINAS LUAR (DL) GURU -->
+    <div id="modal-teacher-dl" class="hidden fixed inset-0 bg-black/60 backdrop-blur-xs z-[1000003] flex items-center justify-center p-4 no-print">
+      <div class="bg-white max-w-md w-full rounded-3xl p-6 space-y-4 shadow-2xl border border-slate-200 text-xs">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+          <h3 class="font-black text-base text-slate-900">🚗 Input Dinas Luar (DL) Guru</h3>
+          <button type="button" onclick="document.getElementById('modal-teacher-dl').classList.add('hidden')" class="px-2.5 py-1 bg-slate-100 rounded-xl font-bold cursor-pointer">✕</button>
+        </div>
+        <form onsubmit="window.submitTeacherDinasLuar(event)" class="space-y-3">
+          <div id="tc-dl-teacher-wrap">
+            <label class="font-bold block mb-1 text-slate-700">Pilih Guru / PTK *</label>
+            <select id="tc-dl-teacher-select" class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white"></select>
+          </div>
+          <div>
+            <label class="font-bold block mb-1 text-slate-700">Tanggal Dinas Luar *</label>
+            <input type="date" id="tc-dl-date" required class="w-full p-2.5 border border-slate-300 rounded-xl font-bold bg-white" />
+          </div>
+          <div>
+            <label class="font-bold block mb-1 text-slate-700">Keterangan / Surat Tugas *</label>
+            <textarea id="tc-dl-note" rows="3" required placeholder="Contoh: Rapat KKG Kecamatan / Bimtek Kurikulum" class="w-full p-2.5 border border-slate-300 rounded-xl"></textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="document.getElementById('modal-teacher-dl').classList.add('hidden')" class="px-4 py-2 border border-slate-300 rounded-xl font-bold cursor-pointer">Batal</button>
+            <button type="submit" class="px-4 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-bold cursor-pointer shadow-xs">Simpan Dinas Luar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <!-- MODAL PRATINJAU PERBESAR GAMBAR LAMPIRAN JURNAL -->
     <div id="modal-journal-photo-zoom" onclick="this.classList.add('hidden')" class="hidden fixed inset-0 bg-black/85 backdrop-blur-xs z-[1000005] flex items-center justify-center p-3 sm:p-5 no-print">
       <div onclick="event.stopPropagation()" class="bg-white max-w-3xl w-full rounded-3xl p-4 space-y-3 shadow-2xl border border-slate-200">
@@ -789,7 +863,8 @@
         schoolLng: 112.4165,
         radiusMeters: 100,
         enforceRadius: true,
-        deviceBindingEnabled: true
+        deviceBindingEnabled: true,
+        requireAndroidApk: false
       },
       teacherAttendanceRecords: IS_PREVIEW ? [
         {
@@ -805,7 +880,8 @@
           outDistanceM: 22,
           inPhoto: '',
           outPhoto: '',
-          dlNote: ''
+          dlNote: '',
+          gpsFlag: ''
         }
       ] : [],
       selectedTeacherAttDate: getLocalTodayStr(),
@@ -813,6 +889,7 @@
       tcFaceActionType: 'in',
       tcFacePhotoData: '',
       tcCurrentGps: null,
+      tcPrevGps: null,
       tcFaceStream: null,
       apiHolidays: {},
       customHolidays: {},
@@ -973,7 +1050,8 @@
         outLng: r.out_lng ?? null,
         outDistanceM: r.out_distance_m ?? null,
         outPhoto: r.out_photo || '',
-        dlNote: r.dl_note || ''
+        dlNote: r.dl_note || '',
+        gpsFlag: r.gps_flag || ''
       };
     }
 
@@ -996,6 +1074,7 @@
         out_distance_m: t.outDistanceM ?? null,
         out_photo: t.outPhoto || '',
         dl_note: t.dlNote || '',
+        gps_flag: t.gpsFlag || '',
         updated_at: new Date().toISOString()
       };
     }
@@ -5054,19 +5133,107 @@
       return Math.round(R * c);
     }
 
+    function isRunningInAndroidApk() {
+      return Boolean(window.AndroidBridge && typeof window.AndroidBridge.getLocationStatus === 'function');
+    }
+
+    function getAndroidNativeGpsStatus() {
+      if (!isRunningInAndroidApk()) return null;
+      try {
+        const raw = window.AndroidBridge.getLocationStatus();
+        if (!raw) return null;
+        return typeof raw === 'string' ? JSON.parse(raw) : raw;
+      } catch (err) {
+        return { error: 'Gagal membaca status lokasi dari APK Android.' };
+      }
+    }
+
+    function analyzeBrowserGpsAnomaly(currPos, prevPos) {
+      const reasons = [];
+      if (!currPos || currPos.error) return reasons;
+
+      if (currPos.accuracy !== null && currPos.accuracy !== undefined) {
+        if (currPos.accuracy <= 1) {
+          reasons.push(`Akurasi terlalu sempurna (${currPos.accuracy}m)`);
+        }
+      }
+
+      if (currPos.timestamp) {
+        const driftSec = Math.abs(Date.now() - currPos.timestamp) / 1000;
+        if (driftSec > 90) {
+          reasons.push(`Selisih waktu GPS ${Math.round(driftSec)} detik`);
+        }
+      }
+
+      if (prevPos && !prevPos.error && prevPos.lat != null && prevPos.lng != null && prevPos.capturedAt) {
+        const dtSec = Math.max(0.5, (currPos.capturedAt - prevPos.capturedAt) / 1000);
+        const jumpM = calculateHaversineMeters(prevPos.lat, prevPos.lng, currPos.lat, currPos.lng);
+        if (jumpM !== null && dtSec <= 15 && jumpM > 150 && (jumpM / dtSec) > 35) {
+          reasons.push(`Lompatan koordinat ${jumpM}m dalam ${Math.round(dtSec)} dtk`);
+        }
+      }
+
+      const latDec = String(currPos.rawLat ?? currPos.lat).split('.')[1] || '';
+      const lngDec = String(currPos.rawLng ?? currPos.lng).split('.')[1] || '';
+      if (latDec.length > 0 && latDec.length <= 3 && lngDec.length > 0 && lngDec.length <= 3) {
+        reasons.push('Presisi koordinat terlalu bulat');
+      }
+
+      return reasons;
+    }
+
     function getCurrentDevicePosition() {
       return new Promise((resolve) => {
+        // Lapisan 1: Jika dibuka lewat APK Android (WebView), gunakan pembacaan GPS & Mock Location Native
+        if (isRunningInAndroidApk()) {
+          const nativeRes = getAndroidNativeGpsStatus();
+          if (nativeRes && !nativeRes.error && nativeRes.lat != null && nativeRes.lng != null) {
+            resolve({
+              lat: Number(Number(nativeRes.lat).toFixed(6)),
+              lng: Number(Number(nativeRes.lng).toFixed(6)),
+              rawLat: nativeRes.lat,
+              rawLng: nativeRes.lng,
+              accuracy: Math.round(Number(nativeRes.accuracy || 0)),
+              timestamp: nativeRes.timestamp || Date.now(),
+              capturedAt: Date.now(),
+              source: 'APK',
+              isMock: Boolean(nativeRes.isMock),
+              anomalyReasons: nativeRes.isMock ? ['Mock Location / Fake GPS aktif di Android'] : []
+            });
+            return;
+          }
+          if (nativeRes && nativeRes.isMock) {
+            resolve({
+              error: 'Fake GPS / Mock Location terdeteksi aktif di Android!',
+              source: 'APK',
+              isMock: true,
+              anomalyReasons: ['Mock Location / Fake GPS aktif di Android']
+            });
+            return;
+          }
+        }
+
+        // Lapisan 2: Browser / PWA — Geolocation + Deteksi Anomali GPS
         if (!navigator.geolocation) {
           resolve({ error: 'Perangkat tidak mendukung GPS Geolocation.' });
           return;
         }
         navigator.geolocation.getCurrentPosition(
           (pos) => {
-            resolve({
+            const parsed = {
               lat: Number(pos.coords.latitude.toFixed(6)),
               lng: Number(pos.coords.longitude.toFixed(6)),
-              accuracy: Math.round(pos.coords.accuracy || 0)
-            });
+              rawLat: pos.coords.latitude,
+              rawLng: pos.coords.longitude,
+              accuracy: Math.round(pos.coords.accuracy || 0),
+              timestamp: pos.timestamp || Date.now(),
+              capturedAt: Date.now(),
+              source: isRunningInAndroidApk() ? 'APK-Fallback' : 'Browser',
+              isMock: false
+            };
+            parsed.anomalyReasons = analyzeBrowserGpsAnomaly(parsed, state.tcPrevGps);
+            state.tcPrevGps = parsed;
+            resolve(parsed);
           },
           (err) => {
             resolve({ error: err?.message || 'Izin lokasi GPS ditolak atau tidak aktif.' });
@@ -5090,6 +5257,11 @@
         detailEl.innerHTML = `<span class="text-slate-600">Mendeteksi lokasi GPS...</span>`;
         return;
       }
+      if (gps.isMock) {
+        if (box) box.className = 'p-3 rounded-2xl border bg-rose-50 border-rose-300 space-y-1';
+        detailEl.innerHTML = `<span class="text-rose-700 font-black">🚫 FAKE GPS / MOCK LOCATION TERDETEKSI (Android Native)! Matikan aplikasi Fake GPS untuk melakukan presensi.</span>`;
+        return;
+      }
       if (gps.error) {
         if (box) box.className = 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1';
         detailEl.innerHTML = `<span class="text-rose-700 font-bold">⚠️ ${escapeHtml(gps.error)}</span>`;
@@ -5098,18 +5270,28 @@
 
       const dist = calculateHaversineMeters(gps.lat, gps.lng, cfg.schoolLat, cfg.schoolLng);
       const within = dist !== null && dist <= maxRadius;
+      const hasAnomaly = Array.isArray(gps.anomalyReasons) && gps.anomalyReasons.length > 0;
+      const sourceBadge = gps.source === 'APK'
+        ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">🛡️ APK Native Verified</span>`
+        : `<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-bold text-[10px]">🌐 Mode Browser</span>`;
 
       if (box) {
-        box.className = within || !enforceRadius
-          ? 'p-3 rounded-2xl border bg-emerald-50 border-emerald-200 space-y-1'
-          : 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1';
+        box.className = (!within && enforceRadius)
+          ? 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1'
+          : hasAnomaly
+            ? 'p-3 rounded-2xl border bg-amber-50 border-amber-300 space-y-1'
+            : 'p-3 rounded-2xl border bg-emerald-50 border-emerald-200 space-y-1';
       }
 
       detailEl.innerHTML = `
-        <div class="font-mono text-[11px] text-slate-800">Koordinat: <b>${gps.lat}, ${gps.lng}</b> (±${gps.accuracy}m)</div>
+        <div class="flex flex-wrap items-center justify-between gap-1 font-mono text-[11px] text-slate-800">
+          <span>Koordinat: <b>${gps.lat}, ${gps.lng}</b> (±${gps.accuracy}m)</span>
+          ${sourceBadge}
+        </div>
         <div class="text-[11px] font-bold ${within || !enforceRadius ? 'text-emerald-800' : 'text-rose-800'}">
           Jarak dari sekolah: <b>${dist ?? '-'} meter</b> (Batas radius: ${maxRadius}m) — ${within ? '✅ Dalam Radius Sekolah' : (enforceRadius ? '❌ Di Luar Radius (Dianggap Tidak Masuk)' : '⚠️ Di Luar Radius')}
         </div>
+        ${hasAnomaly ? `<div class="text-[10px] font-bold text-amber-900 bg-amber-100/90 border border-amber-300 rounded-lg px-2 py-1 mt-1">⚠️ GPS Mencurigakan: ${escapeHtml(gps.anomalyReasons.join('; '))} (tetap dicatat dengan tanda peringatan untuk Admin).</div>` : ''}
       `;
     }
 
@@ -5139,6 +5321,7 @@
       const schoolLng = parseFloat(document.getElementById('tc-school-lng')?.value);
       const radiusMeters = parseInt(document.getElementById('tc-radius-meters')?.value || '100', 10) || 100;
       const enforceRadius = document.getElementById('tc-enforce-radius')?.checked ?? true;
+      const requireAndroidApk = document.getElementById('tc-require-apk')?.checked ?? false;
 
       if (isNaN(schoolLat) || isNaN(schoolLng)) {
         return showToast('Latitude dan Longitude sekolah harus berupa angka valid!', 'error');
@@ -5149,7 +5332,8 @@
         schoolLat,
         schoolLng,
         radiusMeters,
-        enforceRadius
+        enforceRadius,
+        requireAndroidApk
       };
       saveLocalCache();
 
@@ -5162,7 +5346,7 @@
           });
         } catch {}
       }
-      showToast(`Lokasi & radius sekolah (${radiusMeters}m) berhasil disimpan!`);
+      showToast(`Lokasi & pengaman GPS sekolah (${radiusMeters}m${requireAndroidApk ? ' • Wajib APK: ON' : ''}) berhasil disimpan!`);
       renderApp();
     };
 
@@ -5184,6 +5368,11 @@
       const activeDate = state.selectedTeacherAttDate || state.todayStr;
       const nowTime = new Date().toTimeString().substring(0, 5);
       const teacherEndLimit = cfg.teacherEndTime || '14:00';
+
+      if (cfg.requireAndroidApk === true && state.currentUser?.role === 'Guru' && !isRunningInAndroidApk()) {
+        showToast('📱 Admin mewajibkan presensi guru melalui Aplikasi Android (APK) SISGENTA untuk perlindungan Anti Fake GPS.', 'error');
+        return;
+      }
 
       if (actionType === 'out' && cfg.lockEarlyCheckout === true && activeDate === state.todayStr && nowTime < teacherEndLimit) {
         showToast(`🔒 Absen Pulang dikunci sebelum pukul ${teacherEndLimit} WIB (sekarang ${nowTime} WIB).`, 'error');
@@ -5285,13 +5474,14 @@
       const myDeviceId = getOrCreateDeviceId();
       const teacherEndLimit = cfg.teacherEndTime || '14:00';
       const isEarlyOut = state.tcFaceActionType === 'out' && nowTime < teacherEndLimit;
+      const hasGpsAnomaly = Array.isArray(state.tcCurrentGps?.anomalyReasons) && state.tcCurrentGps.anomalyReasons.length > 0;
       const modeTag = state.tcFaceActionType === 'in' ? 'DATANG' : (isEarlyOut ? 'PULANG CEPAT' : 'PULANG');
 
-      ctx.fillStyle = isEarlyOut ? 'rgba(136, 19, 55, 0.80)' : 'rgba(15, 23, 42, 0.72)';
+      ctx.fillStyle = (isEarlyOut || hasGpsAnomaly) ? 'rgba(136, 19, 55, 0.82)' : 'rgba(15, 23, 42, 0.72)';
       ctx.fillRect(0, canvas.height - 42, canvas.width, 42);
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 11px sans-serif';
-      ctx.fillText(`${modeTag} • ${teacherLabel.substring(0, 26)}`, 10, canvas.height - 25);
+      ctx.fillText(`${modeTag}${hasGpsAnomaly ? ' [GPS?]' : ''} • ${teacherLabel.substring(0, 24)}`, 10, canvas.height - 25);
       ctx.fillStyle = '#fde68a';
       ctx.font = '10px monospace';
       ctx.fillText(`${activeDate} ${nowTime} WIB • GPS:${distM != null ? distM + 'm' : '-'} • ${myDeviceId}`, 10, canvas.height - 9);
@@ -5341,21 +5531,28 @@
           window.updateTeacherDeviceStatusUI(tc.id);
           return showToast(`❌ Perangkat tidak cocok! Akun ${tc.name} terkunci pada ${tc.deviceId}. Hubungi Admin untuk Reset HP.`, 'error');
         }
-        const otherOwner = state.teachers.find(other =>
-          String(other.id) !== String(tc.id) &&
-          other.deviceId &&
-          other.deviceId === myDeviceId
-        );
-        if (otherOwner) {
+        const otherBound = state.teachers.find(t => String(t.id) !== String(tc.id) && t.deviceId && t.deviceId === myDeviceId);
+        if (otherBound) {
           window.updateTeacherDeviceStatusUI(tc.id);
-          return showToast(`❌ HP ini (${myDeviceId}) sudah terkunci untuk ${otherOwner.name}. Tidak dapat menitip absen!`, 'error');
+          return showToast(`❌ HP ini (${myDeviceId}) sudah terkunci untuk akun ${otherBound.name} (anti titip absen).`, 'error');
         }
       }
 
-      // 2. Validasi Lokasi GPS Radius Sekolah
+      // 2. Validasi Lokasi GPS Radius Sekolah & Anti Fake GPS (Native APK + Anomali Browser)
+      if (cfg.requireAndroidApk === true && state.currentUser?.role === 'Guru' && !isRunningInAndroidApk()) {
+        return showToast('📱 Admin mewajibkan presensi guru melalui Aplikasi Android (APK) SISGENTA.', 'error');
+      }
+
       const gps = state.tcCurrentGps || await getCurrentDevicePosition();
       state.tcCurrentGps = gps;
       updateTeacherGpsStatusUI();
+
+      if (gps && gps.isMock) {
+        return showToast('🚫 Fake GPS / Mock Location terdeteksi di Android! Absensi diblokir.', 'error');
+      }
+
+      const anomalyList = Array.isArray(gps?.anomalyReasons) ? gps.anomalyReasons : [];
+      const gpsFlagText = anomalyList.length > 0 ? `GPS Mencurigakan: ${anomalyList.join('; ')}` : '';
 
       let distM = null;
       let isOutsideRadius = false;
@@ -5411,7 +5608,8 @@
         outLng: state.tcFaceActionType === 'out' ? (gps?.lng ?? null) : (existing?.outLng ?? null),
         outDistanceM: state.tcFaceActionType === 'out' ? distM : (existing?.outDistanceM ?? null),
         outPhoto: state.tcFaceActionType === 'out' ? state.tcFacePhotoData : (existing?.outPhoto || ''),
-        dlNote: existing?.dlNote || ''
+        dlNote: existing?.dlNote || '',
+        gpsFlag: gpsFlagText || existing?.gpsFlag || ''
       };
 
       playBeep();
@@ -5426,7 +5624,12 @@
 
       if (!IS_PREVIEW && supabase) {
         try {
-          await supabase.from('teacher_attendance').upsert(mapTeacherAttToDb(updatedRec));
+          const payload = mapTeacherAttToDb(updatedRec);
+          const { error } = await supabase.from('teacher_attendance').upsert(payload);
+          if (error && String(error.message || '').includes('gps_flag')) {
+            const { gps_flag, ...legacyPayload } = payload;
+            await supabase.from('teacher_attendance').upsert(legacyPayload);
+          }
         } catch {}
       }
 
@@ -5603,6 +5806,10 @@
               ? `<span title="Pulang sebelum pukul ${tcEnd} WIB" class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">⚠️ Pulang Cepat</span>`
               : '';
 
+            const gpsFlagBadgeHtml = rec?.gpsFlag
+              ? `<span title="${escapeHtml(rec.gpsFlag)}" class="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-900 border border-orange-300">⚠️ GPS Mencurigakan</span>`
+              : '';
+
             const distInfo = !rec
               ? ''
               : rec.status === 'Dinas Luar'
@@ -5623,7 +5830,7 @@
                   <div>Pulang: <b class="${earlyOut ? 'text-rose-700' : 'text-blue-700'}">${escapeHtml(rec?.checkOutTime || '--:--')}</b></div>
                 </td>
                 <td class="p-3">
-                  <div class="flex flex-wrap items-center gap-1">${statusBadge}${earlyBadgeHtml}</div>
+                  <div class="flex flex-wrap items-center gap-1">${statusBadge}${earlyBadgeHtml}${gpsFlagBadgeHtml}</div>
                   ${distInfo}
                 </td>
                 <td class="p-3 text-center">
@@ -5671,6 +5878,7 @@
                       <div class="shrink-0 flex flex-col items-end gap-1">
                         ${statusBadge}
                         ${earlyOut ? `<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-100 text-rose-800 border border-rose-200">Pulang Cepat</span>` : ''}
+                        ${rec?.gpsFlag ? `<span title="${escapeHtml(rec.gpsFlag)}" class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-orange-100 text-orange-900 border border-orange-300">⚠️ GPS Mencurigakan</span>` : ''}
                       </div>
                     </div>
                     <div class="text-[10px] font-mono text-slate-500 mt-0.5">NIP: ${escapeHtml(tc.nip || '-')}</div>
@@ -5784,10 +5992,10 @@
 
               <div class="glass-surface p-4 rounded-2xl space-y-2.5 text-xs">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="font-black text-purple-950 inline-flex items-center gap-1.5">${renderIcon('map-pin', 'w-4 h-4 text-purple-700')}<span>Pengaturan Titik Koordinat &amp; Radius Lokasi Sekolah</span></span>
+                  <span class="font-black text-purple-950 inline-flex items-center gap-1.5">${renderIcon('map-pin', 'w-4 h-4 text-purple-700')}<span>Pengaturan Titik Koordinat, Radius &amp; Anti Fake GPS</span></span>
                   <button type="button" onclick="window.useCurrentSchoolLocation()" class="px-3 py-1 bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-lg font-bold text-[11px] cursor-pointer">Ambil Koordinat Lokasi Saat Ini</button>
                 </div>
-                <form onsubmit="window.saveSchoolRadiusSettings(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
+                <form onsubmit="window.saveSchoolRadiusSettings(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
                   <div>
                     <label class="text-[10px] font-bold text-slate-600 block mb-1">Latitude Sekolah</label>
                     <input type="number" step="any" id="tc-school-lat" value="${cfg.schoolLat ?? -7.0865}" class="w-full p-2 border rounded-xl font-mono bg-white" />
@@ -5800,12 +6008,18 @@
                     <label class="text-[10px] font-bold text-slate-600 block mb-1">Radius Maksimal (Meter)</label>
                     <input type="number" min="10" max="5000" id="tc-radius-meters" value="${cfg.radiusMeters ?? 100}" class="w-full p-2 border rounded-xl font-mono bg-white" />
                   </div>
-                  <div class="flex items-center gap-2">
+                  <div class="flex flex-col gap-1.5 bg-white p-2 rounded-xl border border-slate-200">
                     <label class="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 cursor-pointer">
                       <input type="checkbox" id="tc-enforce-radius" ${cfg.enforceRadius !== false ? 'checked' : ''} class="w-4 h-4 accent-purple-600 rounded" />
                       <span>Blokir luar radius</span>
                     </label>
-                    <button type="submit" class="ml-auto px-3.5 py-2 text-white rounded-xl font-bold text-xs cursor-pointer" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">Simpan</button>
+                    <label class="flex items-center gap-1.5 text-[11px] font-bold text-purple-900 cursor-pointer" title="Jika aktif, guru wajib absen melalui APK Android agar Mock Location / Fake GPS otomatis diblokir">
+                      <input type="checkbox" id="tc-require-apk" ${cfg.requireAndroidApk === true ? 'checked' : ''} class="w-4 h-4 accent-purple-600 rounded" />
+                      <span>Wajib absen lewat APK</span>
+                    </label>
+                  </div>
+                  <div>
+                    <button type="submit" class="w-full py-2.5 text-white rounded-xl font-bold text-xs cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">Simpan GPS</button>
                   </div>
                 </form>
               </div>
@@ -6084,9 +6298,15 @@
           ? `<tr><td colspan="7" class="p-4 text-center text-slate-400 font-bold">Belum ada catatan jam datang/pulang pada bulan ${monthNameStr} ${year}.</td></tr>`
           : monthlyLogs.map((r, i) => {
               const earlyOut = isTeacherEarlyCheckout(r, tcEnd);
-              const ketText = r.status === 'Dinas Luar'
-                ? escapeHtml(r.dlNote || 'Dinas Luar')
-                : `${earlyOut ? '<span class="text-rose-700 font-bold">Pulang Cepat</span>' : ''}${earlyOut && r.inDistanceM != null ? ' • ' : ''}${r.inDistanceM != null ? `Jarak: ${r.inDistanceM}m` : (earlyOut ? '' : '-')}`;
+              const ketParts = [];
+              if (r.status === 'Dinas Luar') {
+                ketParts.push(escapeHtml(r.dlNote || 'Dinas Luar'));
+              } else {
+                if (earlyOut) ketParts.push('<span class="text-rose-700 font-bold">Pulang Cepat</span>');
+                if (r.gpsFlag) ketParts.push(`<span class="text-orange-800 font-bold" title="${escapeHtml(r.gpsFlag)}">⚠️ GPS Mencurigakan</span>`);
+                if (r.inDistanceM != null) ketParts.push(`Jarak: ${r.inDistanceM}m`);
+              }
+              const ketText = ketParts.length > 0 ? ketParts.join(' • ') : '-';
               return `
               <tr class="text-center">
                 <td class="border border-slate-600 p-1.5">${i + 1}</td>
