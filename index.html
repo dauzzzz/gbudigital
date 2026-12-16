@@ -851,8 +851,8 @@
         { id: 'Kelas 4', name: 'Kelas 4', level: '4', teacher: 'SELLA AYU LUTFIANDI' }
       ] : [],
       teachers: IS_PREVIEW ? [
-        { id: 'T001', name: 'SELLA AYU LUTFIANDI', nip: '0545772673230302', nuptk: '054577267323030', role: 'Guru Kelas', classAssignment: 'Kelas 4', phone: '081234567888', email: 'sheilakmal26@gmail.com', password: '112233', deviceId: '' },
-        { id: 'T002', name: 'Siti Zulaikah', nip: '19910607202321201', nuptk: '993976967013014', role: 'Guru Kelas', classAssignment: 'Kelas 1', phone: '081234567888', email: 'sitizulaikah43@yahoo.com', password: '112233', deviceId: '' }
+        { id: 'T001', name: 'SELLA AYU LUTFIANDI', nip: '0545772673230302', nuptk: '054577267323030', role: 'Guru Kelas', classAssignment: 'Kelas 4', phone: '081234567888', email: 'sheilakmal26@gmail.com', password: '112233', deviceId: '', urutan: 1 },
+        { id: 'T002', name: 'Siti Zulaikah', nip: '19910607202321201', nuptk: '993976967013014', role: 'Guru Kelas', classAssignment: 'Kelas 1', phone: '081234567888', email: 'sitizulaikah43@yahoo.com', password: '112233', deviceId: '', urutan: 2 }
       ] : [],
       students: IS_PREVIEW ? [
         { id: 'S101', name: 'MUHAMMAD RIZKI ADITYA', nisn: '3195240210', nis: '20506021', classId: 'Kelas 1', gender: 'Laki-laki', parentName: 'SUHARTINI', address: 'Desa/Kel. Dlanggu', password: '112233', photo: '' },
@@ -971,6 +971,16 @@
     // ============================================================================
     // MAPPING DATA SNAKE_CASE (POSTGRESQL) <-> CAMELCASE (STATE APLIKASI)
     // ============================================================================
+    function sortTeachersList(list) {
+      if (!Array.isArray(list)) return [];
+      return [...list].sort((a, b) => {
+        const ua = (a?.urutan !== null && a?.urutan !== undefined && !isNaN(Number(a.urutan))) ? Number(a.urutan) : 999;
+        const ub = (b?.urutan !== null && b?.urutan !== undefined && !isNaN(Number(b.urutan))) ? Number(b.urutan) : 999;
+        if (ua !== ub) return ua - ub;
+        return String(a?.name || '').localeCompare(String(b?.name || ''), 'id');
+      });
+    }
+
     function mapTeacherFromDb(r) {
       return {
         id: r.id,
@@ -982,7 +992,8 @@
         phone: r.phone || '',
         email: r.email || '',
         password: (r.password && String(r.password).trim()) ? String(r.password).trim() : DEFAULT_USER_PASSWORD,
-        deviceId: r.device_id || ''
+        deviceId: r.device_id || '',
+        urutan: (r.urutan !== null && r.urutan !== undefined && !isNaN(Number(r.urutan))) ? Number(r.urutan) : 999
       };
     }
 
@@ -997,7 +1008,8 @@
         phone: t.phone || '',
         email: t.email || '',
         password: (t.password && String(t.password).trim()) ? String(t.password).trim() : DEFAULT_USER_PASSWORD,
-        device_id: t.deviceId || ''
+        device_id: t.deviceId || '',
+        urutan: (t.urutan !== null && t.urutan !== undefined && !isNaN(Number(t.urutan))) ? Number(t.urutan) : 999
       };
     }
 
@@ -1160,7 +1172,7 @@
         if (parsed.attendanceSettings) state.attendanceSettings = { ...state.attendanceSettings, ...parsed.attendanceSettings };
         if (parsed.customHolidays) state.customHolidays = parsed.customHolidays;
         if (Array.isArray(parsed.classesList)) state.classesList = parsed.classesList;
-        if (Array.isArray(parsed.teachers)) state.teachers = parsed.teachers;
+        if (Array.isArray(parsed.teachers)) state.teachers = sortTeachersList(parsed.teachers);
         if (Array.isArray(parsed.students)) state.students = parsed.students;
         if (Array.isArray(parsed.attendanceRecords)) state.attendanceRecords = parsed.attendanceRecords;
         if (Array.isArray(parsed.teacherAttendanceRecords)) state.teacherAttendanceRecords = parsed.teacherAttendanceRecords;
@@ -1242,7 +1254,7 @@
         const [setRes, clsRes, tcRes, stRes, attRes, tAttRes, jrRes] = await Promise.all([
           supabase.from('settings').select('*'),
           supabase.from('classes').select('*'),
-          supabase.from('teachers').select('*'),
+          supabase.from('teachers').select('*').order('urutan', { ascending: true }).order('name', { ascending: true }),
           supabase.from('students').select('*'),
           supabase.from('attendance').select('*'),
           supabase.from('teacher_attendance').select('*'),
@@ -1260,7 +1272,7 @@
           state.classesList = clsRes.data.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
         }
         if (tcRes.data) {
-          state.teachers = tcRes.data.map(mapTeacherFromDb);
+          state.teachers = sortTeachersList(tcRes.data.map(mapTeacherFromDb));
         }
         if (stRes.data) {
           state.students = stRes.data.map(mapStudentFromDb);
@@ -3159,7 +3171,9 @@
     };
 
     function renderTeachersView() {
-      const filtered = state.teachers.filter(t =>
+      const sortedTeachers = sortTeachersList(state.teachers);
+      const isSearching = Boolean(state.filterTeacherSearch.trim());
+      const filtered = sortedTeachers.filter(t =>
         String(t.name || '').toLowerCase().includes(state.filterTeacherSearch.toLowerCase()) ||
         (t.nip && String(t.nip).includes(state.filterTeacherSearch))
       );
@@ -3169,16 +3183,28 @@
       const isAllSelected = visibleIds.length > 0 && selectedVisibleCount === visibleIds.length;
 
       const rows = filtered.length === 0
-        ? `<tr><td colspan="9" class="p-6 text-center text-slate-400 font-bold">Belum ada data guru.</td></tr>`
+        ? `<tr><td colspan="10" class="p-6 text-center text-slate-400 font-bold">Belum ada data guru.</td></tr>`
         : filtered.map((t, i) => {
             const safeIdJs = escapeJsStr(t.id);
             const isChecked = state.selectedTeacherIds.includes(String(t.id));
+            const orderDisplay = (t.urutan && t.urutan !== 999) ? t.urutan : (i + 1);
+            const isFirst = i === 0 || isSearching;
+            const isLast = i === filtered.length - 1 || isSearching;
             return `
               <tr class="border-b border-slate-100 hover:bg-slate-50 ${isChecked ? 'bg-rose-50/40' : ''}">
                 <td class="p-3 text-center">
                   <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="window.toggleSelectTeacher('${safeIdJs}', this.checked)" class="w-4 h-4 accent-rose-600 rounded cursor-pointer" />
                 </td>
-                <td class="p-3">${i + 1}</td>
+                <td class="p-3 font-semibold text-slate-500">${i + 1}</td>
+                <td class="p-3 text-center">
+                  <div class="inline-flex items-center gap-1 bg-purple-50 border border-purple-200 rounded-lg px-1.5 py-0.5">
+                    <span class="font-mono font-black text-purple-800 text-[11px] min-w-[20px]">#${orderDisplay}</span>
+                    <div class="flex flex-col leading-none">
+                      <button type="button" ${isFirst ? 'disabled' : ''} onclick="window.moveTeacherOrder('${safeIdJs}', -1)" title="Naikkan urutan masa kerja" class="text-[9px] px-1 py-0.5 rounded ${isFirst ? 'text-slate-300 cursor-not-allowed' : 'text-purple-700 hover:bg-purple-200 cursor-pointer'}">▲</button>
+                      <button type="button" ${isLast ? 'disabled' : ''} onclick="window.moveTeacherOrder('${safeIdJs}', 1)" title="Turunkan urutan masa kerja" class="text-[9px] px-1 py-0.5 rounded ${isLast ? 'text-slate-300 cursor-not-allowed' : 'text-purple-700 hover:bg-purple-200 cursor-pointer'}">▼</button>
+                    </div>
+                  </div>
+                </td>
                 <td class="p-3 font-bold text-slate-900">${escapeHtml(t.name)}</td>
                 <td class="p-3 font-mono font-bold text-blue-700">${escapeHtml(t.nip || '-')}</td>
                 <td class="p-3 font-mono">${escapeHtml(t.nuptk || '-')}</td>
@@ -3197,15 +3223,21 @@
 
       const mobileTeacherListCards = filtered.length === 0
         ? `<div class="p-6 text-center text-xs text-slate-400 font-bold glass-surface rounded-2xl">Belum ada data guru.</div>`
-        : filtered.map((t) => {
+        : filtered.map((t, i) => {
             const safeIdJs = escapeJsStr(t.id);
             const isChecked = state.selectedTeacherIds.includes(String(t.id));
+            const orderDisplay = (t.urutan && t.urutan !== 999) ? t.urutan : (i + 1);
+            const isFirst = i === 0 || isSearching;
+            const isLast = i === filtered.length - 1 || isSearching;
             return `
               <div class="glass-surface p-3.5 rounded-2xl shadow-2xs space-y-2 ${isChecked ? 'ring-2 ring-rose-400 bg-rose-50/40' : ''}">
                 <div class="flex items-start gap-2.5">
                   <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="window.toggleSelectTeacher('${safeIdJs}', this.checked)" class="w-4 h-4 mt-0.5 accent-rose-600 rounded cursor-pointer shrink-0" />
                   <div class="min-w-0 flex-1">
-                    <div class="font-extrabold text-xs text-slate-900 leading-snug">${escapeHtml(t.name)}</div>
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="font-extrabold text-xs text-slate-900 leading-snug">${escapeHtml(t.name)}</div>
+                      <span class="px-2 py-0.5 rounded-md bg-purple-100 text-purple-800 font-mono font-black text-[10px] shrink-0">Urut #${orderDisplay}</span>
+                    </div>
                     <div class="text-[11px] font-mono text-blue-700 mt-0.5">NIP: ${escapeHtml(t.nip || '-')}</div>
                     <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[10px]">
                       <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold">${escapeHtml(t.classAssignment || 'Semua Kelas')}</span>
@@ -3213,9 +3245,15 @@
                     </div>
                   </div>
                 </div>
-                <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
-                  <button type="button" onclick="window.openEditTeacherModal('${safeIdJs}')" class="px-3 py-1 bg-blue-50 text-blue-600 rounded-lg font-bold text-[11px] cursor-pointer">Edit</button>
-                  <button type="button" onclick="window.deleteTeacher('${safeIdJs}')" class="px-3 py-1 bg-rose-50 text-rose-600 rounded-lg font-bold text-[11px] cursor-pointer">Hapus</button>
+                <div class="flex items-center justify-between gap-1.5 pt-2 border-t border-slate-100">
+                  <div class="inline-flex items-center gap-1">
+                    <button type="button" ${isFirst ? 'disabled' : ''} onclick="window.moveTeacherOrder('${safeIdJs}', -1)" class="px-2.5 py-1 rounded-lg font-bold text-[11px] border ${isFirst ? 'bg-slate-50 text-slate-300 border-slate-200 cursor-not-allowed' : 'bg-purple-50 text-purple-700 border-purple-200 cursor-pointer'}">▲ Naik</button>
+                    <button type="button" ${isLast ? 'disabled' : ''} onclick="window.moveTeacherOrder('${safeIdJs}', 1)" class="px-2.5 py-1 rounded-lg font-bold text-[11px] border ${isLast ? 'bg-slate-50 text-slate-300 border-slate-200 cursor-not-allowed' : 'bg-purple-50 text-purple-700 border-purple-200 cursor-pointer'}">▼ Turun</button>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="window.openEditTeacherModal('${safeIdJs}')" class="px-3 py-1 bg-blue-50 text-blue-600 rounded-lg font-bold text-[11px] cursor-pointer">Edit</button>
+                    <button type="button" onclick="window.deleteTeacher('${safeIdJs}')" class="px-3 py-1 bg-rose-50 text-rose-600 rounded-lg font-bold text-[11px] cursor-pointer">Hapus</button>
+                  </div>
                 </div>
               </div>
             `;
@@ -3254,6 +3292,7 @@
                     <input type="checkbox" ${isAllSelected ? 'checked' : ''} onchange="window.toggleSelectAllTeachers(this.checked)" title="Pilih Semua Guru" class="w-4 h-4 accent-rose-600 rounded cursor-pointer" />
                   </th>
                   <th class="p-3">No</th>
+                  <th class="p-3 text-center">Urut</th>
                   <th class="p-3">Nama Guru &amp; Gelar</th>
                   <th class="p-3">NIP</th>
                   <th class="p-3">NUPTK</th>
@@ -3272,9 +3311,15 @@
               <h3 id="modal-teacher-title" class="font-black text-base text-slate-900">Tambah Data Guru / PTK</h3>
               <form onsubmit="window.saveTeacher(event)" class="space-y-3 text-xs">
                 <input type="hidden" id="tc-edit-id" value="" />
-                <div>
-                  <label class="font-bold block mb-1 text-slate-700">Nama Lengkap &amp; Gelar *</label>
-                  <input type="text" id="tc-name" required class="w-full p-2.5 border rounded-xl" />
+                <div class="grid grid-cols-3 gap-2">
+                  <div class="col-span-2">
+                    <label class="font-bold block mb-1 text-slate-700">Nama Lengkap &amp; Gelar *</label>
+                    <input type="text" id="tc-name" required class="w-full p-2.5 border rounded-xl" />
+                  </div>
+                  <div>
+                    <label class="font-bold block mb-1 text-purple-800">No. Urut *</label>
+                    <input type="number" id="tc-urutan" min="1" required placeholder="1" title="Nomor urut sesuai masa kerja / senioritas" class="w-full p-2.5 border border-purple-300 bg-purple-50/40 rounded-xl font-mono font-bold text-purple-900" />
+                  </div>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                   <div>
@@ -3342,12 +3387,46 @@
 
     window.updateTeacherSearch = (v) => { state.filterTeacherSearch = v; state.selectedTeacherIds = []; renderApp(); };
 
+    window.moveTeacherOrder = async (teacherId, delta) => {
+      const normalized = sortTeachersList(state.teachers).map((t, idx) => ({
+        ...t,
+        urutan: idx + 1
+      }));
+      const currentIdx = normalized.findIndex(t => String(t.id) === String(teacherId));
+      const targetIdx = currentIdx + Number(delta);
+      if (currentIdx < 0 || targetIdx < 0 || targetIdx >= normalized.length) return;
+
+      const tempOrder = normalized[currentIdx].urutan;
+      normalized[currentIdx].urutan = normalized[targetIdx].urutan;
+      normalized[targetIdx].urutan = tempOrder;
+
+      state.teachers = sortTeachersList(normalized);
+      saveLocalCache();
+      renderApp();
+
+      if (!IS_PREVIEW && supabase) {
+        try {
+          const { error } = await supabase.from('teachers').upsert(state.teachers.map(mapTeacherToDb));
+          if (error) {
+            showToast('Urutan diubah lokal. Jalankan skrip SQL kolom "urutan" di Supabase agar tersimpan permanen.', 'error');
+            return;
+          }
+        } catch {}
+      }
+      showToast(`Urutan ${normalized[currentIdx].name} diperbarui ke #${normalized[currentIdx].urutan}`);
+    };
+
     window.openAddTeacherModal = () => {
       const modal = document.getElementById('modal-add-teacher');
       if (!modal) return;
+      const existingOrders = state.teachers.map(t => Number(t.urutan)).filter(n => !isNaN(n) && n < 999);
+      const nextOrder = existingOrders.length > 0 ? Math.max(...existingOrders) + 1 : state.teachers.length + 1;
+
       document.getElementById('modal-teacher-title').textContent = 'Tambah Data Guru / PTK';
       document.getElementById('tc-edit-id').value = '';
       document.getElementById('tc-name').value = '';
+      const urutEl = document.getElementById('tc-urutan');
+      if (urutEl) urutEl.value = String(nextOrder);
       document.getElementById('tc-nip').value = '';
       document.getElementById('tc-nuptk').value = '';
       document.getElementById('tc-role').value = 'Guru Kelas';
@@ -3359,13 +3438,17 @@
     };
 
     window.openEditTeacherModal = (id) => {
-      const tc = state.teachers.find(t => String(t.id) === String(id));
+      const sortedList = sortTeachersList(state.teachers);
+      const idx = sortedList.findIndex(t => String(t.id) === String(id));
+      const tc = idx >= 0 ? sortedList[idx] : null;
       if (!tc) return;
       const modal = document.getElementById('modal-add-teacher');
       if (!modal) return;
       document.getElementById('modal-teacher-title').textContent = 'Edit Data Guru / PTK';
       document.getElementById('tc-edit-id').value = tc.id;
       document.getElementById('tc-name').value = tc.name || '';
+      const urutEl = document.getElementById('tc-urutan');
+      if (urutEl) urutEl.value = String((tc.urutan && tc.urutan !== 999) ? tc.urutan : (idx + 1));
       document.getElementById('tc-nip').value = tc.nip || '';
       document.getElementById('tc-nuptk').value = tc.nuptk || '';
       document.getElementById('tc-role').value = tc.role || 'Guru Kelas';
@@ -3380,6 +3463,7 @@
       e.preventDefault();
       const editId = document.getElementById('tc-edit-id').value;
       const name = document.getElementById('tc-name').value.trim();
+      const rawUrutan = parseInt(document.getElementById('tc-urutan')?.value || '', 10);
       const nip = document.getElementById('tc-nip').value.trim();
       const nuptk = document.getElementById('tc-nuptk').value.trim();
       const role = document.getElementById('tc-role').value.trim() || 'Guru Kelas';
@@ -3393,20 +3477,40 @@
       try {
         if (editId) {
           const existing = state.teachers.find(t => String(t.id) === String(editId));
-          const updated = { ...(existing || {}), id: editId, name, nip, nuptk, role, classAssignment, phone, email, password, deviceId: existing?.deviceId || '' };
+          const urutan = !isNaN(rawUrutan) && rawUrutan > 0 ? rawUrutan : (existing?.urutan || 999);
+          const updated = { ...(existing || {}), id: editId, name, nip, nuptk, role, classAssignment, phone, email, password, deviceId: existing?.deviceId || '', urutan };
           if (!IS_PREVIEW && supabase) {
-            const { error } = await supabase.from('teachers').upsert(mapTeacherToDb(updated));
-            if (error) throw new Error(error.message);
+            const payload = mapTeacherToDb(updated);
+            const { error } = await supabase.from('teachers').upsert(payload);
+            if (error) {
+              if (String(error.message || '').includes('urutan')) {
+                const { urutan: _omit, ...fallbackPayload } = payload;
+                const { error: retryErr } = await supabase.from('teachers').upsert(fallbackPayload);
+                if (retryErr) throw new Error(retryErr.message);
+              } else {
+                throw new Error(error.message);
+              }
+            }
           }
-          state.teachers = state.teachers.map(t => String(t.id) === String(editId) ? updated : t);
+          state.teachers = sortTeachersList(state.teachers.map(t => String(t.id) === String(editId) ? updated : t));
           showToast(`Data guru ${name} berhasil diperbarui!`);
         } else {
-          const item = { id: 'T' + Date.now(), name, nip, nuptk, role, classAssignment, phone, email, password, deviceId: '' };
+          const urutan = !isNaN(rawUrutan) && rawUrutan > 0 ? rawUrutan : (state.teachers.length + 1);
+          const item = { id: 'T' + Date.now(), name, nip, nuptk, role, classAssignment, phone, email, password, deviceId: '', urutan };
           if (!IS_PREVIEW && supabase) {
-            const { error } = await supabase.from('teachers').upsert(mapTeacherToDb(item));
-            if (error) throw new Error(error.message);
+            const payload = mapTeacherToDb(item);
+            const { error } = await supabase.from('teachers').upsert(payload);
+            if (error) {
+              if (String(error.message || '').includes('urutan')) {
+                const { urutan: _omit, ...fallbackPayload } = payload;
+                const { error: retryErr } = await supabase.from('teachers').upsert(fallbackPayload);
+                if (retryErr) throw new Error(retryErr.message);
+              } else {
+                throw new Error(error.message);
+              }
+            }
           }
-          state.teachers.push(item);
+          state.teachers = sortTeachersList([...state.teachers, item]);
           showToast(`Guru ${name} berhasil ditambahkan!`);
         }
         saveLocalCache();
@@ -3435,8 +3539,8 @@
     window.downloadTeacherTemplate = () => {
       if (typeof XLSX !== 'undefined') {
         const wsData = [
-          ["Nama Lengkap & Gelar", "NIP", "NUPTK", "Jabatan", "Tugas Rombel", "No. HP", "Email", "Password"],
-          ["AHMAD FAUZI, S.Pd", "198501012010011001", "1234567890123456", "Guru Kelas", "Kelas 2", "081234567890", "ahmad@sekolah.sch.id", DEFAULT_USER_PASSWORD]
+          ["Nama Lengkap & Gelar", "NIP", "NUPTK", "Jabatan", "Tugas Rombel", "No. HP", "Email", "Password", "No. Urut"],
+          ["AHMAD FAUZI, S.Pd", "198501012010011001", "1234567890123456", "Guru Kelas", "Kelas 2", "081234567890", "ahmad@sekolah.sch.id", DEFAULT_USER_PASSWORD, 1]
         ];
         const wb = XLSX.utils.book_new();
         const ws = XLSX.utils.aoa_to_sheet(wsData);
@@ -3455,10 +3559,12 @@
 
     function buildParsedTeachersFromRows(rows) {
       const parsed = [];
+      const baseOrder = state.teachers.length;
       rows.forEach((cols, i) => {
         const name = String(cols[0] || '').trim();
         const nip = String(cols[1] || '').replace(/['"\s]/g, '').trim();
         if (!name || !nip || name.toLowerCase().includes('nama lengkap') || nip.toLowerCase() === 'nip') return;
+        const parsedOrder = parseInt(String(cols[8] || '').trim(), 10);
         parsed.push({
           id: `T_IMP_${Date.now()}_${i}`,
           name,
@@ -3469,7 +3575,8 @@
           phone: String(cols[5] || '').trim(),
           email: String(cols[6] || '').trim(),
           password: String(cols[7] || '').trim() || DEFAULT_USER_PASSWORD,
-          deviceId: ''
+          deviceId: '',
+          urutan: (!isNaN(parsedOrder) && parsedOrder > 0) ? parsedOrder : (baseOrder + parsed.length + 1)
         });
       });
       return parsed;
@@ -3504,6 +3611,7 @@
           toInsert.push(mapTeacherToDb(item));
         }
       }
+      state.teachers = sortTeachersList(state.teachers);
       if (!IS_PREVIEW && supabase && toInsert.length > 0) {
         const { error } = await supabase.from('teachers').upsert(toInsert);
         if (error) return showToast(`Gagal menyimpan ke Supabase: ${error.message}`, 'error');
@@ -3516,9 +3624,11 @@
     };
 
     window.exportTeachersExcel = () => {
-      let rows = `<tr style="background:#1e3a8a;color:#fff;font-weight:bold;"><th>No</th><th>Nama Guru</th><th>NIP</th><th>NUPTK</th><th>Jabatan</th><th>Tugas Rombel</th><th>No HP</th><th>Password</th></tr>`;
-      state.teachers.forEach((t, i) => {
-        rows += `<tr><td>${i+1}</td><td>${escapeHtml(t.name)}</td><td style="mso-number-format:'\\@';">${escapeHtml(t.nip || '-')}</td><td style="mso-number-format:'\\@';">${escapeHtml(t.nuptk || '-')}</td><td>${escapeHtml(t.role)}</td><td>${escapeHtml(t.classAssignment)}</td><td style="mso-number-format:'\\@';">${escapeHtml(t.phone || '-')}</td><td style="mso-number-format:'\\@';">${escapeHtml(t.password || DEFAULT_USER_PASSWORD)}</td></tr>`;
+      const sortedList = sortTeachersList(state.teachers);
+      let rows = `<tr style="background:#1e3a8a;color:#fff;font-weight:bold;"><th>No</th><th>No. Urut</th><th>Nama Guru</th><th>NIP</th><th>NUPTK</th><th>Jabatan</th><th>Tugas Rombel</th><th>No HP</th><th>Password</th></tr>`;
+      sortedList.forEach((t, i) => {
+        const urutVal = (t.urutan && t.urutan !== 999) ? t.urutan : (i + 1);
+        rows += `<tr><td>${i+1}</td><td>${urutVal}</td><td>${escapeHtml(t.name)}</td><td style="mso-number-format:'\\@';">${escapeHtml(t.nip || '-')}</td><td style="mso-number-format:'\\@';">${escapeHtml(t.nuptk || '-')}</td><td>${escapeHtml(t.role)}</td><td>${escapeHtml(t.classAssignment)}</td><td style="mso-number-format:'\\@';">${escapeHtml(t.phone || '-')}</td><td style="mso-number-format:'\\@';">${escapeHtml(t.password || DEFAULT_USER_PASSWORD)}</td></tr>`;
       });
       const blob = new Blob([`<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table border="1">${rows}</table></body></html>`], { type: 'application/vnd.ms-excel' });
       const a = document.createElement('a');
@@ -6086,11 +6196,12 @@
       const bindingOn = cfg.deviceBindingEnabled !== false;
       const myDeviceId = getOrCreateDeviceId();
 
+      const orderedTeachers = sortTeachersList(state.teachers);
       const listTeachers = isGuru
-        ? (state.teachers.filter(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username)).length > 0
-            ? state.teachers.filter(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))
+        ? (orderedTeachers.filter(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username)).length > 0
+            ? orderedTeachers.filter(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))
             : [{ id: state.currentUser.id, name: state.currentUser.name, nip: state.currentUser.username || '-', role: 'Guru', deviceId: '' }])
-        : state.teachers;
+        : orderedTeachers;
 
       const rows = listTeachers.length === 0
         ? `<tr><td colspan="6" class="p-6 text-center text-slate-400 font-bold">Belum ada data guru / PTK.</td></tr>`
@@ -6409,9 +6520,10 @@
       const monthStr = state.filterRecapMonthYear || state.todayStr.substring(0, 7);
       const tcEnd = state.attendanceSettings?.teacherEndTime || '14:00';
       const isGuru = state.currentUser?.role === 'Guru';
+      const orderedTeachers = sortTeachersList(state.teachers);
       const list = isGuru
-        ? state.teachers.filter(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))
-        : state.teachers;
+        ? orderedTeachers.filter(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))
+        : orderedTeachers;
 
       const parts = monthStr.split('-');
       const year = parseInt(parts[0], 10) || 2026;
@@ -6485,9 +6597,10 @@
       const monthStr = state.filterRecapMonthYear || state.todayStr.substring(0, 7);
       const tcEnd = state.attendanceSettings?.teacherEndTime || '14:00';
       const isGuru = state.currentUser?.role === 'Guru';
+      const orderedTeachers = sortTeachersList(state.teachers);
       const list = isGuru
-        ? state.teachers.filter(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))
-        : state.teachers;
+        ? orderedTeachers.filter(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))
+        : orderedTeachers;
 
       const parts = monthStr.split('-');
       const year = parseInt(parts[0], 10) || 2026;
