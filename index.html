@@ -3966,12 +3966,26 @@
     }
 
     window.handleLogout = async () => {
+      // Pertahankan kode perangkat & cache branding agar logout tidak menghasilkan ID HP baru
+      let preservedDeviceId = null;
+      let preservedBranding = null;
+      try {
+        preservedDeviceId = localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+        preservedBranding = localStorage.getItem(BRANDING_CACHE_KEY);
+      } catch {}
+
       if (state.isCameraScanning) await window.stopCameraScanner();
       if (typeof window.closeTeacherFaceModal === 'function') window.closeTeacherFaceModal();
       if (journalLivePollTimer) { clearInterval(journalLivePollTimer); journalLivePollTimer = null; }
       if (!IS_PREVIEW && supabase) {
         try { await supabase.auth.signOut(); } catch {}
       }
+
+      try {
+        if (preservedDeviceId) localStorage.setItem(DEVICE_ID_STORAGE_KEY, preservedDeviceId);
+        if (preservedBranding) localStorage.setItem(BRANDING_CACHE_KEY, preservedBranding);
+      } catch {}
+
       state.currentUser = null;
       state.activeTab = 'dashboard';
       state.isMobileMoreOpen = false;
@@ -5505,10 +5519,25 @@
       try {
         if (!window.AndroidBridge) return false;
         if (typeof window.AndroidBridge.isAndroidApk === 'function' && window.AndroidBridge.isAndroidApk()) return true;
-        return typeof window.AndroidBridge.getLocationStatus === 'function';
+        return typeof window.AndroidBridge.getLocationStatus === 'function' ||
+          typeof window.AndroidBridge.getLocationJson === 'function';
       } catch {
         return false;
       }
+    }
+
+    function normalizeDeviceCode(raw) {
+      const s = String(raw || '').trim().toUpperCase();
+      return s ? s.split('•')[0].trim() : '';
+    }
+
+    function findOtherTeacherUsingDevice(teachersList, currentTeacherId, currentDeviceId) {
+      const targetCode = normalizeDeviceCode(currentDeviceId);
+      if (!targetCode) return null;
+      return (teachersList || []).find((t) => {
+        if (String(t.id) === String(currentTeacherId)) return false;
+        return normalizeDeviceCode(t.deviceId) === targetCode;
+      }) || null;
     }
 
     function getOrCreateDeviceId() {
@@ -5520,7 +5549,7 @@
             return nativeId;
           }
         }
-        let existing = localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+        let existing = normalizeDeviceCode(localStorage.getItem(DEVICE_ID_STORAGE_KEY));
         if (existing && /^HP-[A-Z0-9]{8}$/.test(existing)) return existing;
         const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
         let rand = '';
@@ -5803,8 +5832,10 @@
         return;
       }
 
-      // 4. Verifikasi kunci perangkat (APK Android / Safari Web iOS)
-      const otherBound = state.teachers.find(t => String(t.id) !== String(targetId) && t.deviceId && t.deviceId === myDeviceId);
+      // 4. Verifikasi kunci perangkat dua arah: 1 Akun = 1 HP & 1 HP = 1 Akun (APK Android / Safari Web iOS)
+      const normMyId = normalizeDeviceCode(myDeviceId);
+      const normTcId = normalizeDeviceCode(tc?.deviceId);
+      const otherBound = findOtherTeacherUsingDevice(state.teachers, targetId, normMyId);
       const iosTip = (!isRunningInAndroidApk() && isIosDevice() && !isRunningStandalone())
         ? `<div class="text-[10px] text-sky-800 bg-sky-50 border border-sky-200 rounded-lg px-2 py-1 mt-1">💡 <b>Tips iPhone:</b> Ketuk ikon <i>Share → Tambah ke Layar Utama</i> agar kode HP tetap stabil dan tidak terhapus Safari.</div>`
         : '';
@@ -5812,21 +5843,21 @@
         ? `<div class="text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 mt-1">⚠️ ${escapeHtml(access.reason)}</div>`
         : '';
 
-      if (tc && tc.deviceId && tc.deviceId !== myDeviceId) {
+      if (tc && normTcId && normTcId !== normMyId) {
         if (box) box.className = 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1';
         detailEl.innerHTML = `<span class="text-rose-700 font-bold">❌ Perangkat tidak cocok! Akun ${escapeHtml(tc.name)} terkunci di <b>${escapeHtml(tc.deviceId)}</b>. Minta Admin klik "Reset HP".</span>`;
-        setTeacherSubmitButtonState(false);
+        setTeacherSubmitButtonState(true);
       } else if (otherBound) {
         if (box) box.className = 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1';
-        detailEl.innerHTML = `<span class="text-rose-700 font-bold">❌ HP ini (${myDeviceId}) sudah terkunci untuk akun <b>${escapeHtml(otherBound.name)}</b> (anti titip absen).</span>`;
-        setTeacherSubmitButtonState(false);
-      } else if (tc && tc.deviceId === myDeviceId) {
+        detailEl.innerHTML = `<span class="text-rose-700 font-bold">❌ Perangkat ini (${escapeHtml(normMyId)}) sudah terdaftar pada akun guru lain (<b>${escapeHtml(otherBound.name)}</b>). Satu HP hanya dapat digunakan oleh 1 akun.</span>`;
+        setTeacherSubmitButtonState(true);
+      } else if (tc && normTcId && normTcId === normMyId) {
         if (box) box.className = 'p-3 rounded-2xl border bg-emerald-50 border-emerald-200 space-y-1';
         detailEl.innerHTML = `<span class="text-emerald-800 font-bold">✅ Perangkat terverifikasi cocok dengan akun ${escapeHtml(tc.name)}.</span>${iosTip}${previewIosTip}`;
         setTeacherSubmitButtonState(false);
       } else {
         if (box) box.className = 'p-3 rounded-2xl border bg-purple-50 border-purple-200 space-y-1';
-        detailEl.innerHTML = `<span class="text-purple-900 font-semibold">🔒 Belum terkunci — saat absen pertama, perangkat ini (${myDeviceId}) otomatis dikunci untuk akun ini.</span>${iosTip}${previewIosTip}`;
+        detailEl.innerHTML = `<span class="text-purple-900 font-semibold">🔒 Belum terkunci — saat absen pertama, perangkat ini (${escapeHtml(normMyId)}) otomatis dikunci untuk akun ini.</span>${iosTip}${previewIosTip}`;
         setTeacherSubmitButtonState(false);
       }
     };
@@ -5846,11 +5877,20 @@
     }
 
     function getAndroidNativeGpsStatus() {
-      if (!isRunningInAndroidApk() || typeof window.AndroidBridge?.getLocationStatus !== 'function') return null;
+      if (!isRunningInAndroidApk()) return null;
       try {
-        const raw = window.AndroidBridge.getLocationStatus();
+        let raw = null;
+        if (typeof window.AndroidBridge?.getLocationStatus === 'function') {
+          raw = window.AndroidBridge.getLocationStatus();
+        } else if (typeof window.AndroidBridge?.getLocationJson === 'function') {
+          raw = window.AndroidBridge.getLocationJson();
+        }
         if (!raw) return null;
-        return typeof raw === 'string' ? JSON.parse(raw) : raw;
+        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (parsed && typeof parsed.isMock === 'undefined' && typeof window.AndroidBridge?.isMockLocation === 'function') {
+          parsed.isMock = Boolean(window.AndroidBridge.isMockLocation());
+        }
+        return parsed;
       } catch (err) {
         return { error: 'Gagal membaca status lokasi dari APK Android.' };
       }
@@ -6245,39 +6285,62 @@
         izinWebDarurat: false
       };
 
-      // 0. Validasi akses perangkat per akun (Wajib APK untuk Android, Safari/PWA untuk Web iOS, bebas untuk Admin Web)
+      const cfg = state.attendanceSettings || {};
+      const activeDate = state.selectedTeacherAttDate || state.todayStr;
+      const nowTime = new Date().toTimeString().substring(0, 5);
+      const teacherLateLimit = cfg.teacherLateThreshold || cfg.lateThreshold || '07:00';
+      const teacherEndLimit = cfg.teacherEndTime || '14:00';
+      const myDeviceId = getOrCreateDeviceId();
       const access = evaluateTeacherAbsenAccess(tc);
+
+      // 0. Validasi Akses Perangkat (Wajib APK / Web iOS / Web Darurat / Web Admin)
       if (access.hardBlock) {
         window.updateTeacherDeviceStatusUI(tc.id);
         return showToast(`❌ ${access.reason}`, 'error');
       }
 
-      if (!state.tcFacePhotoData) {
-        return showToast('Silakan klik "Ambil Foto Selfie" terlebih dahulu!', 'error');
-      }
-
-      const cfg = state.attendanceSettings || { lateThreshold: '07:00', teacherLateThreshold: '07:00', teacherEndTime: '14:00', lockEarlyCheckout: false, schoolLat: -7.0865, schoolLng: 112.4165, radiusMeters: 100, enforceRadius: true, deviceBindingEnabled: true };
-      const teacherLateLimit = cfg.teacherLateThreshold || cfg.lateThreshold || '07:00';
-      const teacherEndLimit = cfg.teacherEndTime || '14:00';
-      const myDeviceId = getOrCreateDeviceId();
-
-      const activeDate = state.selectedTeacherAttDate || state.todayStr;
-      const nowTime = new Date().toTimeString().substring(0, 5);
-
       if (state.tcFaceActionType === 'out' && cfg.lockEarlyCheckout === true && activeDate === state.todayStr && nowTime < teacherEndLimit) {
         return showToast(`🔒 Absen Pulang dikunci sebelum pukul ${teacherEndLimit} WIB (sekarang ${nowTime} WIB).`, 'error');
       }
 
-      // 1. Validasi Kunci Perangkat (Device Binding) — dilewati khusus Admin di Web Browser agar ID APK tidak tertimpa
+      if (!state.tcFacePhotoData) {
+        return showToast('Silakan klik "Ambil Foto Selfie" terlebih dahulu sebelum menyimpan presensi!', 'error');
+      }
+
+      // 1. Validasi Kunci Perangkat Dua Arah (1 Akun = 1 HP & 1 HP = 1 Akun) — dilewati khusus Admin Web & Web Darurat
+      const normMyId = normalizeDeviceCode(myDeviceId);
+      const normTcId = normalizeDeviceCode(tc.deviceId);
       if (!access.skipDeviceBinding && cfg.deviceBindingEnabled !== false) {
-        if (tc.deviceId && tc.deviceId !== myDeviceId) {
+        if (normTcId && normTcId !== normMyId) {
           window.updateTeacherDeviceStatusUI(tc.id);
           return showToast(`❌ Perangkat tidak cocok! Akun ${tc.name} terkunci pada ${tc.deviceId}. Hubungi Admin untuk Reset HP.`, 'error');
         }
-        const otherBound = state.teachers.find(t => String(t.id) !== String(tc.id) && t.deviceId && t.deviceId === myDeviceId);
+        const otherBound = findOtherTeacherUsingDevice(state.teachers, tc.id, normMyId);
         if (otherBound) {
           window.updateTeacherDeviceStatusUI(tc.id);
-          return showToast(`❌ HP ini (${myDeviceId}) sudah terkunci untuk akun ${otherBound.name} (anti titip absen).`, 'error');
+          return showToast(`❌ Perangkat ini (${normMyId}) sudah terdaftar pada akun guru lain (${otherBound.name}). Satu HP hanya dapat digunakan oleh 1 akun.`, 'error');
+        }
+
+        // Cek langsung ke Supabase agar akun kedua setelah logout/login tidak lolos akibat cache lokal belum sinkron
+        if (!IS_PREVIEW && supabase && normMyId) {
+          try {
+            const { data: liveTeachers } = await supabase
+              .from('teachers')
+              .select('id, name, device_id')
+              .not('device_id', 'is', null)
+              .neq('device_id', '');
+            if (Array.isArray(liveTeachers)) {
+              const liveSelf = liveTeachers.find(t => String(t.id) === String(tc.id));
+              const liveSelfCode = normalizeDeviceCode(liveSelf?.device_id);
+              if (liveSelfCode && liveSelfCode !== normMyId) {
+                return showToast(`❌ Perangkat tidak cocok! Akun ${tc.name} terkunci pada ${liveSelf.device_id}. Hubungi Admin untuk Reset HP.`, 'error');
+              }
+              const liveOther = liveTeachers.find(t => String(t.id) !== String(tc.id) && normalizeDeviceCode(t.device_id) === normMyId);
+              if (liveOther) {
+                return showToast(`❌ Perangkat ini (${normMyId}) sudah terdaftar pada akun guru lain (${liveOther.name}). Satu HP hanya dapat digunakan oleh 1 akun.`, 'error');
+              }
+            }
+          } catch {}
         }
       }
 
@@ -6293,33 +6356,49 @@
       const anomalyList = Array.isArray(gps?.anomalyReasons) ? gps.anomalyReasons : [];
       const gpsFlagText = anomalyList.length > 0 ? `GPS Mencurigakan: ${anomalyList.join('; ')}` : '';
 
-      let distM = null;
-      let isOutsideRadius = false;
-      if (gps && !gps.error) {
-        distM = calculateHaversineMeters(gps.lat, gps.lng, cfg.schoolLat, cfg.schoolLng);
-        if (cfg.enforceRadius !== false && distM !== null && distM > Number(cfg.radiusMeters || 100)) {
-          isOutsideRadius = true;
+      const maxRadius = Number(cfg.radiusMeters || 100);
+      const enforceRadius = cfg.enforceRadius !== false;
+      const distM = (gps && !gps.error && gps.lat != null && gps.lng != null)
+        ? calculateHaversineMeters(gps.lat, gps.lng, cfg.schoolLat, cfg.schoolLng)
+        : null;
+
+      if (enforceRadius) {
+        if (!gps || gps.error || distM === null) {
+          return showToast('📍 Lokasi GPS belum terbaca! Aktifkan GPS lalu tekan "Cek Ulang GPS".', 'error');
         }
-      } else if (cfg.enforceRadius !== false) {
-        return showToast('Lokasi GPS wajib aktif & diizinkan untuk absen di area sekolah!', 'error');
+        if (distM > maxRadius) {
+          return showToast(`❌ Anda berada di luar radius sekolah (${distM}m > ${maxRadius}m). Absensi ditolak.`, 'error');
+        }
       }
 
-      if (isOutsideRadius) {
-        showToast(`❌ Di luar radius sekolah (${distM}m > ${cfg.radiusMeters}m)! Absen dianggap tidak masuk.`, 'error');
-        return;
-      }
-
-      // 3. Kunci perangkat otomatis hanya jika BUKAN Admin Web Browser dan akun belum terkunci
+      // 3. Kunci perangkat otomatis hanya jika BUKAN Admin Web / Web Darurat dan akun belum terkunci
       let newlyBoundDevice = false;
-      if (!access.skipDeviceBinding && cfg.deviceBindingEnabled !== false && !tc.deviceId) {
-        const boundTeacher = { ...tc, deviceId: myDeviceId };
-        state.teachers = state.teachers.map(t => String(t.id) === String(tc.id) ? boundTeacher : t);
-        newlyBoundDevice = true;
+      if (!access.skipDeviceBinding && cfg.deviceBindingEnabled !== false && !normTcId) {
         if (!IS_PREVIEW && supabase) {
           try {
-            await supabase.from('teachers').update({ device_id: myDeviceId }).eq('id', tc.id);
-          } catch {}
+            const { error: lockErr } = await supabase
+              .from('teachers')
+              .update({ device_id: normMyId })
+              .eq('id', tc.id);
+            if (lockErr) {
+              const errMsg = String(lockErr.message || '').toLowerCase();
+              const isDupDevice =
+                lockErr.code === '23505' ||
+                errMsg.includes('idx_teachers_unique_device_id') ||
+                errMsg.includes('duplicate key');
+              if (isDupDevice) {
+                window.updateTeacherDeviceStatusUI(tc.id);
+                return showToast(`❌ Perangkat ini (${normMyId}) sudah terdaftar pada akun guru lain. Satu HP hanya dapat digunakan oleh 1 akun.`, 'error');
+              }
+              throw lockErr;
+            }
+          } catch (err) {
+            return showToast(`Gagal mengunci perangkat di server: ${err?.message || 'Periksa koneksi internet'}`, 'error');
+          }
         }
+        const boundTeacher = { ...tc, deviceId: normMyId };
+        state.teachers = state.teachers.map(t => String(t.id) === String(tc.id) ? boundTeacher : t);
+        newlyBoundDevice = true;
       }
 
       const recordId = `tatt_${activeDate}_${tc.id}`;
