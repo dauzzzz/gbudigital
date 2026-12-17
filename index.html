@@ -6826,307 +6826,303 @@
             : [{ id: state.currentUser.id, name: state.currentUser.name, nip: state.currentUser.username || '-', role: 'Guru', deviceId: '', izinWebIos: false, izinWebDarurat: false }])
         : orderedTeachers;
 
+      const holInfo = window.getHolidayInfo(activeDate);
+      const isPastDay = activeDate < state.todayStr;
+
+      const buildTeacherRowData = (tc) => {
+        const safeIdJs = escapeJsStr(tc.id);
+        const rec = state.teacherAttendanceRecords.find(r =>
+          (String(r.teacherId) === String(tc.id) || (tc.nip && String(r.nip) === String(tc.nip))) &&
+          r.date === activeDate
+        );
+        const effectiveStatus = rec?.status || (holInfo ? 'Libur' : (isPastDay ? 'Alpa' : ''));
+        const statusBadge = renderTeacherStatusBadge(effectiveStatus, isPastDay && !holInfo);
+        const sourceBadgeHtml = rec?.sumberAbsen ? renderAttendanceSourceBadge(rec.sumberAbsen) : '';
+        const earlyOut = isTeacherEarlyCheckout(rec, tcEnd);
+        const earlyBadgeHtml = earlyOut
+          ? '<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-rose-100 text-rose-800 border border-rose-200">⚡ Pulang Cepat</span>'
+          : '';
+        const missingOut = rec && (rec.status === 'Hadir' || rec.status === 'Terlambat') && rec.checkInTime && !rec.checkOutTime && isPastDay;
+        const tapBadgeHtml = missingOut
+          ? '<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-orange-100 text-orange-800 border border-orange-200">⚠️ TAP</span>'
+          : '';
+        const hasGpsAnomaly = rec?.gpsFlag && String(rec.gpsFlag).includes('GPS Mencurigakan');
+        const gpsFlagBadgeHtml = hasGpsAnomaly
+          ? `<span title="${escapeHtml(rec.gpsFlag)}" class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-900 border border-amber-300">⚠️ GPS?</span>`
+          : '';
+        const isAdminEdited = rec?.gpsFlag && String(rec.gpsFlag).includes('Edit Admin');
+        const adminEditBadgeHtml = isAdminEdited
+          ? '<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-purple-100 text-purple-800 border border-purple-200">✏️ Admin</span>'
+          : '';
+
+        const inPhotoThumb = rec?.inPhoto
+          ? `<img src="${rec.inPhoto}" data-caption="${escapeHtml(`Selfie Datang — ${tc.name} (${activeDate} ${rec.checkInTime || ''})`)}" onclick="window.openTeacherPhotoZoom(this.src, this.dataset.caption)" alt="Selfie Datang" title="Klik untuk perbesar foto datang" class="w-10 h-10 rounded-xl object-cover border-2 border-emerald-400 cursor-zoom-in shadow-2xs bg-slate-100" />`
+          : '<div class="w-10 h-10 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-slate-300 flex items-center justify-center text-[9px] font-bold">IN</div>';
+        const outPhotoThumb = rec?.outPhoto
+          ? `<img src="${rec.outPhoto}" data-caption="${escapeHtml(`Selfie Pulang — ${tc.name} (${activeDate} ${rec.checkOutTime || ''})`)}" onclick="window.openTeacherPhotoZoom(this.src, this.dataset.caption)" alt="Selfie Pulang" title="Klik untuk perbesar foto pulang" class="w-10 h-10 rounded-xl object-cover border-2 border-blue-400 cursor-zoom-in shadow-2xs bg-slate-100" />`
+          : '<div class="w-10 h-10 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-slate-300 flex items-center justify-center text-[9px] font-bold">OUT</div>';
+
+        const deviceLockBadge = tc.deviceId
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-800 border border-purple-200 font-mono text-[10px] font-bold">${renderIcon('lock', 'w-3 h-3')}${escapeHtml(tc.deviceId)}</span>`
+          : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 text-[10px] font-semibold">Belum Terkunci</span>';
+        const resetDeviceBtn = (!isGuru && tc.deviceId)
+          ? `<button type="button" onclick="window.resetTeacherDeviceBinding('${safeIdJs}')" title="Lepas kunci HP agar guru dapat absen di HP baru" class="px-1.5 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold cursor-pointer">Reset HP</button>`
+          : '';
+
+        const distText = rec
+          ? (['Dinas Luar', 'Sakit', 'Izin', 'Cuti', 'Alpa'].includes(rec.status)
+              ? escapeHtml(rec.dlNote || rec.status)
+              : `GPS: ${rec.inDistanceM != null ? rec.inDistanceM + 'm' : '-'}${rec.outDistanceM != null ? ' / ' + rec.outDistanceM + 'm' : ''}${rec.dlNote ? ' • ' + escapeHtml(rec.dlNote) : ''}`)
+          : '';
+        const distInfo = distText
+          ? `<div class="text-[10px] text-slate-500 mt-1">${distText}</div>`
+          : '';
+
+        return {
+          safeIdJs,
+          rec,
+          statusBadge,
+          sourceBadgeHtml,
+          earlyOut,
+          earlyBadgeHtml,
+          missingOut,
+          tapBadgeHtml,
+          gpsFlagBadgeHtml,
+          adminEditBadgeHtml,
+          inPhotoThumb,
+          outPhotoThumb,
+          deviceLockBadge,
+          resetDeviceBtn,
+          distText,
+          distInfo
+        };
+      };
+
       const rows = listTeachers.length === 0
-        ? `<tr><td colspan="6" class="p-6 text-center text-slate-400 font-bold">Belum ada data guru / PTK.</td></tr>`
+        ? `<tr><td colspan="${isGuru ? 5 : 6}" class="p-6 text-center text-slate-400 font-bold">Belum ada data guru / PTK.</td></tr>`
         : listTeachers.map((tc, idx) => {
-            const safeIdJs = escapeJsStr(tc.id);
-            const rec = state.teacherAttendanceRecords.find(r =>
-              (String(r.teacherId) === String(tc.id) || (tc.nip && String(r.nip) === String(tc.nip))) &&
-              r.date === activeDate
-            );
-
-            const photoThumbHtml = (rec?.inPhoto || rec?.outPhoto)
-              ? `<div class="flex items-center justify-center gap-1">
-                  ${rec.inPhoto ? `<img src="${rec.inPhoto}" onclick="window.openTeacherPhotoZoom(this.src, 'Selfie Datang — ${escapeJsStr(tc.name)} (${rec.checkInTime || '-'})')" title="Klik untuk perbesar foto datang" class="w-9 h-9 rounded-lg object-cover border border-emerald-300 cursor-pointer hover:scale-105 transition-transform" />` : ''}
-                  ${rec.outPhoto ? `<img src="${rec.outPhoto}" onclick="window.openTeacherPhotoZoom(this.src, 'Selfie Pulang — ${escapeJsStr(tc.name)} (${rec.checkOutTime || '-'})')" title="Klik untuk perbesar foto pulang" class="w-9 h-9 rounded-lg object-cover border border-blue-300 cursor-pointer hover:scale-105 transition-transform" />` : ''}
-                </div>`
-              : `<span class="text-[10px] text-slate-400">-</span>`;
-
-            const modeBadgeHtml = renderTeacherModeBadge(tc, !isGuru);
-            const deviceBadgeHtml = `<div class="flex flex-wrap items-center gap-1 mt-1">
-              ${modeBadgeHtml}
-              ${tc.deviceId
-                ? `<span class="px-2 py-0.5 rounded-md bg-purple-50 text-purple-800 border border-purple-200 font-mono text-[10px] font-bold">🔒 ${escapeHtml(tc.deviceId)}</span>
-                   ${!isGuru ? `<button type="button" onclick="window.resetTeacherDeviceBinding('${safeIdJs}')" class="px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold cursor-pointer">🔓 Reset HP</button>` : ''}`
-                : `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[10px] font-semibold">Belum Terkunci HP</span>`}
-            </div>`;
-
-            const earlyOut = isTeacherEarlyCheckout(rec, tcEnd);
-            const holInfo = window.getHolidayInfo(activeDate);
-            const isPastDate = activeDate < state.todayStr;
-            const missingOut = rec && (rec.status === 'Hadir' || rec.status === 'Terlambat') && rec.checkInTime && !rec.checkOutTime && isPastDate;
-            const autoAlpaPast = !rec && !holInfo && isPastDate;
-
-            const statusBadge = renderTeacherStatusBadge(rec?.status || (holInfo ? 'Libur' : (autoAlpaPast ? 'Alpa' : '')), autoAlpaPast);
-            const sourceBadgeHtml = rec?.sumberAbsen ? renderAttendanceSourceBadge(rec.sumberAbsen) : '';
-
-            const earlyBadgeHtml = earlyOut
-              ? `<span title="Pulang sebelum pukul ${tcEnd} WIB" class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">⚠️ Pulang Cepat</span>`
+            const d = buildTeacherRowData(tc);
+            const adminRowActionCell = !isGuru
+              ? `<td class="p-3 text-center">
+                  <div class="flex flex-wrap items-center justify-center gap-1">
+                    <button type="button" onclick="window.openTeacherFaceModal('in', '${d.safeIdJs}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[10px] cursor-pointer">Datang</button>
+                    <button type="button" onclick="window.openTeacherFaceModal('out', '${d.safeIdJs}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-[10px] cursor-pointer">Pulang</button>
+                    <button type="button" onclick="window.openTeacherDlModal('${d.safeIdJs}')" class="px-2.5 py-1 bg-sky-100 hover:bg-sky-200 text-sky-900 rounded-lg font-bold text-[10px] cursor-pointer">DL</button>
+                    <button type="button" onclick="window.openAdminEditTeacherAttModal('${d.safeIdJs}')" title="Edit status & jam presensi guru" class="px-2.5 py-1 bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-lg font-bold text-[10px] cursor-pointer">✏️ Edit</button>
+                    ${d.rec ? `<button type="button" onclick="window.openResetTeacherAttModal('${d.safeIdJs}')" title="Hapus/reset data presensi tanggal ini" class="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg font-bold text-[10px] cursor-pointer">🗑️</button>` : ''}
+                  </div>
+                </td>`
               : '';
-
-            const tapBadgeHtml = missingOut
-              ? `<span title="Tidak Absen Pulang (TAP)" class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-800 border border-orange-200">⚠️ TAP</span>`
-              : '';
-
-            const hasGpsAnomaly = rec?.gpsFlag && String(rec.gpsFlag).includes('GPS Mencurigakan');
-            const isAdminEdited = rec?.gpsFlag && String(rec.gpsFlag).includes('Edit Admin');
-
-            const gpsFlagBadgeHtml = hasGpsAnomaly
-              ? `<span title="${escapeHtml(rec.gpsFlag)}" class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-900 border border-orange-300">⚠️ GPS Mencurigakan</span>`
-              : '';
-
-            const adminEditBadgeHtml = isAdminEdited
-              ? `<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 border border-purple-200">✏️ Edit Admin</span>`
-              : '';
-
-            const distInfo = !rec
-              ? (autoAlpaPast ? `<div class="text-[10px] text-rose-600 font-medium mt-0.5">Tidak ada catatan absensi pada hari efektif</div>` : '')
-              : ['Dinas Luar', 'Sakit', 'Izin', 'Cuti', 'Alpa'].includes(rec.status)
-                ? `<div class="text-[10px] text-slate-600 font-medium mt-0.5">${escapeHtml(rec.dlNote || rec.status)}</div>`
-                : `<div class="text-[10px] text-slate-500 font-mono mt-0.5">GPS: ${rec.inDistanceM != null ? rec.inDistanceM + 'm' : '-'}${rec.outDistanceM != null ? ' / ' + rec.outDistanceM + 'm' : ''}${rec.dlNote ? ' • ' + escapeHtml(rec.dlNote) : ''}</div>`;
-
-            const outDisplayDesktop = rec?.checkOutTime || (missingOut ? 'TAP' : '--:--');
-            const outClassDesktop = earlyOut ? 'text-rose-700' : (missingOut ? 'text-orange-600' : 'text-blue-700');
 
             return `
               <tr class="border-b border-slate-100 hover:bg-slate-50">
-                <td class="p-3">${idx + 1}</td>
-                <td class="p-3 text-center">${photoThumbHtml}</td>
+                <td class="p-3 font-semibold text-slate-500">${idx + 1}</td>
+                <td class="p-3">
+                  <div class="flex items-center justify-center gap-1.5">${d.inPhotoThumb}${d.outPhotoThumb}</div>
+                </td>
                 <td class="p-3">
                   <div class="font-bold text-slate-900">${escapeHtml(tc.name)}</div>
                   <div class="text-[10px] font-mono text-slate-500">NIP: ${escapeHtml(tc.nip || '-')}</div>
-                  ${deviceBadgeHtml}
-                </td>
-                <td class="p-3 font-mono text-xs">
-                  <div>Datang: <b class="text-emerald-700">${escapeHtml(rec?.checkInTime || '--:--')}</b></div>
-                  <div>Pulang: <b class="${outClassDesktop}">${escapeHtml(outDisplayDesktop)}</b></div>
-                </td>
-                <td class="p-3">
-                  <div class="flex flex-wrap items-center gap-1">${statusBadge}${sourceBadgeHtml}${earlyBadgeHtml}${tapBadgeHtml}${gpsFlagBadgeHtml}${adminEditBadgeHtml}</div>
-                  ${distInfo}
-                </td>
-                <td class="p-3 text-center">
-                  <div class="flex flex-wrap items-center justify-center gap-1">
-                    <button type="button" onclick="window.openTeacherFaceModal('in', '${safeIdJs}')" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[10px] cursor-pointer">Datang</button>
-                    <button type="button" onclick="window.openTeacherFaceModal('out', '${safeIdJs}')" class="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-[10px] cursor-pointer">Pulang</button>
-                    <button type="button" onclick="window.openTeacherDlModal('${safeIdJs}')" class="px-2.5 py-1 bg-sky-100 hover:bg-sky-200 text-sky-900 rounded-lg font-bold text-[10px] cursor-pointer">DL</button>
-                    ${!isGuru ? `
-                      <button type="button" onclick="window.openAdminEditTeacherAttModal('${safeIdJs}')" title="Edit status & jam presensi guru" class="px-2.5 py-1 bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-lg font-bold text-[10px] cursor-pointer">✏️ Edit</button>
-                      ${rec ? `<button type="button" onclick="window.openResetTeacherAttModal('${safeIdJs}')" title="Hapus/reset data presensi tanggal ini" class="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg font-bold text-[10px] cursor-pointer">🗑️</button>` : ''}
-                    ` : ''}
+                  <div class="flex flex-wrap items-center gap-1 mt-1">
+                    ${renderTeacherModeBadge(tc, !isGuru)}
+                    ${d.deviceLockBadge}
+                    ${d.resetDeviceBtn}
                   </div>
                 </td>
+                <td class="p-3">
+                  <div class="space-y-1 text-[11px]">
+                    <div class="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-100">
+                      <span class="text-slate-600 font-semibold">Datang</span>
+                      <span class="font-mono font-bold text-emerald-700">${escapeHtml(d.rec?.checkInTime || '--:--')}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-blue-50 border border-blue-100">
+                      <span class="text-slate-600 font-semibold">Pulang</span>
+                      <span class="font-mono font-bold ${d.earlyOut ? 'text-rose-700' : (d.missingOut ? 'text-orange-700' : 'text-blue-700')}">${escapeHtml(d.rec?.checkOutTime || (d.missingOut ? 'TAP' : '--:--'))}</span>
+                    </div>
+                  </div>
+                </td>
+                <td class="p-3">
+                  <div class="flex flex-wrap items-center gap-1">${d.statusBadge}${d.sourceBadgeHtml}${d.earlyBadgeHtml}${d.tapBadgeHtml}${d.gpsFlagBadgeHtml}${d.adminEditBadgeHtml}</div>
+                  ${d.distInfo}
+                </td>
+                ${adminRowActionCell}
               </tr>
             `;
           }).join('');
 
       const mobileTeacherCards = listTeachers.length === 0
-        ? `<div class="p-6 text-center text-xs text-slate-400 font-bold glass-surface rounded-2xl">Belum ada data guru / PTK.</div>`
+        ? '<div class="p-6 text-center text-xs text-slate-400 font-bold glass-surface rounded-2xl">Belum ada data guru / PTK.</div>'
         : listTeachers.map((tc) => {
-            const safeIdJs = escapeJsStr(tc.id);
-            const rec = state.teacherAttendanceRecords.find(r =>
-              (String(r.teacherId) === String(tc.id) || (tc.nip && String(r.nip) === String(tc.nip))) &&
-              r.date === activeDate
-            );
-            const earlyOut = isTeacherEarlyCheckout(rec, tcEnd);
-            const holInfo = window.getHolidayInfo(activeDate);
-            const isPastDate = activeDate < state.todayStr;
-            const missingOut = rec && (rec.status === 'Hadir' || rec.status === 'Terlambat') && rec.checkInTime && !rec.checkOutTime && isPastDate;
-            const autoAlpaPast = !rec && !holInfo && isPastDate;
-            const hasGpsAnomaly = rec?.gpsFlag && String(rec.gpsFlag).includes('GPS Mencurigakan');
-            const isAdminEdited = rec?.gpsFlag && String(rec.gpsFlag).includes('Edit Admin');
-
-            const statusBadge = renderTeacherStatusBadge(rec?.status || (holInfo ? 'Libur' : (autoAlpaPast ? 'Alpa' : '')), autoAlpaPast);
-            const sourceBadgeHtml = rec?.sumberAbsen ? renderAttendanceSourceBadge(rec.sumberAbsen) : '';
-
-            const photosHtml = (rec?.inPhoto || rec?.outPhoto)
-              ? `<div class="flex items-center gap-1.5 shrink-0">
-                  ${rec.inPhoto ? `<img src="${rec.inPhoto}" onclick="window.openTeacherPhotoZoom(this.src, 'Selfie Datang — ${escapeJsStr(tc.name)} (${rec.checkInTime || '-'})')" class="w-11 h-11 rounded-xl object-cover border-2 border-emerald-400 cursor-pointer shadow-2xs" />` : ''}
-                  ${rec.outPhoto ? `<img src="${rec.outPhoto}" onclick="window.openTeacherPhotoZoom(this.src, 'Selfie Pulang — ${escapeJsStr(tc.name)} (${rec.checkOutTime || '-'})')" class="w-11 h-11 rounded-xl object-cover border-2 border-blue-400 cursor-pointer shadow-2xs" />` : ''}
+            const d = buildTeacherRowData(tc);
+            const adminCardActionsHtml = !isGuru
+              ? `<div class="grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-100">
+                  <button type="button" onclick="window.openTeacherFaceModal('in', '${d.safeIdJs}')" class="py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-[11px] cursor-pointer flex items-center justify-center gap-1">${renderIcon('log-in', 'w-3.5 h-3.5')}<span>Datang</span></button>
+                  <button type="button" onclick="window.openTeacherFaceModal('out', '${d.safeIdJs}')" class="py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-[11px] cursor-pointer flex items-center justify-center gap-1">${renderIcon('log-out', 'w-3.5 h-3.5')}<span>Pulang</span></button>
+                  <button type="button" onclick="window.openTeacherDlModal('${d.safeIdJs}')" class="py-2 bg-sky-100 hover:bg-sky-200 text-sky-900 rounded-xl font-bold text-[11px] cursor-pointer flex items-center justify-center gap-1">${renderIcon('briefcase', 'w-3.5 h-3.5')}<span>Dinas Luar</span></button>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="window.openAdminEditTeacherAttModal('${d.safeIdJs}')" class="flex-1 py-2 bg-purple-100 hover:bg-purple-200 text-purple-950 rounded-xl font-bold text-[11px] cursor-pointer">✏️ Edit Status / Jam (Admin)</button>
+                  ${d.rec ? `<button type="button" onclick="window.openResetTeacherAttModal('${d.safeIdJs}')" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl font-bold text-[11px] cursor-pointer">🗑️ Reset</button>` : ''}
                 </div>`
-              : `<div class="w-11 h-11 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">${renderIcon('scan-face', 'w-5 h-5')}</div>`;
-
-            const outDisplayMobile = rec?.checkOutTime || (missingOut ? 'TAP' : '--:--');
+              : '';
 
             return `
-              <div class="glass-surface p-3.5 rounded-2xl shadow-2xs space-y-3">
-                <div class="flex items-start gap-3">
-                  ${photosHtml}
-                  <div class="min-w-0 flex-1">
+              <div class="glass-surface p-3.5 rounded-2xl shadow-2xs space-y-2.5">
+                <div class="flex items-start gap-2.5">
+                  <div class="flex items-center gap-1 shrink-0 pt-0.5">${d.inPhotoThumb}${d.outPhotoThumb}</div>
+                  <div class="min-w-0 flex-1 space-y-1">
                     <div class="flex items-start justify-between gap-1.5">
                       <div class="font-extrabold text-xs text-slate-900 leading-snug break-words">${escapeHtml(tc.name)}</div>
-                      <div class="shrink-0 flex flex-col items-end gap-1">
-                        ${statusBadge}
-                        ${sourceBadgeHtml}
-                        ${earlyOut ? `<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-100 text-rose-800 border border-rose-200">Pulang Cepat</span>` : ''}
-                        ${missingOut ? `<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-orange-100 text-orange-800 border border-orange-200">TAP</span>` : ''}
-                        ${hasGpsAnomaly ? `<span title="${escapeHtml(rec.gpsFlag)}" class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-orange-100 text-orange-900 border border-orange-300">⚠️ GPS Mencurigakan</span>` : ''}
-                        ${isAdminEdited ? `<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-purple-100 text-purple-800 border border-purple-200">✏️ Edit Admin</span>` : ''}
-                      </div>
+                      <div class="flex flex-wrap justify-end gap-1 shrink-0">${d.statusBadge}${d.sourceBadgeHtml}</div>
                     </div>
-                    <div class="text-[10px] font-mono text-slate-500 mt-0.5">NIP: ${escapeHtml(tc.nip || '-')}</div>
-                    <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                    <div class="text-[10px] font-mono text-slate-500">NIP: ${escapeHtml(tc.nip || '-')}</div>
+                    <div class="flex flex-wrap items-center gap-1">
                       ${renderTeacherModeBadge(tc, !isGuru)}
-                      ${tc.deviceId
-                        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-800 border border-purple-200 font-mono text-[10px] font-bold">${renderIcon('lock', 'w-3 h-3')}${escapeHtml(tc.deviceId)}</span>`
-                        : `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[10px] font-semibold">Belum Terkunci HP</span>`}
-                      ${!isGuru && tc.deviceId ? `<button type="button" onclick="window.resetTeacherDeviceBinding('${safeIdJs}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold cursor-pointer">${renderIcon('unlock', 'w-3 h-3')}Reset HP</button>` : ''}
+                      ${d.deviceLockBadge}
+                      ${d.resetDeviceBtn}
+                      ${d.earlyBadgeHtml}${d.tapBadgeHtml}${d.gpsFlagBadgeHtml}${d.adminEditBadgeHtml}
                     </div>
                   </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-2">
-                  <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-xl px-3 py-2 flex items-center justify-between">
-                    <span class="text-[10px] font-bold text-emerald-800">Datang</span>
-                    <span class="font-mono font-black text-xs text-emerald-700">${escapeHtml(rec?.checkInTime || '--:--')}</span>
+                <div class="grid grid-cols-2 gap-2 text-[11px]">
+                  <div class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-emerald-50/80 border border-emerald-200">
+                    <span class="text-slate-600 font-semibold">Datang</span>
+                    <span class="font-mono font-bold text-emerald-700">${escapeHtml(d.rec?.checkInTime || '--:--')}</span>
                   </div>
-                  <div class="${earlyOut ? 'bg-rose-50/80 border-rose-200' : (missingOut ? 'bg-orange-50/80 border-orange-200' : 'bg-blue-50/70 border-blue-200/80')} border rounded-xl px-3 py-2 flex items-center justify-between">
-                    <span class="text-[10px] font-bold ${earlyOut ? 'text-rose-800' : (missingOut ? 'text-orange-800' : 'text-blue-800')}">Pulang</span>
-                    <span class="font-mono font-black text-xs ${earlyOut ? 'text-rose-700' : (missingOut ? 'text-orange-700' : 'text-blue-700')}">${escapeHtml(outDisplayMobile)}</span>
+                  <div class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-blue-50/80 border border-blue-200">
+                    <span class="text-slate-600 font-semibold">Pulang</span>
+                    <span class="font-mono font-bold ${d.earlyOut ? 'text-rose-700' : (d.missingOut ? 'text-orange-700' : 'text-blue-700')}">${escapeHtml(d.rec?.checkOutTime || (d.missingOut ? 'TAP' : '--:--'))}</span>
                   </div>
                 </div>
 
-                ${rec ? `
+                ${d.rec ? `
                   <div class="flex items-center justify-between text-[10px] text-slate-500 px-0.5">
-                    <span class="inline-flex items-center gap-1 truncate">${renderIcon('map-pin', 'w-3 h-3 text-purple-600')}${['Dinas Luar', 'Sakit', 'Izin', 'Cuti', 'Alpa'].includes(rec.status) ? escapeHtml(rec.dlNote || rec.status) : `GPS: ${rec.inDistanceM != null ? rec.inDistanceM + 'm' : '-'}${rec.outDistanceM != null ? ' / ' + rec.outDistanceM + 'm' : ''}${rec.dlNote ? ' • ' + escapeHtml(rec.dlNote) : ''}`}</span>
+                    <span class="inline-flex items-center gap-1 truncate">${renderIcon('map-pin', 'w-3 h-3 text-purple-600')}${d.distText}</span>
                     <span class="shrink-0">${activeDate}</span>
                   </div>
                 ` : ''}
 
-                <div class="grid grid-cols-3 gap-1.5 pt-1 border-t border-slate-100">
-                  <button type="button" onclick="window.openTeacherFaceModal('in', '${safeIdJs}')" class="py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-[11px] cursor-pointer flex items-center justify-center gap-1">${renderIcon('log-in', 'w-3.5 h-3.5')}<span>Datang</span></button>
-                  <button type="button" onclick="window.openTeacherFaceModal('out', '${safeIdJs}')" class="py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-[11px] cursor-pointer flex items-center justify-center gap-1">${renderIcon('log-out', 'w-3.5 h-3.5')}<span>Pulang</span></button>
-                  <button type="button" onclick="window.openTeacherDlModal('${safeIdJs}')" class="py-2 bg-sky-100 hover:bg-sky-200 text-sky-900 rounded-xl font-bold text-[11px] cursor-pointer flex items-center justify-center gap-1">${renderIcon('briefcase', 'w-3.5 h-3.5')}<span>Dinas Luar</span></button>
-                </div>
-                ${!isGuru ? `
-                  <div class="flex items-center gap-1.5">
-                    <button type="button" onclick="window.openAdminEditTeacherAttModal('${safeIdJs}')" class="flex-1 py-2 bg-purple-100 hover:bg-purple-200 text-purple-950 rounded-xl font-bold text-[11px] cursor-pointer">✏️ Edit Status / Jam (Admin)</button>
-                    ${rec ? `<button type="button" onclick="window.openResetTeacherAttModal('${safeIdJs}')" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl font-bold text-[11px] cursor-pointer">🗑️ Reset</button>` : ''}
-                  </div>
-                ` : ''}
+                ${adminCardActionsHtml}
               </div>
             `;
           }).join('');
 
+      const emergencyBannerHtml = (!isGuru && emergencyTeachers.length > 0)
+        ? `<div class="bg-amber-50 border border-amber-300 px-4 py-2.5 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
+            <div class="flex items-center gap-2">
+              ${renderIcon('alert-triangle', 'w-4 h-4 text-amber-700')}
+              <span><b>${emergencyTeachers.length} guru sedang dalam Mode Web Darurat</b> (${emergencyTeachers.map(t => escapeHtml(t.name)).join(', ')}) — kembalikan ke <b>Wajib APK</b> setelah APK pulih.</span>
+            </div>
+          </div>`
+        : '';
+
+      const adminSettingsHtml = !isGuru
+        ? `<button type="button" onclick="window.toggleTeacherAttSettingsPanel()" class="md:hidden w-full glass-surface px-4 py-3 rounded-2xl flex items-center justify-between text-xs font-bold text-purple-950 border border-purple-200 cursor-pointer shadow-2xs">
+            <span class="flex items-center gap-2">
+              ${renderIcon('sliders', 'w-4 h-4 text-purple-700')}
+              <span>Pengaturan Jam Guru, Radius GPS &amp; Kunci HP</span>
+            </span>
+            ${renderIcon(state.isTeacherAttSettingsOpen ? 'chevron-up' : 'chevron-down', 'w-4 h-4 text-purple-700')}
+          </button>
+
+          <div class="${state.isTeacherAttSettingsOpen ? 'block' : 'hidden'} md:block grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+            <form onsubmit="window.saveTeacherAttendanceTimeSettings(event)" class="bg-purple-50/80 p-4 rounded-2xl border border-purple-200 space-y-3 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-black text-purple-950 flex items-center gap-1.5">${renderIcon('clock', 'w-4 h-4 text-purple-700')}<span>Jam Presensi Guru</span></div>
+                <span class="text-[10px] font-bold text-purple-700">Terpisah dari Jam Murid</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div class="bg-white p-2 rounded-xl border border-purple-200">
+                  <label class="text-[10px] font-bold text-slate-500 block mb-0.5">Mulai Masuk</label>
+                  <input type="time" id="tc-set-start" value="${tcStart}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
+                </div>
+                <div class="bg-white p-2 rounded-xl border border-amber-300">
+                  <label class="text-[10px] font-bold text-amber-800 block mb-0.5">Batas Telat</label>
+                  <input type="time" id="tc-set-late" value="${tcLate}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
+                </div>
+                <div class="bg-white p-2 rounded-xl border border-blue-300">
+                  <label class="text-[10px] font-bold text-blue-800 block mb-0.5">Jam Pulang</label>
+                  <input type="time" id="tc-set-end" value="${tcEnd}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="inline-flex items-center gap-2 text-[11px] font-bold text-slate-700 cursor-pointer">
+                  <input type="checkbox" id="tc-set-lock-early" ${lockEarly ? 'checked' : ''} class="w-4 h-4 accent-purple-600 rounded cursor-pointer" />
+                  <span>Kunci Absen Pulang sebelum ${tcEnd}</span>
+                </label>
+                <button type="submit" class="px-4 py-2 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">Simpan Jam Guru</button>
+              </div>
+            </form>
+
+            <form onsubmit="window.saveSchoolRadiusSettings(event)" class="bg-emerald-50/70 p-4 rounded-2xl border border-emerald-200 space-y-3 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="font-black text-emerald-950 flex items-center gap-1.5">${renderIcon('map-pin', 'w-4 h-4 text-emerald-700')}<span>Lokasi Sekolah, Radius GPS &amp; Kunci HP</span></div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" onclick="window.useCurrentSchoolLocation()" class="px-2.5 py-1 bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-lg text-[10px] font-bold cursor-pointer">📍 Lokasi Saat Ini</button>
+                  <button type="button" onclick="window.toggleDeviceBindingMode()" class="px-2.5 py-1 rounded-lg text-[10px] font-bold border cursor-pointer ${bindingOn ? 'bg-purple-700 text-white border-purple-700' : 'bg-white text-slate-600 border-slate-300'}">${bindingOn ? '🔒 Kunci HP: ON' : '🔓 Kunci HP: OFF'}</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div class="bg-white p-2 rounded-xl border border-emerald-200">
+                  <label class="text-[10px] font-bold text-slate-500 block mb-0.5">Latitude</label>
+                  <input type="number" step="any" id="tc-school-lat" value="${cfg.schoolLat ?? -7.0865}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
+                </div>
+                <div class="bg-white p-2 rounded-xl border border-emerald-200">
+                  <label class="text-[10px] font-bold text-slate-500 block mb-0.5">Longitude</label>
+                  <input type="number" step="any" id="tc-school-lng" value="${cfg.schoolLng ?? 112.4165}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
+                </div>
+                <div class="bg-white p-2 rounded-xl border border-emerald-200">
+                  <label class="text-[10px] font-bold text-slate-500 block mb-0.5">Radius (Meter)</label>
+                  <input type="number" min="10" max="5000" id="tc-radius-meters" value="${cfg.radiusMeters ?? 100}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-3">
+                  <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 cursor-pointer">
+                    <input type="checkbox" id="tc-enforce-radius" ${cfg.enforceRadius !== false ? 'checked' : ''} class="w-4 h-4 accent-emerald-600 rounded cursor-pointer" />
+                    <span>Wajib Dalam Radius</span>
+                  </label>
+                  <label class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 cursor-pointer" title="Guru Web iOS & Web Darurat tetap dikecualikan">
+                    <input type="checkbox" id="tc-require-apk" ${cfg.requireAndroidApk === true ? 'checked' : ''} class="w-4 h-4 accent-emerald-600 rounded cursor-pointer" />
+                    <span>Wajib APK (Android)</span>
+                  </label>
+                </div>
+                <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs">Simpan GPS</button>
+              </div>
+            </form>
+          </div>`
+        : '';
+
       return `
         <div class="space-y-3.5 sm:space-y-4">
-          <div class="glass-surface p-4 sm:p-5 rounded-3xl flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div class="space-y-2">
-              <div class="flex items-center gap-2">
-                <span class="w-8 h-8 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">${renderIcon('scan-face', 'w-4 h-4')}</span>
-                <h3 class="font-black text-sm sm:text-base text-slate-900 leading-tight">Presensi Guru (GPS + Kunci HP + Selfie)</h3>
+          <div class="glass-surface p-4 sm:p-5 rounded-3xl space-y-3.5 shadow-2xs">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-9 h-9 rounded-2xl bg-purple-100 text-purple-700 flex items-center justify-center shrink-0">${renderIcon('scan-face', 'w-5 h-5')}</span>
+                  <h3 class="font-black text-sm sm:text-base text-slate-900">Presensi Guru (GPS + Kunci HP + Selfie)</h3>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-900 border border-purple-200 font-bold">${renderIcon('clock', 'w-3 h-3 text-purple-700')}${tcStart}–${tcLate} • Pulang ${tcEnd}</span>
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">${renderIcon('map-pin', 'w-3 h-3 text-emerald-700')}Radius ${cfg.radiusMeters ?? 100}m</span>
+                  ${headerDeviceBannerHtml}
+                </div>
               </div>
-              <div class="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px]">
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 font-bold">${renderIcon('clock', 'w-3 h-3 text-purple-600')}${tcStart}–${tcLate} • Pulang ${tcEnd}</span>
-                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 font-bold">${renderIcon('map-pin', 'w-3 h-3')}Radius ${cfg.radiusMeters || 100}m</span>
-                ${headerDeviceBannerHtml}
-              </div>
-            </div>
 
-            <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
-              <div class="grid grid-cols-2 sm:flex items-center gap-2">
-                <input type="date" value="${activeDate}" onchange="window.updateTeacherAttDate(this.value)" class="p-2 border rounded-xl text-xs font-bold bg-white w-full sm:w-auto" />
-                <button type="button" onclick="window.openTeacherDlModal()" class="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs inline-flex items-center justify-center gap-1.5">${renderIcon('briefcase', 'w-3.5 h-3.5')}<span>Dinas Luar</span></button>
+              <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+                <input type="date" value="${activeDate}" onchange="window.updateTeacherAttDate(this.value)" class="p-2.5 border border-slate-300 rounded-xl text-xs font-bold bg-white text-slate-800 cursor-pointer" />
+                <button type="button" onclick="window.openTeacherDlModal()" class="px-3.5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-bold text-xs cursor-pointer shadow-xs flex items-center justify-center gap-1.5">${renderIcon('briefcase', 'w-4 h-4')}<span>Dinas Luar</span></button>
+                <button type="button" onclick="window.openTeacherFaceModal('in')" class="px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs cursor-pointer shadow-xs flex items-center justify-center gap-1.5">${renderIcon('log-in', 'w-4 h-4')}<span>Absen Datang</span></button>
+                <button type="button" onclick="window.openTeacherFaceModal('out')" class="px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs cursor-pointer shadow-xs flex items-center justify-center gap-1.5">${renderIcon('log-out', 'w-4 h-4')}<span>Absen Pulang</span></button>
               </div>
-              <div class="grid grid-cols-2 sm:flex items-center gap-2">
-                <button type="button" onclick="window.openTeacherFaceModal('in')" class="px-3.5 py-2.5 sm:py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs inline-flex items-center justify-center gap-1.5">${renderIcon('log-in', 'w-3.5 h-3.5')}<span>Absen Datang</span></button>
-                <button type="button" onclick="window.openTeacherFaceModal('out')" class="px-3.5 py-2.5 sm:py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold cursor-pointer shadow-xs inline-flex items-center justify-center gap-1.5">${renderIcon('log-out', 'w-3.5 h-3.5')}<span>Absen Pulang</span></button>
-              </div>
-              ${!isGuru ? `
-                <button type="button" onclick="window.toggleDeviceBindingMode()" class="px-3 py-2 rounded-xl text-xs font-bold border cursor-pointer inline-flex items-center justify-center gap-1.5 ${bindingOn ? 'bg-purple-100 text-purple-900 border-purple-300' : 'bg-slate-100 text-slate-700 border-slate-300'}">
-                  ${renderIcon(bindingOn ? 'lock' : 'unlock', 'w-3.5 h-3.5')}<span>${bindingOn ? 'Kunci HP: ON' : 'Kunci HP: OFF'}</span>
-                </button>
-              ` : ''}
             </div>
           </div>
 
-          ${!isGuru && emergencyTeachers.length > 0 ? `
-            <div class="bg-amber-50 border border-amber-300 px-4 py-2.5 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-950 shadow-2xs">
-              <div class="flex items-start sm:items-center gap-2">
-                <span class="shrink-0 font-black">⚠️</span>
-                <span><b>${emergencyTeachers.length} guru sedang dalam Mode Web Darurat</b> (${emergencyTeachers.map(t => escapeHtml(t.name)).join(', ')}) — kembalikan ke <b>Wajib APK</b> setelah APK pulih.</span>
-              </div>
-              <span class="px-2 py-0.5 rounded-md bg-amber-200/80 text-amber-950 font-bold text-[10px] shrink-0">isMock Nonaktif di Browser</span>
-            </div>
-          ` : ''}
+          ${emergencyBannerHtml}
+          ${adminSettingsHtml}
 
-          ${!isGuru ? `
-            <button type="button" onclick="window.toggleTeacherAttSettingsPanel()" class="md:hidden w-full glass-surface px-4 py-3 rounded-2xl flex items-center justify-between text-xs font-bold text-purple-950 border border-purple-200 cursor-pointer shadow-2xs">
-              <span class="flex items-center gap-2">
-                ${renderIcon('sliders', 'w-4 h-4 text-purple-700')}
-                <span>Pengaturan Jam Guru &amp; Radius GPS Sekolah</span>
-              </span>
-              ${renderIcon(state.isTeacherAttSettingsOpen ? 'chevron-up' : 'chevron-down', 'w-4 h-4 text-purple-700')}
-            </button>
-
-            <div class="${state.isTeacherAttSettingsOpen ? 'block' : 'hidden'} md:block space-y-3.5">
-              <div class="bg-purple-50/80 p-4 rounded-2xl border border-purple-200 space-y-2.5 text-xs">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="font-black text-purple-950 inline-flex items-center gap-1.5">${renderIcon('clock', 'w-4 h-4 text-purple-700')}<span>Pengaturan Jam Masuk, Batas Terlambat &amp; Jam Pulang Guru (Terpisah dari Murid)</span></span>
-                  <span class="text-[11px] text-purple-800 font-semibold">${lockEarly ? `Absen pulang dikunci sebelum ${tcEnd} WIB` : `Pulang sebelum ${tcEnd} WIB otomatis ditandai Pulang Cepat`}</span>
-                </div>
-                <form onsubmit="window.saveTeacherAttendanceTimeSettings(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
-                  <div class="bg-white p-2.5 rounded-xl border border-purple-200">
-                    <label class="text-[10px] font-bold text-slate-500 block mb-1">Jam Mulai Masuk Guru</label>
-                    <input type="time" id="tc-set-start" value="${tcStart}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
-                  </div>
-                  <div class="bg-white p-2.5 rounded-xl border border-amber-300">
-                    <label class="text-[10px] font-bold text-amber-800 block mb-1">Batas Tepat Waktu (Mulai Telat)</label>
-                    <input type="time" id="tc-set-late" value="${tcLate}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
-                  </div>
-                  <div class="bg-white p-2.5 rounded-xl border border-blue-300">
-                    <label class="text-[10px] font-bold text-blue-800 block mb-1">Jam Pulang Guru</label>
-                    <input type="time" id="tc-set-end" value="${tcEnd}" class="w-full font-mono font-bold text-slate-900 focus:outline-none" />
-                  </div>
-                  <div class="bg-white p-2.5 rounded-xl border border-rose-200 flex items-center gap-2 h-[54px]">
-                    <input type="checkbox" id="tc-set-lock-early" ${lockEarly ? 'checked' : ''} class="w-4 h-4 accent-purple-600 rounded cursor-pointer shrink-0" />
-                    <label for="tc-set-lock-early" class="text-[11px] font-bold text-slate-700 leading-tight cursor-pointer">Kunci absen pulang sebelum jam pulang</label>
-                  </div>
-                  <div>
-                    <button type="submit" class="w-full py-3 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">
-                      Simpan Jam Guru
-                    </button>
-                  </div>
-                </form>
-              </div>
-
-              <div class="glass-surface p-4 rounded-2xl space-y-2.5 text-xs">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <span class="font-black text-purple-950 inline-flex items-center gap-1.5">${renderIcon('map-pin', 'w-4 h-4 text-purple-700')}<span>Pengaturan Titik Koordinat, Radius &amp; Anti Fake GPS</span></span>
-                  <button type="button" onclick="window.useCurrentSchoolLocation()" class="px-3 py-1 bg-purple-100 hover:bg-purple-200 text-purple-900 rounded-lg font-bold text-[11px] cursor-pointer">Ambil Koordinat Lokasi Saat Ini</button>
-                </div>
-                <form onsubmit="window.saveSchoolRadiusSettings(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
-                  <div>
-                    <label class="text-[10px] font-bold text-slate-600 block mb-1">Latitude Sekolah</label>
-                    <input type="number" step="any" id="tc-school-lat" value="${cfg.schoolLat ?? -7.0865}" class="w-full p-2 border rounded-xl font-mono bg-white" />
-                  </div>
-                  <div>
-                    <label class="text-[10px] font-bold text-slate-600 block mb-1">Longitude Sekolah</label>
-                    <input type="number" step="any" id="tc-school-lng" value="${cfg.schoolLng ?? 112.4165}" class="w-full p-2 border rounded-xl font-mono bg-white" />
-                  </div>
-                  <div>
-                    <label class="text-[10px] font-bold text-slate-600 block mb-1">Radius Maksimal (Meter)</label>
-                    <input type="number" min="10" max="5000" id="tc-radius-meters" value="${cfg.radiusMeters ?? 100}" class="w-full p-2 border rounded-xl font-mono bg-white" />
-                  </div>
-                  <div class="flex flex-col gap-1.5 bg-white p-2 rounded-xl border border-slate-200">
-                    <label class="flex items-center gap-1.5 text-[11px] font-bold text-slate-700 cursor-pointer">
-                      <input type="checkbox" id="tc-enforce-radius" ${cfg.enforceRadius !== false ? 'checked' : ''} class="w-4 h-4 accent-purple-600 rounded" />
-                      <span>Blokir luar radius</span>
-                    </label>
-                    <label class="flex items-center gap-1.5 text-[11px] font-bold text-purple-900 cursor-pointer" title="Aturan perangkat kini dikendalikan per akun di Data Guru (Wajib APK untuk Android, Web iOS untuk iPhone, Web Darurat sementara, Admin bebas Web/APK).">
-                      <input type="checkbox" id="tc-require-apk" ${cfg.requireAndroidApk === true ? 'checked' : ''} class="w-4 h-4 accent-purple-600 rounded" />
-                      <span>Wajib APK (kecuali iOS)</span>
-                    </label>
-                  </div>
-                  <div>
-                    <button type="submit" class="w-full py-2.5 text-white rounded-xl font-bold text-xs cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">Simpan GPS</button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          ` : ''}
-
-          <div class="md:hidden space-y-2.5">
+          <div class="md:hidden space-y-3">
             ${mobileTeacherCards}
           </div>
 
@@ -7139,7 +7135,7 @@
                   <th class="p-3">Nama Guru, Mode &amp; Status HP</th>
                   <th class="p-3">Jam Datang &amp; Pulang</th>
                   <th class="p-3">Status, Sumber &amp; Jarak</th>
-                  <th class="p-3 text-center">Aksi Cepat</th>
+                  ${!isGuru ? '<th class="p-3 text-center">Aksi Cepat</th>' : ''}
                 </tr>
               </thead>
               <tbody>${rows}</tbody>
