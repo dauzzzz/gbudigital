@@ -7,6 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="application-name" content="SISGENTA" />
   <meta name="apple-mobile-web-app-title" content="SISGENTA" />
   <title>SISGENTA - Sistem Administrasi & Presensi SDN Gedongboyountung</title>
   <link id="app-favicon" rel="icon" type="image/png" sizes="192x192" href="https://placehold.co/192x192/6d28d9/ffffff.png?text=SISGENTA" />
@@ -338,7 +339,7 @@
         </div>
 
         <div id="tc-device-status-box" class="p-3 rounded-2xl border bg-purple-50 border-purple-200 space-y-1">
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="font-black text-[11px] text-slate-800">📱 Status Kunci Perangkat (HP)</span>
             <span id="tc-device-id-badge" class="px-2 py-0.5 rounded-md bg-white border border-purple-200 font-mono text-[10px] font-bold text-purple-800">-</span>
           </div>
@@ -360,8 +361,8 @@
           </div>
           <p id="tc-face-hint" class="text-[11px] text-slate-500">Pastikan wajah terlihat jelas lalu klik <b>Ambil Foto Selfie</b>.</p>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick="window.captureTeacherFaceSnap()" class="py-2.5 bg-amber-400 hover:bg-amber-500 text-slate-900 font-black rounded-xl text-xs cursor-pointer shadow-xs">📸 Ambil Foto Selfie</button>
-            <button type="button" onclick="window.submitTeacherFaceAttendance()" class="py-2.5 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">✅ Simpan Presensi</button>
+            <button type="button" id="btn-capture-teacher-face" onclick="window.captureTeacherFaceSnap()" class="py-2.5 bg-amber-400 hover:bg-amber-500 text-slate-900 font-black rounded-xl text-xs cursor-pointer shadow-xs">📸 Ambil Foto Selfie</button>
+            <button type="button" id="btn-submit-teacher-face" onclick="window.submitTeacherFaceAttendance()" class="py-2.5 text-white font-bold rounded-xl text-xs cursor-pointer shadow-xs transition-opacity" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">✅ Simpan Presensi</button>
           </div>
         </div>
       </div>
@@ -553,7 +554,7 @@
 
         <div class="p-3 bg-blue-50 border border-blue-200 rounded-2xl space-y-2 text-left">
           <label class="text-[11px] font-bold text-blue-900 block">📸 Kamera HP / Ambil Foto Kartu QR (Alternatif Anti-Gagal):</label>
-          <input type="file" accept="image/*" capture="environment" onchange="window.handleQrImageFileScan(event)" class="block w-full text-xs text-slate-700 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer" />
+          <input type="file" accept="image/*" capture="environment" onchange="window.handleQrImageFileScan(event)" class="block w-full text-xs text-slate-700 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs font-bold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer" />
         </div>
 
         <div class="pt-2 border-t text-left space-y-2">
@@ -572,28 +573,106 @@
 
   <script type="module">
     // ============================================================================
-    // KONFIGURASI DEPLOYMENT SUPABASE (UBAH IS_PREVIEW = false SAAT DEPLOY)
+    // KONFIGURASI SUPABASE CLOUD & MODE PREVIEW
     // ============================================================================
-    const IS_PREVIEW = false; // Ubah menjadi false SAAT DEPLOY agar mode preview & data dummy hilang dan terhubung 100% ke Supabase
     const SUPABASE_URL = "https://vxclvsklkwggqgujlnvs.supabase.co";
     const SUPABASE_ANON_KEY = "sb_publishable_s-qhDdAItB7_7SCrzx6gYg_yW5o8c7Y";
-    const JOURNAL_STORAGE_BUCKET = "sisgenta-journals";
-
-    import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+    const JOURNAL_STORAGE_BUCKET = 'sisgenta-journals';
+    const IS_PREVIEW = false; // Ubah ke false saat deploy ke Vercel / produksi
 
     let supabase = null;
-    if (!IS_PREVIEW && SUPABASE_URL && SUPABASE_ANON_KEY && !SUPABASE_URL.includes("URL_SUPABASE_ANDA")) {
+    if (
+      !IS_PREVIEW &&
+      SUPABASE_URL.startsWith('http') &&
+      !SUPABASE_URL.includes('ISI_') &&
+      SUPABASE_ANON_KEY &&
+      !SUPABASE_ANON_KEY.includes('ISI_')
+    ) {
+      import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm')
+        .then(({ createClient }) => {
+          supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+          restoreSupabaseSession();
+        })
+        .catch((err) => {
+          console.warn('Gagal memuat SDK Supabase:', err);
+        });
+    }
+
+    let deferredPwaPrompt = null;
+
+    // ============================================================================
+    // KONFIGURASI BRANDING DINAMIS (NAMA APLIKASI & PAGE TITLE)
+    // ============================================================================
+    const DEFAULT_APP_NAME = 'SISGENTA';
+    const DEFAULT_PAGE_TITLE_SUFFIX = 'Sistem Administrasi & Presensi';
+    const BRANDING_CACHE_KEY = 'sisgenta_branding_cache_v1';
+
+    function readBrandingCache() {
       try {
-        supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-      } catch (e) {
-        console.error("Gagal inisialisasi Supabase:", e);
+        return JSON.parse(localStorage.getItem(BRANDING_CACHE_KEY) || '{}') || {};
+      } catch {
+        return {};
       }
     }
 
-    // ============================================================================
-    // KONFIGURASI PWA (PROGRESSIVE WEB APP) 1 FILE (DATA URI + BLOB SERVICE WORKER)
-    // ============================================================================
-    let deferredPwaPrompt = null;
+    const initialCachedBranding = readBrandingCache();
+
+    function getAppBranding(customInfo = null) {
+      let info = customInfo;
+      if (!info) {
+        try {
+          info = state?.schoolInfo || null;
+        } catch {
+          info = null;
+        }
+      }
+      const cached = readBrandingCache();
+      const schoolName = String(info?.name || cached.schoolName || 'SDN Gedongboyountung').trim() || 'SDN Gedongboyountung';
+
+      const rawAppName = (info && Object.prototype.hasOwnProperty.call(info, 'appName'))
+        ? String(info.appName ?? '').trim()
+        : String(cached.appName ?? '').trim();
+      const appName = rawAppName || DEFAULT_APP_NAME;
+
+      const rawPageTitle = (info && Object.prototype.hasOwnProperty.call(info, 'pageTitle'))
+        ? String(info.pageTitle ?? '').trim()
+        : String(cached.pageTitle ?? '').trim();
+      const pageTitle = rawPageTitle || `${appName} - ${DEFAULT_PAGE_TITLE_SUFFIX} ${schoolName}`;
+
+      return { appName, pageTitle, schoolName, rawAppName, rawPageTitle };
+    }
+
+    function applyAppBranding(customInfo = null, persistCache = true) {
+      const { appName, pageTitle, schoolName, rawAppName, rawPageTitle } = getAppBranding(customInfo);
+
+      try {
+        document.title = pageTitle;
+      } catch {}
+
+      try {
+        const appMeta = document.querySelector('meta[name="application-name"]');
+        if (appMeta) appMeta.setAttribute('content', appName);
+        const appleMeta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+        if (appleMeta) appleMeta.setAttribute('content', appName);
+      } catch {}
+
+      try {
+        document.querySelectorAll('[data-app-name]').forEach((el) => {
+          el.textContent = appName;
+        });
+      } catch {}
+
+      if (persistCache) {
+        try {
+          localStorage.setItem(
+            BRANDING_CACHE_KEY,
+            JSON.stringify({ appName: rawAppName || appName, pageTitle: rawPageTitle, schoolName })
+          );
+        } catch {}
+      }
+
+      return { appName, pageTitle, schoolName };
+    }
 
     function isRunningStandalone() {
       return (
@@ -605,15 +684,18 @@
 
     function setupDynamicPwaManifest() {
       try {
-        const uploadedLogo = state?.schoolInfo?.logo || '';
-        const publicIcon192 = uploadedLogo || "https://placehold.co/192x192/6d28d9/ffffff.png?text=SISGENTA";
-        const publicIcon512 = uploadedLogo || "https://placehold.co/512x512/6d28d9/ffffff.png?text=SISGENTA";
+        const { appName, schoolName } = getAppBranding();
+        const encodedAppText = encodeURIComponent(appName.slice(0, 12));
+        let uploadedLogo = '';
+        try { uploadedLogo = state?.schoolInfo?.logo || ''; } catch {}
+        const publicIcon192 = uploadedLogo || `https://placehold.co/192x192/6d28d9/ffffff.png?text=${encodedAppText}`;
+        const publicIcon512 = uploadedLogo || `https://placehold.co/512x512/6d28d9/ffffff.png?text=${encodedAppText}`;
         const startUrl = window.location.origin + window.location.pathname;
         const manifestObj = {
           id: startUrl,
-          name: `${state?.schoolInfo?.name || 'SISGENTA - SDN Gedongboyountung'}`,
-          short_name: "SISGENTA",
-          description: "Sistem Informasi Administrasi, Presensi QR & Jurnal Karakter SDN Gedongboyountung",
+          name: `${appName} - ${schoolName}`,
+          short_name: appName.slice(0, 30),
+          description: `Sistem Informasi Administrasi, Presensi QR & Jurnal Karakter ${schoolName}`,
           lang: "id-ID",
           dir: "ltr",
           start_url: startUrl,
@@ -640,7 +722,8 @@
 
     function updateDynamicFavicon() {
       try {
-        const defaultIcon = "https://placehold.co/192x192/6d28d9/ffffff.png?text=SISGENTA";
+        const { appName } = applyAppBranding(null, false);
+        const defaultIcon = `https://placehold.co/192x192/6d28d9/ffffff.png?text=${encodeURIComponent(appName.slice(0, 12))}`;
         const iconHref = (state?.schoolInfo?.logo && String(state.schoolInfo.logo).trim() !== '')
           ? state.schoolInfo.logo
           : defaultIcon;
@@ -677,7 +760,7 @@
         } catch {}
       }
     }
-
+    applyAppBranding(null, false);
     setupDynamicPwaManifest();
     registerDynamicBlobServiceWorker();
 
@@ -691,7 +774,7 @@
     window.addEventListener('appinstalled', () => {
       deferredPwaPrompt = null;
       state.canInstallPwa = false;
-      window.showToast('🎉 Aplikasi SISGENTA berhasil dipasang di perangkat Anda!');
+      window.showToast(`🎉 Aplikasi ${getAppBranding().appName} berhasil dipasang di perangkat Anda!`);
       renderApp();
     });
 
@@ -710,8 +793,9 @@
     };
 
     window.triggerInstallPwa = async () => {
+      const { appName } = getAppBranding();
       if (isRunningStandalone()) {
-        window.showToast('✅ Anda sudah membuka SISGENTA dari Aplikasi Terinstal!');
+        window.showToast(`✅ Anda sudah membuka ${appName} dari Aplikasi Terinstal!`);
         return;
       }
       if (deferredPwaPrompt) {
@@ -721,7 +805,7 @@
           if (outcome === 'accepted') {
             deferredPwaPrompt = null;
             state.canInstallPwa = false;
-            window.showToast('⏳ Memasang SISGENTA di HP Anda... Cek layar utama beberapa detik lagi.');
+            window.showToast(`⏳ Memasang ${appName} di HP Anda... Cek layar utama beberapa detik lagi.`);
           }
         } catch (err) {
           document.getElementById('modal-pwa-install-guide')?.classList.remove('hidden');
@@ -834,6 +918,10 @@
       activeTab: 'dashboard',
       todayStr: getLocalTodayStr(),
       schoolInfo: IS_PREVIEW ? {
+        appName: initialCachedBranding.appName || DEFAULT_APP_NAME,
+        pageTitle: Object.prototype.hasOwnProperty.call(initialCachedBranding, 'pageTitle')
+          ? initialCachedBranding.pageTitle
+          : `${DEFAULT_APP_NAME} - ${DEFAULT_PAGE_TITLE_SUFFIX} SDN Gedongboyountung`,
         name: 'SDN Gedongboyountung',
         npsn: '20506021',
         address: 'Desa Gedongboyountung, Kec. Turi, Kab. Lamongan, Jawa Timur',
@@ -843,6 +931,10 @@
         semester: 'Ganjil',
         logo: ''
       } : {
+        appName: initialCachedBranding.appName || DEFAULT_APP_NAME,
+        pageTitle: Object.prototype.hasOwnProperty.call(initialCachedBranding, 'pageTitle')
+          ? initialCachedBranding.pageTitle
+          : `${DEFAULT_APP_NAME} - ${DEFAULT_PAGE_TITLE_SUFFIX} SDN Gedongboyountung`,
         name: 'SDN Gedongboyountung',
         npsn: '', address: '', principal: '', principalNip: '', academicYear: '2026/2027', semester: 'Ganjil', logo: ''
       },
@@ -851,8 +943,8 @@
         { id: 'Kelas 4', name: 'Kelas 4', level: '4', teacher: 'SELLA AYU LUTFIANDI' }
       ] : [],
       teachers: IS_PREVIEW ? [
-        { id: 'T001', name: 'SELLA AYU LUTFIANDI', nip: '0545772673230302', nuptk: '054577267323030', role: 'Guru Kelas', classAssignment: 'Kelas 4', phone: '081234567888', email: 'sheilakmal26@gmail.com', password: '112233', deviceId: '', urutan: 1 },
-        { id: 'T002', name: 'Siti Zulaikah', nip: '19910607202321201', nuptk: '993976967013014', role: 'Guru Kelas', classAssignment: 'Kelas 1', phone: '081234567888', email: 'sitizulaikah43@yahoo.com', password: '112233', deviceId: '', urutan: 2 }
+        { id: 'T001', name: 'SELLA AYU LUTFIANDI', nip: '0545772673230302', nuptk: '054577267323030', role: 'Guru Kelas', classAssignment: 'Kelas 4', phone: '081234567888', email: 'sheilakmal26@gmail.com', password: '112233', deviceId: 'HP-APK72K9M', urutan: 1, izinWebIos: false, izinWebDarurat: false },
+        { id: 'T002', name: 'Siti Zulaikah', nip: '19910607202321201', nuptk: '993976967013014', role: 'Guru Kelas', classAssignment: 'Kelas 1', phone: '081234567888', email: 'sitizulaikah43@yahoo.com', password: '112233', deviceId: '', urutan: 2, izinWebIos: true, izinWebDarurat: false }
       ] : [],
       students: IS_PREVIEW ? [
         { id: 'S101', name: 'MUHAMMAD RIZKI ADITYA', nisn: '3195240210', nis: '20506021', classId: 'Kelas 1', gender: 'Laki-laki', parentName: 'SUHARTINI', address: 'Desa/Kel. Dlanggu', password: '112233', photo: '' },
@@ -950,7 +1042,8 @@
           inPhoto: '',
           outPhoto: '',
           dlNote: '',
-          gpsFlag: ''
+          gpsFlag: '',
+          sumberAbsen: 'APK'
         }
       ] : [],
       selectedTeacherAttDate: getLocalTodayStr(),
@@ -993,11 +1086,14 @@
         email: r.email || '',
         password: (r.password && String(r.password).trim()) ? String(r.password).trim() : DEFAULT_USER_PASSWORD,
         deviceId: r.device_id || '',
-        urutan: (r.urutan !== null && r.urutan !== undefined && !isNaN(Number(r.urutan))) ? Number(r.urutan) : 999
+        urutan: (r.urutan !== null && r.urutan !== undefined && !isNaN(Number(r.urutan))) ? Number(r.urutan) : 999,
+        izinWebIos: r.izin_web_ios === true && r.izin_web_darurat !== true,
+        izinWebDarurat: r.izin_web_darurat === true
       };
     }
 
     function mapTeacherToDb(t) {
+      const isDarurat = t.izinWebDarurat === true;
       return {
         id: t.id,
         name: t.name,
@@ -1009,9 +1105,142 @@
         email: t.email || '',
         password: (t.password && String(t.password).trim()) ? String(t.password).trim() : DEFAULT_USER_PASSWORD,
         device_id: t.deviceId || '',
-        urutan: (t.urutan !== null && t.urutan !== undefined && !isNaN(Number(t.urutan))) ? Number(t.urutan) : 999
+        urutan: (t.urutan !== null && t.urutan !== undefined && !isNaN(Number(t.urutan))) ? Number(t.urutan) : 999,
+        izin_web_ios: !isDarurat && t.izinWebIos === true,
+        izin_web_darurat: isDarurat
       };
     }
+
+    async function safeUpsertTeachers(items) {
+      if (IS_PREVIEW || !supabase || !Array.isArray(items) || items.length === 0) {
+        return { error: null, missingCols: [] };
+      }
+      const missingCols = [];
+      let payloads = items.map(t => mapTeacherToDb(t));
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const { error } = await supabase.from('teachers').upsert(payloads);
+        if (!error) return { error: null, missingCols };
+        const msg = String(error.message || '');
+        const code = String(error.code || '');
+        const isMissingColErr = code === '42703' || code === 'PGRST204' || msg.includes('column') || msg.includes('schema cache');
+        let dropped = false;
+        if (isMissingColErr && msg.includes('izin_web_darurat') && !missingCols.includes('izin_web_darurat')) {
+          missingCols.push('izin_web_darurat');
+          payloads = payloads.map(({ izin_web_darurat, ...rest }) => rest);
+          dropped = true;
+        }
+        if (isMissingColErr && msg.includes('izin_web_ios') && !missingCols.includes('izin_web_ios')) {
+          missingCols.push('izin_web_ios');
+          payloads = payloads.map(({ izin_web_ios, ...rest }) => rest);
+          dropped = true;
+        }
+        if (isMissingColErr && msg.includes('urutan') && !missingCols.includes('urutan')) {
+          missingCols.push('urutan');
+          payloads = payloads.map(({ urutan, ...rest }) => rest);
+          dropped = true;
+        }
+        if (!dropped) return { error, missingCols };
+      }
+      return { error: null, missingCols };
+    }
+    // Helper mode presensi eksklusif (Wajib APK / Web iOS / Web Darurat)
+    function getTeacherPresensiMode(tc) {
+      if (tc?.izinWebDarurat === true) return 'web_darurat';
+      if (tc?.izinWebIos === true) return 'web_ios';
+      return 'apk';
+    }
+
+    function presensiModeToFlags(mode) {
+      if (mode === 'web_darurat') return { izinWebIos: false, izinWebDarurat: true };
+      if (mode === 'web_ios') return { izinWebIos: true, izinWebDarurat: false };
+      return { izinWebIos: false, izinWebDarurat: false };
+    }
+
+    // Helper rendering lencana Mode Presensi (APK vs Web iOS vs Web Darurat)
+    function renderTeacherModeBadge(tc, isAdminView = false) {
+      const safeIdJs = escapeJsStr(tc?.id || '');
+      const mode = getTeacherPresensiMode(tc);
+      const clsMap = {
+        apk: 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200',
+        web_ios: 'bg-sky-50 hover:bg-sky-100 text-sky-800 border-sky-200',
+        web_darurat: 'bg-amber-100 hover:bg-amber-200 text-amber-900 border-amber-300'
+      };
+      if (isAdminView) {
+        return `<select onclick="event.stopPropagation()" onchange="window.setTeacherPresensiMode('${safeIdJs}', this.value)" title="Pilih mode presensi perangkat guru" class="px-1.5 py-0.5 rounded-md border text-[10px] font-bold cursor-pointer transition-colors focus:outline-none ${clsMap[mode]}">
+          <option value="apk" ${mode === 'apk' ? 'selected' : ''}>📱 Wajib APK</option>
+          <option value="web_ios" ${mode === 'web_ios' ? 'selected' : ''}>🍎 Web iOS</option>
+          <option value="web_darurat" ${mode === 'web_darurat' ? 'selected' : ''}>⚠️ Web Darurat</option>
+        </select>`;
+      }
+      if (mode === 'web_darurat') {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold">⚠️ Web Darurat</span>`;
+      }
+      if (mode === 'web_ios') {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 border border-sky-200 text-[10px] font-bold">🍎 Web iOS</span>`;
+      }
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold">📱 Wajib APK</span>`;
+    }
+
+    function renderAttendanceSourceBadge(sumber) {
+      const raw = String(sumber || '').trim();
+      if (!raw) return '';
+      if (raw === 'APK') {
+        return `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">🛡️ APK</span>`;
+      }
+      if (raw === 'Web Darurat') {
+        return `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-900 border border-amber-300">⚠️ Web Darurat</span>`;
+      }
+      if (raw === 'Web iOS') {
+        return `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-sky-100 text-sky-800 border border-sky-200">🍎 Web iOS</span>`;
+      }
+      if (raw === 'Web Admin') {
+        return `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">💻 Web Admin</span>`;
+      }
+      return `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-slate-100 text-slate-700 border border-slate-200">🌐 ${escapeHtml(raw)}</span>`;
+    }
+
+    window.setTeacherPresensiMode = async (teacherId, mode = 'apk') => {
+      if (state.currentUser?.role !== 'Admin') {
+        return showToast('Mode presensi perangkat hanya dapat diubah oleh Admin.', 'error');
+      }
+      const tc = state.teachers.find(t => String(t.id) === String(teacherId));
+      if (!tc) return;
+      const validMode = ['apk', 'web_ios', 'web_darurat'].includes(mode) ? mode : 'apk';
+      const prevMode = getTeacherPresensiMode(tc);
+      const flags = presensiModeToFlags(validMode);
+      const updated = { ...tc, ...flags };
+      state.teachers = state.teachers.map(t => String(t.id) === String(teacherId) ? updated : t);
+      saveLocalCache();
+      renderApp();
+
+      const { error, missingCols } = await safeUpsertTeachers([updated]);
+      if (error) {
+        return showToast(`Gagal menyimpan mode perangkat: ${error.message}`, 'error');
+      }
+      if (validMode === 'web_darurat' && missingCols.includes('izin_web_darurat')) {
+        return showToast('Diubah lokal. Jalankan skrip SQL kolom "izin_web_darurat" di Supabase agar tersimpan permanen.', 'error');
+      }
+      if (validMode === 'web_ios' && missingCols.includes('izin_web_ios')) {
+        return showToast('Diubah lokal. Jalankan skrip SQL kolom "izin_web_ios" di Supabase agar tersimpan permanen.', 'error');
+      }
+      if (validMode === 'web_darurat') {
+        showToast(`⚠️ ${tc.name} diaktifkan Mode Web Darurat (Non-APK). Kunci APK utama tetap aman & tidak tertimpa.`);
+      } else if (validMode === 'web_ios') {
+        const resetTip = tc.deviceId && prevMode === 'apk' ? ' (Klik "Reset HP" bila guru berganti perangkat.)' : '';
+        showToast(`🍎 ${tc.name} kini diizinkan absen via Web (Khusus iPhone / iOS).${resetTip}`);
+      } else {
+        const restoreTip = prevMode === 'web_darurat'
+          ? (tc.deviceId ? ` Kunci APK (${tc.deviceId}) siap dipakai kembali tanpa Reset HP.` : '')
+          : (tc.deviceId ? ' (Klik "Reset HP" bila guru berganti perangkat.)' : '');
+        showToast(`📱 ${tc.name} kini diatur ke Wajib APK (Android).${restoreTip}`);
+      }
+    };
+
+    window.toggleTeacherWebIosMode = async (teacherId) => {
+      const tc = state.teachers.find(t => String(t.id) === String(teacherId));
+      if (!tc) return;
+      return window.setTeacherPresensiMode(teacherId, tc.izinWebIos === true ? 'apk' : 'web_ios');
+    };
 
     function mapStudentFromDb(r) {
       return {
@@ -1132,7 +1361,8 @@
         outDistanceM: r.out_distance_m ?? null,
         outPhoto: r.out_photo || '',
         dlNote: r.dl_note || '',
-        gpsFlag: r.gps_flag || ''
+        gpsFlag: r.gps_flag || '',
+        sumberAbsen: r.sumber_absen || ''
       };
     }
 
@@ -1156,8 +1386,35 @@
         out_photo: t.outPhoto || '',
         dl_note: t.dlNote || '',
         gps_flag: t.gpsFlag || '',
+        sumber_absen: t.sumberAbsen || '',
         updated_at: new Date().toISOString()
       };
+    }
+
+    async function safeUpsertTeacherAtt(rec) {
+      if (IS_PREVIEW || !supabase || !rec) return { error: null, missingCols: [] };
+      const missingCols = [];
+      let payload = mapTeacherAttToDb(rec);
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const { error } = await supabase.from('teacher_attendance').upsert(payload);
+        if (!error) return { error: null, missingCols };
+        const msg = String(error.message || '');
+        let dropped = false;
+        if (msg.includes('sumber_absen') && !missingCols.includes('sumber_absen')) {
+          missingCols.push('sumber_absen');
+          const { sumber_absen, ...rest } = payload;
+          payload = rest;
+          dropped = true;
+        }
+        if (msg.includes('gps_flag') && !missingCols.includes('gps_flag')) {
+          missingCols.push('gps_flag');
+          const { gps_flag, ...rest } = payload;
+          payload = rest;
+          dropped = true;
+        }
+        if (!dropped) return { error, missingCols };
+      }
+      return { error: null, missingCols };
     }
 
     const CACHE_KEY = 'sisgenta_supabase_cache_v1';
@@ -1235,8 +1492,8 @@
             const { data } = await supabase.from('teacher_attendance').select('*');
             if (Array.isArray(data)) {
               const incoming = data.map(mapTeacherAttFromDb);
-              const oldSig = state.teacherAttendanceRecords.map(r => `${r.id}:${r.checkInTime}:${r.checkOutTime}:${r.status}`).sort().join('|');
-              const newSig = incoming.map(r => `${r.id}:${r.checkInTime}:${r.checkOutTime}:${r.status}`).sort().join('|');
+              const oldSig = state.teacherAttendanceRecords.map(r => `${r.id}:${r.checkInTime}:${r.checkOutTime}:${r.status}:${r.sumberAbsen || ''}:${r.gpsFlag || ''}`).sort().join('|');
+              const newSig = incoming.map(r => `${r.id}:${r.checkInTime}:${r.checkOutTime}:${r.status}:${r.sumberAbsen || ''}:${r.gpsFlag || ''}`).sort().join('|');
               if (oldSig !== newSig) {
                 state.teacherAttendanceRecords = incoming;
                 saveLocalCache();
@@ -1263,7 +1520,10 @@
 
         if (setRes.data) {
           setRes.data.forEach(row => {
-            if (row.id === 'school_info' && row.data) state.schoolInfo = { ...state.schoolInfo, ...row.data };
+            if (row.id === 'school_info' && row.data) {
+              state.schoolInfo = { ...state.schoolInfo, ...row.data };
+              applyAppBranding(state.schoolInfo, true);
+            }
             if (row.id === 'attendance_config' && row.data) state.attendanceSettings = { ...state.attendanceSettings, ...row.data };
             if (row.id === 'holiday_calendar' && row.data?.dates) state.customHolidays = row.data.dates;
           });
@@ -1273,6 +1533,9 @@
         }
         if (tcRes.data) {
           state.teachers = sortTeachersList(tcRes.data.map(mapTeacherFromDb));
+        } else if (tcRes.error && String(tcRes.error.message || '').includes('urutan')) {
+          const fallbackTc = await supabase.from('teachers').select('*');
+          if (fallbackTc.data) state.teachers = sortTeachersList(fallbackTc.data.map(mapTeacherFromDb));
         }
         if (stRes.data) {
           state.students = stRes.data.map(mapStudentFromDb);
@@ -1536,7 +1799,6 @@
       const rows = [];
       if (!rawText) return rows;
       const text = String(rawText).trim();
-      // Jika teks berupa HTML Table (misalnya dari file .xls HTML), ekstrak hanya sel tabel asli dan buang tag script/style/frameset
       if (/<table[\s>]/i.test(text) || /<tr[\s>]/i.test(text)) {
         const parser = new DOMParser();
         const docDom = parser.parseFromString(text, 'text/html');
@@ -1544,7 +1806,6 @@
         const tables = docDom.querySelectorAll('table');
         const targetScope = tables.length > 0 ? tables[tables.length - 1] : docDom;
         targetScope.querySelectorAll('tr').forEach(tr => {
-          // Abaikan baris yang mengandung tabel bersarang (layout table Excel)
           if (tr.querySelector('table')) return;
           const cells = tr.querySelectorAll('td, th');
           if (cells.length >= 2) {
@@ -1554,7 +1815,6 @@
         });
         return rows;
       }
-      // Jika bukan HTML, proses sebagai TSV (Copy-Paste langsung dari Excel) atau CSV
       text.split(/\r?\n/).filter(l => l.trim() !== '').forEach(line => {
         if (/^\s*(<|var\s+|function\s+|\{|\[|\})/.test(line)) return;
         let cols = [];
@@ -1567,7 +1827,6 @@
       return rows;
     }
 
-    // Pembaca file Excel (.xlsx / .xls / .csv) menggunakan SheetJS agar 100% akurat tanpa tag HTML/biner
     function readExcelOrCsvFile(file, onRowsReady) {
       const reader = new FileReader();
       reader.onload = (ev) => {
@@ -1614,7 +1873,7 @@
         type === 'error' ? 'bg-rose-600 border border-rose-500' : 'bg-slate-900 border border-slate-700'
       }`;
       container.classList.remove('hidden');
-      setTimeout(() => container.classList.add('hidden'), 3200);
+      setTimeout(() => container.classList.add('hidden'), 3600);
     };
 
     function playBeep() {
@@ -1695,7 +1954,9 @@
         'map-pin': `<svg ${attrs}><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>`,
         'sliders': `<svg ${attrs}><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>`,
         'plus': `<svg ${attrs}><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
-        'log-in': `<svg ${attrs}><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>`
+        'log-in': `<svg ${attrs}><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>`,
+        'shield': `<svg ${attrs}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`,
+        'monitor': `<svg ${attrs}><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>`
       };
       return icons[name] || icons['grid'];
     }
@@ -1854,7 +2115,7 @@
                     </div>`
                 }
               </div>
-              <div class="text-lg font-extrabold tracking-wide text-white leading-tight">SISGENTA</div>
+              <div data-app-name class="text-lg font-extrabold tracking-wide text-white leading-tight">${escapeHtml(getAppBranding().appName)}</div>
               <p class="text-[11px] text-amber-300 font-bold leading-snug mt-0.5 px-2">(Sistem Informasi SDN Gedongboyountung Terpadu)</p>
               <p class="text-xs text-purple-100/95 font-medium mt-2">Welcome • Masuk ke akun Anda</p>
 
@@ -2351,19 +2612,20 @@
     }
 
     function renderPwaInstallGuideModal() {
+      const appNameEsc = escapeHtml(getAppBranding().appName);
       return `
         <div id="modal-pwa-install-guide" class="hidden fixed inset-0 bg-black/60 z-[1000000] flex items-center justify-center p-4 no-print">
           <div class="bg-white max-w-md w-full rounded-3xl p-6 space-y-4 shadow-2xl border border-slate-200 text-xs">
             <div class="flex justify-between items-center border-b pb-3">
-              <h3 class="font-black text-base text-slate-900">📲 Pasang Aplikasi SISGENTA di HP</h3>
+              <h3 class="font-black text-base text-slate-900">📲 Pasang Aplikasi ${appNameEsc} di HP</h3>
               <button type="button" onclick="document.getElementById('modal-pwa-install-guide').classList.add('hidden')" class="px-3 py-1 bg-slate-100 rounded-xl font-bold cursor-pointer">Tutup</button>
             </div>
             <div class="space-y-2.5 text-slate-700 leading-relaxed">
-              <p>Untuk memasang ikon <b>SISGENTA</b> di layar utama HP Android Anda melalui Google Chrome:</p>
-              <ol class="list-decimal pl-5 space-y-1.5 font-medium">
-                <li>Ketuk ikon <b>Titik Tiga (⋮)</b> di pojok kanan atas browser Chrome.</li>
-                <li>Pilih menu <b>"Tambahkan ke layar utama"</b> atau <b>"Instal aplikasi"</b>.</li>
-                <li>Ketuk <b>Instal / Tambahkan</b> dan tunggu beberapa detik hingga ikon muncul di layar utama HP Anda.</li>
+              <p>Untuk memasang ikon <b>${appNameEsc}</b> di layar utama HP Anda:</p>
+              <ol class="list-decimal pl-5 space-y-1.5">
+                <li><b>Android (Chrome):</b> Ketuk ikon <b>Titik Tiga (⋮)</b> di kanan atas → pilih <b>"Tambahkan ke layar utama"</b> / <b>"Instal aplikasi"</b>.</li>
+                <li><b>iPhone (Safari):</b> Ketuk ikon <b>Bagikan (Share)</b> di bawah → pilih <b>"Tambah ke Layar Utama"</b>.</li>
+                <li>Tunggu beberapa detik hingga ikon muncul di layar utama HP Anda.</li>
               </ol>
             </div>
             <div class="flex justify-between items-center gap-2 pt-2 border-t">
@@ -2991,7 +3253,6 @@
       const parsed = [];
       if (!Array.isArray(rows) || rows.length === 0) return parsed;
 
-      // Cari baris header (bisa di baris pertama maupun baris ke-2 jika ada judul kop)
       let headerRowIdx = -1;
       let colMap = { name: 0, nisn: 1, nis: 2, classId: 3, gender: 4, parent: 5, address: 6, password: 7 };
 
@@ -3025,7 +3286,6 @@
         if (headerRowIdx >= 0 && i <= headerRowIdx) return;
         const name = String(cols[colMap.name] || '').replace(/[<>]/g, '').trim();
         let rawNisn = String(cols[colMap.nisn] || '').replace(/['"\s<>]/g, '').trim();
-        // Tangani jika Excel memformat NISN menjadi notasi ilmiah (misal 3.19524E+09)
         if (/^\d+(\.\d+)?[eE]\+\d+$/.test(rawNisn)) {
           const numVal = Number(rawNisn);
           if (!isNaN(numVal)) rawNisn = numVal.toFixed(0);
@@ -3173,6 +3433,7 @@
     function renderTeachersView() {
       const sortedTeachers = sortTeachersList(state.teachers);
       const isSearching = Boolean(state.filterTeacherSearch.trim());
+      const isAdminView = state.currentUser?.role === 'Admin';
       const filtered = sortedTeachers.filter(t =>
         String(t.name || '').toLowerCase().includes(state.filterTeacherSearch.toLowerCase()) ||
         (t.nip && String(t.nip).includes(state.filterTeacherSearch))
@@ -3205,7 +3466,10 @@
                     </div>
                   </div>
                 </td>
-                <td class="p-3 font-bold text-slate-900">${escapeHtml(t.name)}</td>
+                <td class="p-3">
+                  <div class="font-bold text-slate-900">${escapeHtml(t.name)}</div>
+                  <div class="mt-1">${renderTeacherModeBadge(t, isAdminView)}</div>
+                </td>
                 <td class="p-3 font-mono font-bold text-blue-700">${escapeHtml(t.nip || '-')}</td>
                 <td class="p-3 font-mono">${escapeHtml(t.nuptk || '-')}</td>
                 <td class="p-3">${escapeHtml(t.role)}</td>
@@ -3242,6 +3506,7 @@
                     <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[10px]">
                       <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-bold">${escapeHtml(t.classAssignment || 'Semua Kelas')}</span>
                       <span class="text-slate-500">${escapeHtml(t.role || 'Guru Kelas')}</span>
+                      ${renderTeacherModeBadge(t, isAdminView)}
                     </div>
                   </div>
                 </div>
@@ -3274,6 +3539,10 @@
             </div>
           </div>
 
+          <div class="bg-purple-50/70 border border-purple-200 px-3.5 py-2.5 rounded-2xl text-[11px] text-purple-950 flex flex-wrap items-center justify-between gap-2">
+            <span>Pilih mode presensi <b>📱 Wajib APK</b> / <b>🍎 Web iOS</b> / <b>⚠️ Web Darurat</b> pada baris guru. Gunakan <b>Web Darurat</b> sementara bila APK Android guru bermasalah (kunci APK utama tetap aman &amp; tidak tertimpa).</span>
+          </div>
+
           <div class="md:hidden space-y-2.5">
             <div class="flex items-center justify-between px-1 text-[11px] font-bold text-slate-600">
               <label class="flex items-center gap-2 cursor-pointer">
@@ -3293,7 +3562,7 @@
                   </th>
                   <th class="p-3">No</th>
                   <th class="p-3 text-center">Urut</th>
-                  <th class="p-3">Nama Guru &amp; Gelar</th>
+                  <th class="p-3">Nama Guru &amp; Mode HP</th>
                   <th class="p-3">NIP</th>
                   <th class="p-3">NUPTK</th>
                   <th class="p-3">Jabatan</th>
@@ -3343,6 +3612,15 @@
                       ${ALL_CLASS_NAMES.map(c => `<option value="${c}">${c}</option>`).join('')}
                     </select>
                   </div>
+                </div>
+                <div class="p-3 rounded-2xl bg-purple-50/70 border border-purple-200 space-y-1.5">
+                  <label for="tc-presensi-mode" class="font-bold block text-purple-950">Mode Presensi Perangkat *</label>
+                  <select id="tc-presensi-mode" class="w-full p-2.5 border border-purple-300 rounded-xl font-bold bg-white text-purple-950">
+                    <option value="apk">📱 Wajib APK (Android) — Anti Fake GPS</option>
+                    <option value="web_ios">🍎 Izinkan Web (Khusus iPhone / iOS)</option>
+                    <option value="web_darurat">⚠️ Izinkan Web Darurat (Sementara Non-APK)</option>
+                  </select>
+                  <p class="text-[10px] text-slate-600 leading-snug">Gunakan <b>Web iOS</b> khusus iPhone/iPad, dan <b>Web Darurat</b> sementara jika APK Android guru bermasalah (kunci APK utama tidak tertimpa; proteksi Fake GPS <code>isMock</code> tidak aktif di browser).</p>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                   <div>
@@ -3404,14 +3682,10 @@
       saveLocalCache();
       renderApp();
 
-      if (!IS_PREVIEW && supabase) {
-        try {
-          const { error } = await supabase.from('teachers').upsert(state.teachers.map(mapTeacherToDb));
-          if (error) {
-            showToast('Urutan diubah lokal. Jalankan skrip SQL kolom "urutan" di Supabase agar tersimpan permanen.', 'error');
-            return;
-          }
-        } catch {}
+      const { error, missingCols } = await safeUpsertTeachers(state.teachers);
+      if (error || missingCols.includes('urutan')) {
+        showToast('Urutan diubah lokal. Jalankan skrip SQL kolom "urutan" di Supabase agar tersimpan permanen.', 'error');
+        return;
       }
       showToast(`Urutan ${normalized[currentIdx].name} diperbarui ke #${normalized[currentIdx].urutan}`);
     };
@@ -3431,6 +3705,8 @@
       document.getElementById('tc-nuptk').value = '';
       document.getElementById('tc-role').value = 'Guru Kelas';
       document.getElementById('tc-class').value = 'Semua Kelas';
+      const modeEl = document.getElementById('tc-presensi-mode');
+      if (modeEl) modeEl.value = 'apk';
       document.getElementById('tc-phone').value = '';
       document.getElementById('tc-email').value = '';
       document.getElementById('tc-password').value = DEFAULT_USER_PASSWORD;
@@ -3453,6 +3729,8 @@
       document.getElementById('tc-nuptk').value = tc.nuptk || '';
       document.getElementById('tc-role').value = tc.role || 'Guru Kelas';
       document.getElementById('tc-class').value = tc.classAssignment || 'Semua Kelas';
+      const modeEl = document.getElementById('tc-presensi-mode');
+      if (modeEl) modeEl.value = getTeacherPresensiMode(tc);
       document.getElementById('tc-phone').value = tc.phone || '';
       document.getElementById('tc-email').value = tc.email || '';
       document.getElementById('tc-password').value = (tc.password && String(tc.password).trim()) ? String(tc.password).trim() : DEFAULT_USER_PASSWORD;
@@ -3468,6 +3746,8 @@
       const nuptk = document.getElementById('tc-nuptk').value.trim();
       const role = document.getElementById('tc-role').value.trim() || 'Guru Kelas';
       const classAssignment = document.getElementById('tc-class').value;
+      const presensiMode = document.getElementById('tc-presensi-mode')?.value || 'apk';
+      const { izinWebIos, izinWebDarurat } = presensiModeToFlags(presensiMode);
       const phone = document.getElementById('tc-phone').value.trim();
       const email = document.getElementById('tc-email').value.trim();
       const password = (document.getElementById('tc-password')?.value || '').trim() || DEFAULT_USER_PASSWORD;
@@ -3478,40 +3758,28 @@
         if (editId) {
           const existing = state.teachers.find(t => String(t.id) === String(editId));
           const urutan = !isNaN(rawUrutan) && rawUrutan > 0 ? rawUrutan : (existing?.urutan || 999);
-          const updated = { ...(existing || {}), id: editId, name, nip, nuptk, role, classAssignment, phone, email, password, deviceId: existing?.deviceId || '', urutan };
-          if (!IS_PREVIEW && supabase) {
-            const payload = mapTeacherToDb(updated);
-            const { error } = await supabase.from('teachers').upsert(payload);
-            if (error) {
-              if (String(error.message || '').includes('urutan')) {
-                const { urutan: _omit, ...fallbackPayload } = payload;
-                const { error: retryErr } = await supabase.from('teachers').upsert(fallbackPayload);
-                if (retryErr) throw new Error(retryErr.message);
-              } else {
-                throw new Error(error.message);
-              }
-            }
-          }
+          const updated = { ...(existing || {}), id: editId, name, nip, nuptk, role, classAssignment, phone, email, password, deviceId: existing?.deviceId || '', urutan, izinWebIos, izinWebDarurat };
+          const { error, missingCols } = await safeUpsertTeachers([updated]);
+          if (error) throw new Error(error.message);
           state.teachers = sortTeachersList(state.teachers.map(t => String(t.id) === String(editId) ? updated : t));
-          showToast(`Data guru ${name} berhasil diperbarui!`);
+          const missingModeCols = missingCols.filter(c => c === 'izin_web_ios' || c === 'izin_web_darurat');
+          if (missingModeCols.length > 0) {
+            showToast(`Data ${name} diperbarui. Jalankan SQL kolom "${missingModeCols.join(', ')}" agar mode perangkat tersimpan ke cloud.`, 'error');
+          } else {
+            showToast(`Data guru ${name} berhasil diperbarui!`);
+          }
         } else {
           const urutan = !isNaN(rawUrutan) && rawUrutan > 0 ? rawUrutan : (state.teachers.length + 1);
-          const item = { id: 'T' + Date.now(), name, nip, nuptk, role, classAssignment, phone, email, password, deviceId: '', urutan };
-          if (!IS_PREVIEW && supabase) {
-            const payload = mapTeacherToDb(item);
-            const { error } = await supabase.from('teachers').upsert(payload);
-            if (error) {
-              if (String(error.message || '').includes('urutan')) {
-                const { urutan: _omit, ...fallbackPayload } = payload;
-                const { error: retryErr } = await supabase.from('teachers').upsert(fallbackPayload);
-                if (retryErr) throw new Error(retryErr.message);
-              } else {
-                throw new Error(error.message);
-              }
-            }
-          }
+          const item = { id: 'T' + Date.now(), name, nip, nuptk, role, classAssignment, phone, email, password, deviceId: '', urutan, izinWebIos, izinWebDarurat };
+          const { error, missingCols } = await safeUpsertTeachers([item]);
+          if (error) throw new Error(error.message);
           state.teachers = sortTeachersList([...state.teachers, item]);
-          showToast(`Guru ${name} berhasil ditambahkan!`);
+          const missingModeCols = missingCols.filter(c => c === 'izin_web_ios' || c === 'izin_web_darurat');
+          if (missingModeCols.length > 0) {
+            showToast(`Guru ${name} ditambahkan. Jalankan SQL kolom "${missingModeCols.join(', ')}" agar mode perangkat tersimpan ke cloud.`, 'error');
+          } else {
+            showToast(`Guru ${name} berhasil ditambahkan!`);
+          }
         }
         saveLocalCache();
         document.getElementById('modal-add-teacher')?.classList.add('hidden');
@@ -3539,8 +3807,8 @@
     window.downloadTeacherTemplate = () => {
       if (typeof XLSX !== 'undefined') {
         const wsData = [
-          ["Nama Lengkap & Gelar", "NIP", "NUPTK", "Jabatan", "Tugas Rombel", "No. HP", "Email", "Password", "No. Urut"],
-          ["AHMAD FAUZI, S.Pd", "198501012010011001", "1234567890123456", "Guru Kelas", "Kelas 2", "081234567890", "ahmad@sekolah.sch.id", DEFAULT_USER_PASSWORD, 1]
+          ["Nama Lengkap & Gelar", "NIP", "NUPTK", "Jabatan", "Tugas Rombel", "No. HP", "Email", "Password", "No. Urut", "Mode Presensi (APK/Web iOS/Web Darurat)"],
+          ["AHMAD FAUZI, S.Pd", "198501012010011001", "1234567890123456", "Guru Kelas", "Kelas 2", "081234567890", "ahmad@sekolah.sch.id", DEFAULT_USER_PASSWORD, 1, "APK"]
         ];
         const wb = XLSX.utils.book_new();
         const ws = XLSX.utils.aoa_to_sheet(wsData);
@@ -3565,6 +3833,9 @@
         const nip = String(cols[1] || '').replace(/['"\s]/g, '').trim();
         if (!name || !nip || name.toLowerCase().includes('nama lengkap') || nip.toLowerCase() === 'nip') return;
         const parsedOrder = parseInt(String(cols[8] || '').trim(), 10);
+        const modeRaw = String(cols[9] || '').toLowerCase();
+        const isDarurat = modeRaw.includes('darurat') || modeRaw.includes('emergency');
+        const izinWebIos = !isDarurat && (modeRaw.includes('ios') || modeRaw.includes('iphone') || modeRaw.includes('web'));
         parsed.push({
           id: `T_IMP_${Date.now()}_${i}`,
           name,
@@ -3576,7 +3847,9 @@
           email: String(cols[6] || '').trim(),
           password: String(cols[7] || '').trim() || DEFAULT_USER_PASSWORD,
           deviceId: '',
-          urutan: (!isNaN(parsedOrder) && parsedOrder > 0) ? parsedOrder : (baseOrder + parsed.length + 1)
+          urutan: (!isNaN(parsedOrder) && parsedOrder > 0) ? parsedOrder : (baseOrder + parsed.length + 1),
+          izinWebIos,
+          izinWebDarurat: isDarurat
         });
       });
       return parsed;
@@ -3608,12 +3881,12 @@
       for (const item of state.teacherImportPreview) {
         if (!state.teachers.some(t => String(t.nip).trim() === item.nip)) {
           state.teachers.push(item);
-          toInsert.push(mapTeacherToDb(item));
+          toInsert.push(item);
         }
       }
       state.teachers = sortTeachersList(state.teachers);
-      if (!IS_PREVIEW && supabase && toInsert.length > 0) {
-        const { error } = await supabase.from('teachers').upsert(toInsert);
+      if (toInsert.length > 0) {
+        const { error } = await safeUpsertTeachers(toInsert);
         if (error) return showToast(`Gagal menyimpan ke Supabase: ${error.message}`, 'error');
       }
       saveLocalCache();
@@ -3625,10 +3898,11 @@
 
     window.exportTeachersExcel = () => {
       const sortedList = sortTeachersList(state.teachers);
-      let rows = `<tr style="background:#1e3a8a;color:#fff;font-weight:bold;"><th>No</th><th>No. Urut</th><th>Nama Guru</th><th>NIP</th><th>NUPTK</th><th>Jabatan</th><th>Tugas Rombel</th><th>No HP</th><th>Password</th></tr>`;
+      let rows = `<tr style="background:#1e3a8a;color:#fff;font-weight:bold;"><th>No</th><th>No. Urut</th><th>Nama Guru</th><th>NIP</th><th>NUPTK</th><th>Jabatan</th><th>Tugas Rombel</th><th>No HP</th><th>Password</th><th>Mode Presensi</th></tr>`;
       sortedList.forEach((t, i) => {
         const urutVal = (t.urutan && t.urutan !== 999) ? t.urutan : (i + 1);
-        rows += `<tr><td>${i+1}</td><td>${urutVal}</td><td>${escapeHtml(t.name)}</td><td style="mso-number-format:'\\@';">${escapeHtml(t.nip || '-')}</td><td style="mso-number-format:'\\@';">${escapeHtml(t.nuptk || '-')}</td><td>${escapeHtml(t.role)}</td><td>${escapeHtml(t.classAssignment)}</td><td style="mso-number-format:'\\@';">${escapeHtml(t.phone || '-')}</td><td style="mso-number-format:'\\@';">${escapeHtml(t.password || DEFAULT_USER_PASSWORD)}</td></tr>`;
+        const modeLabel = t.izinWebDarurat ? 'Web Darurat' : (t.izinWebIos ? 'Web iOS' : 'APK');
+        rows += `<tr><td>${i+1}</td><td>${urutVal}</td><td>${escapeHtml(t.name)}</td><td style="mso-number-format:'\\@';">${escapeHtml(t.nip || '-')}</td><td style="mso-number-format:'\\@';">${escapeHtml(t.nuptk || '-')}</td><td>${escapeHtml(t.role)}</td><td>${escapeHtml(t.classAssignment)}</td><td style="mso-number-format:'\\@';">${escapeHtml(t.phone || '-')}</td><td style="mso-number-format:'\\@';">${escapeHtml(t.password || DEFAULT_USER_PASSWORD)}</td><td>${modeLabel}</td></tr>`;
       });
       const blob = new Blob([`<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table border="1">${rows}</table></body></html>`], { type: 'application/vnd.ms-excel' });
       const a = document.createElement('a');
@@ -5171,7 +5445,7 @@
     };
 
     // ============================================================================
-    // MODUL PRESENSI GURU (GPS RADIUS + KUNCI PERANGKAT + SELFIE BUKTI TANPA AI & DL)
+    // MODUL PRESENSI GURU (GPS + KUNCI HP APK / WEB iOS + ADMIN WEB + SELFIE & DL)
     // ============================================================================
     const DEVICE_ID_STORAGE_KEY = 'sisgenta_device_id_v1';
 
@@ -5181,6 +5455,17 @@
       const outTime = String(rec.checkOutTime).trim();
       if (!/^\d{2}:\d{2}$/.test(outTime) || !/^\d{2}:\d{2}$/.test(endLimit)) return false;
       return outTime < endLimit;
+    }
+
+    function isIosDevice() {
+      try {
+        const ua = navigator.userAgent || navigator.vendor || window.opera || '';
+        const isClassicIos = /iPad|iPhone|iPod/i.test(ua) && !window.MSStream;
+        const isIpadOs = navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+        return Boolean(isClassicIos || isIpadOs);
+      } catch {
+        return false;
+      }
     }
 
     function formatPermanentAndroidDeviceId(rawAndroidId) {
@@ -5216,6 +5501,16 @@
       return false;
     }
 
+    function isRunningInAndroidApk() {
+      try {
+        if (!window.AndroidBridge) return false;
+        if (typeof window.AndroidBridge.isAndroidApk === 'function' && window.AndroidBridge.isAndroidApk()) return true;
+        return typeof window.AndroidBridge.getLocationStatus === 'function';
+      } catch {
+        return false;
+      }
+    }
+
     function getOrCreateDeviceId() {
       try {
         if (window.AndroidBridge && typeof window.AndroidBridge.getDeviceId === 'function') {
@@ -5238,6 +5533,133 @@
       } catch {
         return 'HP-BROWSER1';
       }
+    }
+
+    function findMatchedTeacherForUser(user = state.currentUser) {
+      if (!user) return null;
+      const uId = String(user.id || '');
+      const uUser = String(user.username || '').trim();
+      const uUserLower = uUser.toLowerCase();
+      const uNameLower = String(user.name || '').trim().toLowerCase();
+      const uNameNorm = uNameLower.replace(/[^a-z0-9]/g, '');
+
+      return state.teachers.find(t =>
+        (uId && String(t.id) === uId) ||
+        (uUser && String(t.nip || '').trim() === uUser) ||
+        (uUserLower && String(t.email || '').trim().toLowerCase() === uUserLower) ||
+        (uNameLower && String(t.name || '').trim().toLowerCase() === uNameLower)
+      ) || (uNameNorm ? state.teachers.find(t => String(t.name || '').toLowerCase().replace(/[^a-z0-9]/g, '') === uNameNorm) : null) || null;
+    }
+
+    /**
+     * Evaluasi izin absen perangkat berdasarkan peran (Admin / Guru) dan mode akun (APK / Web iOS / Web Darurat)
+     */
+    function evaluateTeacherAbsenAccess(tc) {
+      const role = state.currentUser?.role || '';
+      const isGuru = role === 'Guru';
+      const isAdmin = role === 'Admin';
+      const inApk = isRunningInAndroidApk();
+      const isIos = isIosDevice();
+      const myDeviceId = getOrCreateDeviceId();
+
+      // Admin dari Web Browser (laptop / HP): bebas kelola & uji coba TANPA mengunci/menimpa device_id APK
+      if (isAdmin && !inApk) {
+        return {
+          allowed: true,
+          hardBlock: false,
+          skipDeviceBinding: true,
+          isEmergency: false,
+          source: 'Web Admin',
+          badgeText: 'Mode Web Admin',
+          reason: ''
+        };
+      }
+
+      // Berjalan di dalam APK Android (baik Guru maupun Admin)
+      if (inApk) {
+        return {
+          allowed: true,
+          hardBlock: false,
+          skipDeviceBinding: false,
+          isEmergency: false,
+          source: 'APK',
+          badgeText: isHardwareApkDeviceId() ? `${myDeviceId} • APK Permanen` : `${myDeviceId} • APK`,
+          reason: ''
+        };
+      }
+
+      // Role Guru membuka dari browser web (bukan APK)
+      if (isGuru) {
+        // Mode Web Darurat: sementara saat APK bermasalah; melewati filter iOS & tidak menimpa device_id APK
+        if (tc?.izinWebDarurat === true) {
+          return {
+            allowed: true,
+            hardBlock: false,
+            skipDeviceBinding: true,
+            isEmergency: true,
+            source: 'Web Darurat',
+            badgeText: 'Mode Web Darurat (Non-APK)',
+            reason: 'Mode Web Darurat (Non-APK): Kunci APK utama Anda tetap aman dan tidak berubah. Proteksi Fake GPS (isMock) tidak aktif di browser.'
+          };
+        }
+
+        if (tc?.izinWebIos === true) {
+          if (isIos) {
+            return {
+              allowed: true,
+              hardBlock: false,
+              skipDeviceBinding: false,
+              isEmergency: false,
+              source: 'Web iOS',
+              badgeText: `${myDeviceId} • Web iOS`,
+              reason: ''
+            };
+          }
+          // Dibuka dari non-iOS (laptop / Chrome Android) padahal mode Web iOS
+          if (IS_PREVIEW) {
+            return {
+              allowed: true,
+              hardBlock: false,
+              skipDeviceBinding: false,
+              isEmergency: false,
+              isPreviewSimulatedIos: true,
+              source: 'Web iOS',
+              badgeText: `${myDeviceId} • Simulasi Web iOS`,
+              reason: 'Mode Preview: Simulasi Web iOS aktif (saat live hanya diizinkan dari Safari / Layar Utama iPhone).'
+            };
+          }
+          return {
+            allowed: false,
+            hardBlock: true,
+            skipDeviceBinding: true,
+            isEmergency: false,
+            source: 'Web iOS',
+            badgeText: 'Bukan iPhone / iOS',
+            reason: 'Akun mode Web iOS hanya dapat melakukan absen dari browser Safari / Layar Utama iPhone atau iPad (bukan laptop atau HP Android).'
+          };
+        }
+
+        // Default Guru Android: WAJIB APK
+        return {
+          allowed: false,
+          hardBlock: true,
+          skipDeviceBinding: true,
+          isEmergency: false,
+          source: 'Browser',
+          badgeText: 'Browser Diblokir • Wajib APK',
+          reason: `Akun ini wajib absen melalui APK ${getAppBranding().appName} Android. Jika APK bermasalah, hubungi Admin untuk mengaktifkan Mode Web Darurat sementara.`
+        };
+      }
+
+      return {
+        allowed: true,
+        hardBlock: false,
+        skipDeviceBinding: true,
+        isEmergency: false,
+        source: 'Web',
+        badgeText: `${myDeviceId} • Web`,
+        reason: ''
+      };
     }
 
     window.updateTeacherAttDate = (val) => {
@@ -5291,13 +5713,36 @@
         try {
           const { error } = await supabase.from('teachers').update({ device_id: '' }).eq('id', tc.id);
           if (error) {
-            await supabase.from('teachers').upsert(mapTeacherToDb(updated));
+            const { error: upErr } = await safeUpsertTeachers([updated]);
+            if (upErr) {
+              return showToast(`Gagal mereset kunci HP di server: ${upErr.message}`, 'error');
+            }
           }
-        } catch {}
+        } catch (err) {
+          return showToast(`Gagal mereset kunci HP: ${err?.message || 'Error'}`, 'error');
+        }
       }
       showToast(`🔓 Kunci perangkat HP untuk ${tc.name} berhasil di-reset! Guru dapat absen dari HP barunya.`);
       renderApp();
     };
+
+    function setTeacherSubmitButtonState(isBlocked) {
+      const submitBtn = document.getElementById('btn-submit-teacher-face');
+      const capBtn = document.getElementById('btn-capture-teacher-face');
+      if (submitBtn) {
+        if (isBlocked) {
+          submitBtn.classList.add('opacity-55');
+          submitBtn.textContent = '🔒 Tidak Diizinkan';
+        } else {
+          submitBtn.classList.remove('opacity-55');
+          submitBtn.textContent = '✅ Simpan Presensi';
+        }
+      }
+      if (capBtn) {
+        if (isBlocked) capBtn.classList.add('opacity-55');
+        else capBtn.classList.remove('opacity-55');
+      }
+    }
 
     window.updateTeacherDeviceStatusUI = (teacherIdParam = '') => {
       const box = document.getElementById('tc-device-status-box');
@@ -5306,36 +5751,83 @@
       if (!detailEl) return;
 
       const myDeviceId = getOrCreateDeviceId();
-      const isApkHardware = isHardwareApkDeviceId();
-      if (badgeEl) badgeEl.textContent = isApkHardware ? `${myDeviceId} • APK Permanen` : `${myDeviceId} • Browser`;
-
-      const bindingOn = state.attendanceSettings?.deviceBindingEnabled !== false;
-      if (!bindingOn) {
-        if (box) box.className = 'p-3 rounded-2xl border bg-slate-50 border-slate-200 space-y-1';
-        detailEl.innerHTML = `<span class="text-slate-600">🔓 Mode Kunci Perangkat sedang <b>OFF</b>. Perangkat ini tetap dicatat di stempel foto (${myDeviceId}).</span>`;
-        return;
-      }
-
       const isGuru = state.currentUser?.role === 'Guru';
       const targetId = teacherIdParam || (isGuru
-        ? (state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))?.id || state.currentUser.id)
+        ? (findMatchedTeacherForUser()?.id || state.currentUser.id)
         : document.getElementById('tc-face-teacher-select')?.value);
 
       const tc = state.teachers.find(t => String(t.id) === String(targetId));
+      const access = evaluateTeacherAbsenAccess(tc);
+
+      if (badgeEl) badgeEl.textContent = access.badgeText;
+
+      // 1. Jika akses perangkat diblokir (Guru Android di browser / Guru iOS di non-iPhone)
+      if (access.hardBlock) {
+        if (box) box.className = 'p-3 rounded-2xl border bg-rose-50 border-rose-300 space-y-1';
+        const lockedInfo = tc?.deviceId
+          ? `<div class="text-[10px] text-rose-700 mt-1">Perangkat terdaftar saat ini: <b class="font-mono">${escapeHtml(tc.deviceId)}</b></div>`
+          : '';
+        detailEl.innerHTML = `<span class="text-rose-800 font-bold">❌ ${escapeHtml(access.reason)}</span>${lockedInfo}`;
+        setTeacherSubmitButtonState(true);
+        return;
+      }
+
+      // 2. Mode Web Admin: tidak mengunci / menimpa device_id APK di database
+      if (access.skipDeviceBinding && state.currentUser?.role === 'Admin') {
+        if (box) box.className = 'p-3 rounded-2xl border bg-indigo-50 border-indigo-200 space-y-1';
+        const lockedApkInfo = tc?.deviceId
+          ? `Terkunci di perangkat: <b class="font-mono text-indigo-900">${escapeHtml(tc.deviceId)}</b> (aman, tidak ditimpa oleh browser Admin).`
+          : `Akun ${escapeHtml(tc?.name || 'guru')} belum terkunci ke HP. Aksi dari browser Admin tidak akan mengunci ke laptop ini.`;
+        detailEl.innerHTML = `<span class="text-indigo-900 font-semibold">💻 Mode Web Admin aktif. ${lockedApkInfo}</span>`;
+        setTeacherSubmitButtonState(false);
+        return;
+      }
+
+      // 2b. Mode Web Darurat (Non-APK): lewati validasi/penulisan device_id agar kunci APK utama tetap utuh
+      if (access.isEmergency) {
+        if (box) box.className = 'p-3 rounded-2xl border bg-amber-50 border-amber-300 space-y-1';
+        const lockedApkSafe = tc?.deviceId
+          ? ` Kunci APK terdaftar: <b class="font-mono text-amber-950">${escapeHtml(tc.deviceId)}</b> (tetap aman).`
+          : '';
+        detailEl.innerHTML = `<span class="text-amber-950 font-bold">⚠️ ${escapeHtml(access.reason)}${lockedApkSafe}</span>`;
+        setTeacherSubmitButtonState(false);
+        return;
+      }
+
+      // 3. Kunci Perangkat OFF
+      const bindingOn = state.attendanceSettings?.deviceBindingEnabled !== false;
+      if (!bindingOn) {
+        if (box) box.className = 'p-3 rounded-2xl border bg-slate-50 border-slate-200 space-y-1';
+        detailEl.innerHTML = `<span class="text-slate-600">🔓 Mode Kunci Perangkat sedang <b>OFF</b>. Perangkat ini dicatat di stempel foto (${myDeviceId}).</span>`;
+        setTeacherSubmitButtonState(false);
+        return;
+      }
+
+      // 4. Verifikasi kunci perangkat (APK Android / Safari Web iOS)
       const otherBound = state.teachers.find(t => String(t.id) !== String(targetId) && t.deviceId && t.deviceId === myDeviceId);
+      const iosTip = (!isRunningInAndroidApk() && isIosDevice() && !isRunningStandalone())
+        ? `<div class="text-[10px] text-sky-800 bg-sky-50 border border-sky-200 rounded-lg px-2 py-1 mt-1">💡 <b>Tips iPhone:</b> Ketuk ikon <i>Share → Tambah ke Layar Utama</i> agar kode HP tetap stabil dan tidak terhapus Safari.</div>`
+        : '';
+      const previewIosTip = access.isPreviewSimulatedIos
+        ? `<div class="text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 mt-1">⚠️ ${escapeHtml(access.reason)}</div>`
+        : '';
 
       if (tc && tc.deviceId && tc.deviceId !== myDeviceId) {
         if (box) box.className = 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1';
         detailEl.innerHTML = `<span class="text-rose-700 font-bold">❌ Perangkat tidak cocok! Akun ${escapeHtml(tc.name)} terkunci di <b>${escapeHtml(tc.deviceId)}</b>. Minta Admin klik "Reset HP".</span>`;
+        setTeacherSubmitButtonState(false);
       } else if (otherBound) {
         if (box) box.className = 'p-3 rounded-2xl border bg-rose-50 border-rose-200 space-y-1';
         detailEl.innerHTML = `<span class="text-rose-700 font-bold">❌ HP ini (${myDeviceId}) sudah terkunci untuk akun <b>${escapeHtml(otherBound.name)}</b> (anti titip absen).</span>`;
+        setTeacherSubmitButtonState(false);
       } else if (tc && tc.deviceId === myDeviceId) {
         if (box) box.className = 'p-3 rounded-2xl border bg-emerald-50 border-emerald-200 space-y-1';
-        detailEl.innerHTML = `<span class="text-emerald-800 font-bold">✅ Perangkat terverifikasi cocok dengan akun ${escapeHtml(tc.name)}.</span>`;
+        detailEl.innerHTML = `<span class="text-emerald-800 font-bold">✅ Perangkat terverifikasi cocok dengan akun ${escapeHtml(tc.name)}.</span>${iosTip}${previewIosTip}`;
+        setTeacherSubmitButtonState(false);
       } else {
         if (box) box.className = 'p-3 rounded-2xl border bg-purple-50 border-purple-200 space-y-1';
-        detailEl.innerHTML = `<span class="text-purple-900 font-semibold">🔒 Belum terkunci — saat absen pertama, perangkat ini (${myDeviceId}) otomatis dikunci untuk akun ini.</span>`;
+        detailEl.innerHTML = `<span class="text-purple-900 font-semibold">🔒 Belum terkunci — saat absen pertama, perangkat ini (${myDeviceId}) otomatis dikunci untuk akun ini.</span>${iosTip}${previewIosTip}`;
+        setTeacherSubmitButtonState(false);
       }
     };
 
@@ -5353,12 +5845,8 @@
       return Math.round(R * c);
     }
 
-    function isRunningInAndroidApk() {
-      return Boolean(window.AndroidBridge && typeof window.AndroidBridge.getLocationStatus === 'function');
-    }
-
     function getAndroidNativeGpsStatus() {
-      if (!isRunningInAndroidApk()) return null;
+      if (!isRunningInAndroidApk() || typeof window.AndroidBridge?.getLocationStatus !== 'function') return null;
       try {
         const raw = window.AndroidBridge.getLocationStatus();
         if (!raw) return null;
@@ -5404,7 +5892,6 @@
 
     function getCurrentDevicePosition() {
       return new Promise((resolve) => {
-        // Lapisan 1: Jika dibuka lewat APK Android (WebView), gunakan pembacaan GPS & Mock Location Native
         if (isRunningInAndroidApk()) {
           const nativeRes = getAndroidNativeGpsStatus();
           if (nativeRes && !nativeRes.error && nativeRes.lat != null && nativeRes.lng != null) {
@@ -5433,7 +5920,6 @@
           }
         }
 
-        // Lapisan 2: Browser / PWA — Geolocation + Deteksi Anomali GPS
         if (!navigator.geolocation) {
           resolve({ error: 'Perangkat tidak mendukung GPS Geolocation.' });
           return;
@@ -5448,7 +5934,7 @@
               accuracy: Math.round(pos.coords.accuracy || 0),
               timestamp: pos.timestamp || Date.now(),
               capturedAt: Date.now(),
-              source: isRunningInAndroidApk() ? 'APK-Fallback' : 'Browser',
+              source: isRunningInAndroidApk() ? 'APK-Fallback' : (isIosDevice() ? 'Web iOS' : 'Browser'),
               isMock: false
             };
             parsed.anomalyReasons = analyzeBrowserGpsAnomaly(parsed, state.tcPrevGps);
@@ -5493,7 +5979,9 @@
       const hasAnomaly = Array.isArray(gps.anomalyReasons) && gps.anomalyReasons.length > 0;
       const sourceBadge = gps.source === 'APK'
         ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">🛡️ APK Native Verified</span>`
-        : `<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-bold text-[10px]">🌐 Mode Browser</span>`;
+        : gps.source === 'Web iOS'
+          ? `<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 font-bold text-[10px]">🍎 Safari / Web iOS</span>`
+          : `<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-bold text-[10px]">🌐 Mode Browser</span>`;
 
       if (box) {
         box.className = (!within && enforceRadius)
@@ -5566,7 +6054,7 @@
           });
         } catch {}
       }
-      showToast(`Lokasi & pengaman GPS sekolah (${radiusMeters}m${requireAndroidApk ? ' • Wajib APK: ON' : ''}) berhasil disimpan!`);
+      showToast(`Lokasi & pengaman GPS sekolah (${radiusMeters}m${requireAndroidApk ? ' • Wajib APK: ON (kecuali Web iOS / Darurat)' : ''}) berhasil disimpan!`);
       renderApp();
     };
 
@@ -5589,11 +6077,6 @@
       const nowTime = new Date().toTimeString().substring(0, 5);
       const teacherEndLimit = cfg.teacherEndTime || '14:00';
 
-      if (cfg.requireAndroidApk === true && state.currentUser?.role === 'Guru' && !isRunningInAndroidApk()) {
-        showToast('📱 Admin mewajibkan presensi guru melalui Aplikasi Android (APK) SISGENTA untuk perlindungan Anti Fake GPS.', 'error');
-        return;
-      }
-
       if (actionType === 'out' && cfg.lockEarlyCheckout === true && activeDate === state.todayStr && nowTime < teacherEndLimit) {
         showToast(`🔒 Absen Pulang dikunci sebelum pukul ${teacherEndLimit} WIB (sekarang ${nowTime} WIB).`, 'error');
         return;
@@ -5607,16 +6090,23 @@
       const selWrap = document.getElementById('tc-face-teacher-select-wrap');
       const selEl = document.getElementById('tc-face-teacher-select');
 
+      let matchedGuru = null;
       if (selWrap && selEl) {
         if (isGuru) {
           selWrap.classList.add('hidden');
-          const matchedGuru = state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username));
+          matchedGuru = findMatchedTeacherForUser();
           selEl.innerHTML = `<option value="${escapeHtml(matchedGuru?.id || state.currentUser.id)}">${escapeHtml(state.currentUser.name)}</option>`;
         } else {
           selWrap.classList.remove('hidden');
-          selEl.innerHTML = state.teachers.map(t => `<option value="${escapeHtml(t.id)}" ${String(t.id) === String(presetTeacherId) ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.nip || '-')})</option>`).join('');
+          const orderedTeachers = sortTeachersList(state.teachers);
+          selEl.innerHTML = orderedTeachers.map(t => `<option value="${escapeHtml(t.id)}" ${String(t.id) === String(presetTeacherId) ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.nip || '-')})</option>`).join('');
         }
       }
+
+      const targetTc = isGuru
+        ? matchedGuru
+        : state.teachers.find(t => String(t.id) === String(selEl?.value || presetTeacherId));
+      const access = evaluateTeacherAbsenAccess(targetTc);
 
       const titleEl = document.getElementById('tc-face-modal-title');
       const subEl = document.getElementById('tc-face-modal-sub');
@@ -5633,15 +6123,26 @@
 
       const vidEl = document.getElementById('tc-face-video');
       const imgEl = document.getElementById('tc-face-preview-img');
+      const hintEl = document.getElementById('tc-face-hint');
       if (vidEl) vidEl.classList.remove('hidden');
       if (imgEl) { imgEl.src = ''; imgEl.classList.add('hidden'); }
-
+      if (hintEl) hintEl.innerHTML = access.hardBlock
+        ? `<span class="text-rose-700 font-bold">⚠️ ${escapeHtml(access.reason)}</span>`
+        : access.isEmergency
+          ? `<span class="text-amber-800 font-bold">⚠️ Mode Web Darurat aktif — tetap wajib selfie live &amp; radius GPS sekolah.</span>`
+          : 'Pastikan wajah terlihat jelas lalu klik <b>Ambil Foto Selfie</b>.';
       document.getElementById('modal-teacher-face-att')?.classList.remove('hidden');
       updateTeacherGpsStatusUI();
       window.updateTeacherDeviceStatusUI(selEl?.value || presetTeacherId || '');
       window.refreshTeacherGpsLocation();
 
       stopTeacherFaceCameraStream();
+      // Jika perangkat diblokir untuk akun Guru ini, tampilkan peringatan tanpa membuka kamera
+      if (access.hardBlock) {
+        showToast(`❌ ${access.reason}`, 'error');
+        return;
+      }
+
       if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
         try {
           let stream = null;
@@ -5656,13 +6157,22 @@
             await vidEl.play();
           }
         } catch (err) {
-          const hintEl = document.getElementById('tc-face-hint');
           if (hintEl) hintEl.textContent = '⚠️ Kamera depan tidak dapat dibuka otomatis. Pastikan izin kamera aktif.';
         }
       }
     };
 
     window.captureTeacherFaceSnap = () => {
+      const isGuru = state.currentUser?.role === 'Guru';
+      const selectedId = isGuru
+        ? (findMatchedTeacherForUser()?.id || state.currentUser.id)
+        : document.getElementById('tc-face-teacher-select')?.value;
+      const tc = state.teachers.find(t => String(t.id) === String(selectedId));
+      const access = evaluateTeacherAbsenAccess(tc);
+      if (access.hardBlock) {
+        return showToast(`❌ ${access.reason}`, 'error');
+      }
+
       const vidEl = document.getElementById('tc-face-video');
       const imgEl = document.getElementById('tc-face-preview-img');
       if (!vidEl || vidEl.videoWidth === 0) {
@@ -5678,12 +6188,6 @@
       ctx.drawImage(vidEl, 0, 0, canvas.width, canvas.height);
       ctx.restore();
 
-      // Stempel bukti kehadiran otomatis (Nama, Status, Tanggal & Jam WIB, Jarak GPS, ID HP)
-      const isGuru = state.currentUser?.role === 'Guru';
-      const selectedId = isGuru
-        ? (state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))?.id || state.currentUser.id)
-        : document.getElementById('tc-face-teacher-select')?.value;
-      const tc = state.teachers.find(t => String(t.id) === String(selectedId));
       const teacherLabel = tc?.name || state.currentUser?.name || 'Guru';
       const activeDate = state.selectedTeacherAttDate || state.todayStr;
       const nowTime = new Date().toTimeString().substring(0, 5);
@@ -5692,19 +6196,30 @@
         ? calculateHaversineMeters(state.tcCurrentGps.lat, state.tcCurrentGps.lng, cfg.schoolLat, cfg.schoolLng)
         : null;
       const myDeviceId = getOrCreateDeviceId();
+      const stampDeviceLabel = (state.currentUser?.role === 'Admin' && !isRunningInAndroidApk())
+        ? 'WEB ADMIN'
+        : isRunningInAndroidApk()
+          ? `${myDeviceId} (APK)`
+          : access.isEmergency
+            ? 'WEB DARURAT (NON-APK)'
+            : `${myDeviceId} (iOS)`;
       const teacherEndLimit = cfg.teacherEndTime || '14:00';
       const isEarlyOut = state.tcFaceActionType === 'out' && nowTime < teacherEndLimit;
       const hasGpsAnomaly = Array.isArray(state.tcCurrentGps?.anomalyReasons) && state.tcCurrentGps.anomalyReasons.length > 0;
       const modeTag = state.tcFaceActionType === 'in' ? 'DATANG' : (isEarlyOut ? 'PULANG CEPAT' : 'PULANG');
 
-      ctx.fillStyle = (isEarlyOut || hasGpsAnomaly) ? 'rgba(136, 19, 55, 0.82)' : 'rgba(15, 23, 42, 0.72)';
+      ctx.fillStyle = (isEarlyOut || hasGpsAnomaly)
+        ? 'rgba(136, 19, 55, 0.82)'
+        : access.isEmergency
+          ? 'rgba(180, 83, 9, 0.86)'
+          : 'rgba(15, 23, 42, 0.72)';
       ctx.fillRect(0, canvas.height - 42, canvas.width, 42);
       ctx.fillStyle = '#ffffff';
       ctx.font = 'bold 11px sans-serif';
-      ctx.fillText(`${modeTag}${hasGpsAnomaly ? ' [GPS?]' : ''} • ${teacherLabel.substring(0, 24)}`, 10, canvas.height - 25);
+      ctx.fillText(`${modeTag}${hasGpsAnomaly ? ' [GPS?]' : ''}${access.isEmergency ? ' [DARURAT]' : ''} • ${teacherLabel.substring(0, 22)}`, 10, canvas.height - 25);
       ctx.fillStyle = '#fde68a';
-      ctx.font = '10px monospace';
-      ctx.fillText(`${activeDate} ${nowTime} WIB • GPS:${distM != null ? distM + 'm' : '-'} • ${myDeviceId}`, 10, canvas.height - 9);
+      ctx.font = access.isEmergency ? '9.2px monospace' : '10px monospace';
+      ctx.fillText(`${activeDate} ${nowTime} WIB • GPS:${distM != null ? distM + 'm' : '-'} • ${stampDeviceLabel}`, 10, canvas.height - 9);
 
       state.tcFacePhotoData = canvas.toDataURL('image/jpeg', 0.78);
       if (imgEl) {
@@ -5716,21 +6231,30 @@
     };
 
     window.submitTeacherFaceAttendance = async () => {
-      if (!state.tcFacePhotoData) {
-        return showToast('Silakan klik "Ambil Foto Selfie" terlebih dahulu!', 'error');
-      }
-
       const isGuru = state.currentUser?.role === 'Guru';
       const selectedId = isGuru
-        ? (state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))?.id || state.currentUser.id)
+        ? (findMatchedTeacherForUser()?.id || state.currentUser.id)
         : document.getElementById('tc-face-teacher-select')?.value;
 
       const tc = state.teachers.find(t => String(t.id) === String(selectedId)) || {
         id: selectedId || state.currentUser?.id,
         name: state.currentUser?.name || 'Guru',
         nip: state.currentUser?.username || '',
-        deviceId: ''
+        deviceId: '',
+        izinWebIos: false,
+        izinWebDarurat: false
       };
+
+      // 0. Validasi akses perangkat per akun (Wajib APK untuk Android, Safari/PWA untuk Web iOS, bebas untuk Admin Web)
+      const access = evaluateTeacherAbsenAccess(tc);
+      if (access.hardBlock) {
+        window.updateTeacherDeviceStatusUI(tc.id);
+        return showToast(`❌ ${access.reason}`, 'error');
+      }
+
+      if (!state.tcFacePhotoData) {
+        return showToast('Silakan klik "Ambil Foto Selfie" terlebih dahulu!', 'error');
+      }
 
       const cfg = state.attendanceSettings || { lateThreshold: '07:00', teacherLateThreshold: '07:00', teacherEndTime: '14:00', lockEarlyCheckout: false, schoolLat: -7.0865, schoolLng: 112.4165, radiusMeters: 100, enforceRadius: true, deviceBindingEnabled: true };
       const teacherLateLimit = cfg.teacherLateThreshold || cfg.lateThreshold || '07:00';
@@ -5740,13 +6264,12 @@
       const activeDate = state.selectedTeacherAttDate || state.todayStr;
       const nowTime = new Date().toTimeString().substring(0, 5);
 
-      // Validasi kunci absen pulang sebelum jam pulang guru
       if (state.tcFaceActionType === 'out' && cfg.lockEarlyCheckout === true && activeDate === state.todayStr && nowTime < teacherEndLimit) {
         return showToast(`🔒 Absen Pulang dikunci sebelum pukul ${teacherEndLimit} WIB (sekarang ${nowTime} WIB).`, 'error');
       }
 
-      // 1. Validasi Kunci Perangkat (Device Binding) jika aktif
-      if (cfg.deviceBindingEnabled !== false) {
+      // 1. Validasi Kunci Perangkat (Device Binding) — dilewati khusus Admin di Web Browser agar ID APK tidak tertimpa
+      if (!access.skipDeviceBinding && cfg.deviceBindingEnabled !== false) {
         if (tc.deviceId && tc.deviceId !== myDeviceId) {
           window.updateTeacherDeviceStatusUI(tc.id);
           return showToast(`❌ Perangkat tidak cocok! Akun ${tc.name} terkunci pada ${tc.deviceId}. Hubungi Admin untuk Reset HP.`, 'error');
@@ -5759,10 +6282,6 @@
       }
 
       // 2. Validasi Lokasi GPS Radius Sekolah & Anti Fake GPS (Native APK + Anomali Browser)
-      if (cfg.requireAndroidApk === true && state.currentUser?.role === 'Guru' && !isRunningInAndroidApk()) {
-        return showToast('📱 Admin mewajibkan presensi guru melalui Aplikasi Android (APK) SISGENTA.', 'error');
-      }
-
       const gps = state.tcCurrentGps || await getCurrentDevicePosition();
       state.tcCurrentGps = gps;
       updateTeacherGpsStatusUI();
@@ -5790,14 +6309,16 @@
         return;
       }
 
-      // 3. Kunci perangkat otomatis jika baru pertama kali absen saat Device Binding ON
+      // 3. Kunci perangkat otomatis hanya jika BUKAN Admin Web Browser dan akun belum terkunci
       let newlyBoundDevice = false;
-      if (cfg.deviceBindingEnabled !== false && !tc.deviceId) {
+      if (!access.skipDeviceBinding && cfg.deviceBindingEnabled !== false && !tc.deviceId) {
         const boundTeacher = { ...tc, deviceId: myDeviceId };
         state.teachers = state.teachers.map(t => String(t.id) === String(tc.id) ? boundTeacher : t);
         newlyBoundDevice = true;
         if (!IS_PREVIEW && supabase) {
-          supabase.from('teachers').update({ device_id: myDeviceId }).eq('id', tc.id).then(() => {});
+          try {
+            await supabase.from('teachers').update({ device_id: myDeviceId }).eq('id', tc.id);
+          } catch {}
         }
       }
 
@@ -5810,7 +6331,11 @@
       }
 
       const isEarlyCheckoutNow = state.tcFaceActionType === 'out' && nowTime < teacherEndLimit;
-
+      const sumberVal = access.isEmergency
+        ? 'Web Darurat'
+        : (state.tcFaceActionType === 'out' && existing?.sumberAbsen && existing.sumberAbsen !== access.source)
+          ? existing.sumberAbsen
+          : access.source;
       const updatedRec = {
         id: recordId,
         teacherId: tc.id,
@@ -5829,7 +6354,8 @@
         outDistanceM: state.tcFaceActionType === 'out' ? distM : (existing?.outDistanceM ?? null),
         outPhoto: state.tcFaceActionType === 'out' ? state.tcFacePhotoData : (existing?.outPhoto || ''),
         dlNote: existing?.dlNote || '',
-        gpsFlag: gpsFlagText || existing?.gpsFlag || ''
+        gpsFlag: gpsFlagText || existing?.gpsFlag || '',
+        sumberAbsen: sumberVal
       };
 
       playBeep();
@@ -5842,25 +6368,21 @@
       }
       saveLocalCache();
 
-      if (!IS_PREVIEW && supabase) {
-        try {
-          const payload = mapTeacherAttToDb(updatedRec);
-          const { error } = await supabase.from('teacher_attendance').upsert(payload);
-          if (error && String(error.message || '').includes('gps_flag')) {
-            const { gps_flag, ...legacyPayload } = payload;
-            await supabase.from('teacher_attendance').upsert(legacyPayload);
-          }
-        } catch {}
-      }
+      const { missingCols } = await safeUpsertTeacherAtt(updatedRec);
 
       window.closeTeacherFaceModal();
-      const bindNote = newlyBoundDevice ? ` • Perangkat ${myDeviceId} otomatis dikunci` : '';
+      const bindNote = newlyBoundDevice
+        ? ` • Perangkat ${myDeviceId} otomatis dikunci`
+        : access.isEmergency
+          ? ' • Kunci APK utama tetap aman'
+          : (access.skipDeviceBinding ? ' • ID APK tidak diubah' : '');
+      const colTip = missingCols.includes('sumber_absen') ? ' (Jalankan SQL kolom sumber_absen di Supabase)' : '';
       showToast(
         state.tcFaceActionType === 'in'
-          ? `✅ Absen Datang ${tc.name} (${nowTime} WIB • ${statusVal}${distM != null ? ` • ${distM}m` : ''}${bindNote})`
+          ? `✅ Absen Datang ${tc.name} (${nowTime} WIB • ${statusVal} • ${access.source}${distM != null ? ` • ${distM}m` : ''}${bindNote})${colTip}`
           : isEarlyCheckoutNow
-            ? `⚠️ Absen Pulang ${tc.name} (${nowTime} WIB • Pulang Cepat < ${teacherEndLimit} WIB${distM != null ? ` • ${distM}m` : ''})`
-            : `✅ Absen Pulang ${tc.name} (${nowTime} WIB${distM != null ? ` • ${distM}m` : ''})`
+            ? `⚠️ Absen Pulang ${tc.name} (${nowTime} WIB • Pulang Cepat < ${teacherEndLimit} WIB${distM != null ? ` • ${distM}m` : ''})${colTip}`
+            : `✅ Absen Pulang ${tc.name} (${nowTime} WIB${distM != null ? ` • ${distM}m` : ''})${colTip}`
       );
       renderApp();
     };
@@ -5876,11 +6398,12 @@
       if (wrap && sel) {
         if (isGuru) {
           wrap.classList.add('hidden');
-          const matchedGuru = state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username));
+          const matchedGuru = findMatchedTeacherForUser();
           sel.innerHTML = `<option value="${escapeHtml(matchedGuru?.id || state.currentUser.id)}">${escapeHtml(state.currentUser.name)}</option>`;
         } else {
           wrap.classList.remove('hidden');
-          sel.innerHTML = state.teachers.map(t => `<option value="${escapeHtml(t.id)}" ${String(t.id) === String(presetTeacherId) ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.nip || '-')})</option>`).join('');
+          const orderedTeachers = sortTeachersList(state.teachers);
+          sel.innerHTML = orderedTeachers.map(t => `<option value="${escapeHtml(t.id)}" ${String(t.id) === String(presetTeacherId) ? 'selected' : ''}>${escapeHtml(t.name)} (${escapeHtml(t.nip || '-')})</option>`).join('');
         }
       }
       document.getElementById('modal-teacher-dl')?.classList.remove('hidden');
@@ -5890,7 +6413,7 @@
       e.preventDefault();
       const isGuru = state.currentUser?.role === 'Guru';
       const selectedId = isGuru
-        ? (state.teachers.find(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))?.id || state.currentUser.id)
+        ? (findMatchedTeacherForUser()?.id || state.currentUser.id)
         : document.getElementById('tc-dl-teacher-select')?.value;
       const tc = state.teachers.find(t => String(t.id) === String(selectedId)) || {
         id: selectedId || state.currentUser.id,
@@ -5902,6 +6425,7 @@
       const nowTime = new Date().toTimeString().substring(0, 5);
       const recordId = `tatt_${targetDate}_${tc.id}`;
       const existing = state.teacherAttendanceRecords.find(r => r.id === recordId || (String(r.teacherId) === String(tc.id) && r.date === targetDate));
+      const dlSource = existing?.sumberAbsen || (isRunningInAndroidApk() ? 'APK' : (isGuru ? (tc?.izinWebDarurat === true ? 'Web Darurat' : (isIosDevice() ? 'Web iOS' : 'Web')) : 'Web Admin'));
 
       const dlRec = {
         id: recordId,
@@ -5920,7 +6444,9 @@
         outLng: existing?.outLng ?? null,
         outDistanceM: existing?.outDistanceM ?? null,
         outPhoto: existing?.outPhoto || '',
-        dlNote
+        dlNote,
+        gpsFlag: existing?.gpsFlag || '',
+        sumberAbsen: dlSource
       };
 
       state.teacherAttendanceRecords = [
@@ -5932,11 +6458,7 @@
       }
       saveLocalCache();
 
-      if (!IS_PREVIEW && supabase) {
-        try {
-          await supabase.from('teacher_attendance').upsert(mapTeacherAttToDb(dlRec));
-        } catch {}
-      }
+      await safeUpsertTeacherAtt(dlRec);
 
       document.getElementById('modal-teacher-dl')?.classList.add('hidden');
       showToast(`🚗 Dinas Luar untuk ${tc.name} (${targetDate}) berhasil disimpan!`);
@@ -6018,7 +6540,8 @@
         outDistanceM: existing?.outDistanceM ?? null,
         outPhoto: existing?.outPhoto || '',
         dlNote: note,
-        gpsFlag: nextFlag
+        gpsFlag: nextFlag,
+        sumberAbsen: existing?.sumberAbsen || 'Web Admin'
       };
 
       state.teacherAttendanceRecords = [
@@ -6032,16 +6555,7 @@
       }
       saveLocalCache();
 
-      if (!IS_PREVIEW && supabase) {
-        try {
-          const payload = mapTeacherAttToDb(updatedRec);
-          const { error } = await supabase.from('teacher_attendance').upsert(payload);
-          if (error && String(error.message || '').includes('gps_flag')) {
-            const { gps_flag, ...legacyPayload } = payload;
-            await supabase.from('teacher_attendance').upsert(legacyPayload);
-          }
-        } catch {}
-      }
+      await safeUpsertTeacherAtt(updatedRec);
 
       document.getElementById('modal-teacher-admin-edit')?.classList.add('hidden');
       showToast(`✏️ Presensi ${tc.name} (${activeDate}) diperbarui menjadi ${status}!`);
@@ -6195,12 +6709,42 @@
       const activeDate = state.selectedTeacherAttDate || state.todayStr;
       const bindingOn = cfg.deviceBindingEnabled !== false;
       const myDeviceId = getOrCreateDeviceId();
+      const inApk = isRunningInAndroidApk();
+      const isIos = isIosDevice();
+      const matchedSelf = findMatchedTeacherForUser();
+
+      // Banner status perangkat yang rapi (tidak menampilkan ID acak laptop saat Admin di web)
+      let headerDeviceBannerHtml = '';
+      if (!isGuru && !inApk) {
+        const adminApkLabel = matchedSelf?.deviceId
+          ? `Mode Web Admin • Terkunci di APK: ${escapeHtml(matchedSelf.deviceId)}`
+          : 'Mode Web Admin • Bebas Kelola (Tanpa Kunci HP)';
+        headerDeviceBannerHtml = `<span title="Akses web browser oleh Admin tidak akan menimpa kode perangkat APK di database" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-indigo-50 text-indigo-900 border border-indigo-200 font-bold">${renderIcon('monitor', 'w-3 h-3')}${adminApkLabel}</span>`;
+      } else if (inApk) {
+        headerDeviceBannerHtml = `<span title="ID Perangkat Permanen APK (ANDROID_ID)" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono font-bold">${renderIcon('shield', 'w-3 h-3')}${myDeviceId} • APK</span>`;
+      } else if (matchedSelf?.izinWebDarurat === true) {
+        const emergencyLabel = matchedSelf.deviceId
+          ? `Mode Web Darurat (Non-APK) • Kunci APK Aman: ${escapeHtml(matchedSelf.deviceId)}`
+          : 'Mode Web Darurat (Non-APK)';
+        headerDeviceBannerHtml = `<span title="Mode darurat sementara saat APK bermasalah — kunci APK utama tidak berubah" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-amber-100 text-amber-950 border border-amber-300 font-bold">${renderIcon('alert-triangle', 'w-3 h-3')}${emergencyLabel}</span>`;
+      } else if (matchedSelf?.izinWebIos === true) {
+        const iosLabel = isIos
+          ? `${myDeviceId} • Web iOS`
+          : (matchedSelf.deviceId ? `Terkunci di Web iOS: ${escapeHtml(matchedSelf.deviceId)}` : 'Mode Web iOS • Buka di Safari iPhone');
+        headerDeviceBannerHtml = `<span title="Mode presensi khusus iPhone / iPad" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-sky-50 text-sky-900 border border-sky-200 font-bold">${renderIcon(bindingOn ? 'lock' : 'unlock', 'w-3 h-3')}🍎 ${iosLabel}</span>`;
+      } else {
+        const androidLabel = matchedSelf?.deviceId
+          ? `Wajib APK Android • Terkunci: ${escapeHtml(matchedSelf.deviceId)}`
+          : 'Wajib APK Android';
+        headerDeviceBannerHtml = `<span title="Akun Android wajib melakukan presensi melalui APK ${escapeHtml(getAppBranding().appName)}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-50 text-rose-800 border border-rose-200 font-bold">${renderIcon('alert-triangle', 'w-3 h-3')}${androidLabel}</span>`;
+      }
 
       const orderedTeachers = sortTeachersList(state.teachers);
+      const emergencyTeachers = orderedTeachers.filter(t => t.izinWebDarurat === true);
       const listTeachers = isGuru
         ? (orderedTeachers.filter(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username)).length > 0
             ? orderedTeachers.filter(t => String(t.id) === String(state.currentUser.id) || String(t.nip) === String(state.currentUser.username))
-            : [{ id: state.currentUser.id, name: state.currentUser.name, nip: state.currentUser.username || '-', role: 'Guru', deviceId: '' }])
+            : [{ id: state.currentUser.id, name: state.currentUser.name, nip: state.currentUser.username || '-', role: 'Guru', deviceId: '', izinWebIos: false, izinWebDarurat: false }])
         : orderedTeachers;
 
       const rows = listTeachers.length === 0
@@ -6219,12 +6763,14 @@
                 </div>`
               : `<span class="text-[10px] text-slate-400">-</span>`;
 
-            const deviceBadgeHtml = tc.deviceId
-              ? `<div class="flex flex-wrap items-center gap-1 mt-1">
-                  <span class="px-2 py-0.5 rounded-md bg-purple-50 text-purple-800 border border-purple-200 font-mono text-[10px] font-bold">🔒 ${escapeHtml(tc.deviceId)}</span>
-                  ${!isGuru ? `<button type="button" onclick="window.resetTeacherDeviceBinding('${safeIdJs}')" class="px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold cursor-pointer">🔓 Reset HP</button>` : ''}
-                </div>`
-              : `<span class="inline-block mt-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[10px] font-semibold">Belum Terkunci HP</span>`;
+            const modeBadgeHtml = renderTeacherModeBadge(tc, !isGuru);
+            const deviceBadgeHtml = `<div class="flex flex-wrap items-center gap-1 mt-1">
+              ${modeBadgeHtml}
+              ${tc.deviceId
+                ? `<span class="px-2 py-0.5 rounded-md bg-purple-50 text-purple-800 border border-purple-200 font-mono text-[10px] font-bold">🔒 ${escapeHtml(tc.deviceId)}</span>
+                   ${!isGuru ? `<button type="button" onclick="window.resetTeacherDeviceBinding('${safeIdJs}')" class="px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold cursor-pointer">🔓 Reset HP</button>` : ''}`
+                : `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[10px] font-semibold">Belum Terkunci HP</span>`}
+            </div>`;
 
             const earlyOut = isTeacherEarlyCheckout(rec, tcEnd);
             const holInfo = window.getHolidayInfo(activeDate);
@@ -6233,6 +6779,7 @@
             const autoAlpaPast = !rec && !holInfo && isPastDate;
 
             const statusBadge = renderTeacherStatusBadge(rec?.status || (holInfo ? 'Libur' : (autoAlpaPast ? 'Alpa' : '')), autoAlpaPast);
+            const sourceBadgeHtml = rec?.sumberAbsen ? renderAttendanceSourceBadge(rec.sumberAbsen) : '';
 
             const earlyBadgeHtml = earlyOut
               ? `<span title="Pulang sebelum pukul ${tcEnd} WIB" class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">⚠️ Pulang Cepat</span>`
@@ -6276,7 +6823,7 @@
                   <div>Pulang: <b class="${outClassDesktop}">${escapeHtml(outDisplayDesktop)}</b></div>
                 </td>
                 <td class="p-3">
-                  <div class="flex flex-wrap items-center gap-1">${statusBadge}${earlyBadgeHtml}${tapBadgeHtml}${gpsFlagBadgeHtml}${adminEditBadgeHtml}</div>
+                  <div class="flex flex-wrap items-center gap-1">${statusBadge}${sourceBadgeHtml}${earlyBadgeHtml}${tapBadgeHtml}${gpsFlagBadgeHtml}${adminEditBadgeHtml}</div>
                   ${distInfo}
                 </td>
                 <td class="p-3 text-center">
@@ -6311,6 +6858,7 @@
             const isAdminEdited = rec?.gpsFlag && String(rec.gpsFlag).includes('Edit Admin');
 
             const statusBadge = renderTeacherStatusBadge(rec?.status || (holInfo ? 'Libur' : (autoAlpaPast ? 'Alpa' : '')), autoAlpaPast);
+            const sourceBadgeHtml = rec?.sumberAbsen ? renderAttendanceSourceBadge(rec.sumberAbsen) : '';
 
             const photosHtml = (rec?.inPhoto || rec?.outPhoto)
               ? `<div class="flex items-center gap-1.5 shrink-0">
@@ -6330,6 +6878,7 @@
                       <div class="font-extrabold text-xs text-slate-900 leading-snug break-words">${escapeHtml(tc.name)}</div>
                       <div class="shrink-0 flex flex-col items-end gap-1">
                         ${statusBadge}
+                        ${sourceBadgeHtml}
                         ${earlyOut ? `<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-rose-100 text-rose-800 border border-rose-200">Pulang Cepat</span>` : ''}
                         ${missingOut ? `<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-orange-100 text-orange-800 border border-orange-200">TAP</span>` : ''}
                         ${hasGpsAnomaly ? `<span title="${escapeHtml(rec.gpsFlag)}" class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-orange-100 text-orange-900 border border-orange-300">⚠️ GPS Mencurigakan</span>` : ''}
@@ -6338,6 +6887,7 @@
                     </div>
                     <div class="text-[10px] font-mono text-slate-500 mt-0.5">NIP: ${escapeHtml(tc.nip || '-')}</div>
                     <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                      ${renderTeacherModeBadge(tc, !isGuru)}
                       ${tc.deviceId
                         ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-800 border border-purple-200 font-mono text-[10px] font-bold">${renderIcon('lock', 'w-3 h-3')}${escapeHtml(tc.deviceId)}</span>`
                         : `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[10px] font-semibold">Belum Terkunci HP</span>`}
@@ -6390,7 +6940,7 @@
               <div class="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px]">
                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 font-bold">${renderIcon('clock', 'w-3 h-3 text-purple-600')}${tcStart}–${tcLate} • Pulang ${tcEnd}</span>
                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 font-bold">${renderIcon('map-pin', 'w-3 h-3')}Radius ${cfg.radiusMeters || 100}m</span>
-                <span title="${isHardwareApkDeviceId() ? 'ID Perangkat Permanen APK (ANDROID_ID)' : 'ID Perangkat Browser / PWA'}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-purple-50 text-purple-800 font-mono font-bold">${renderIcon(bindingOn ? 'lock' : 'unlock', 'w-3 h-3')}${myDeviceId}${isHardwareApkDeviceId() ? ' • APK' : ' • Web'}</span>
+                ${headerDeviceBannerHtml}
               </div>
             </div>
 
@@ -6410,6 +6960,16 @@
               ` : ''}
             </div>
           </div>
+
+          ${!isGuru && emergencyTeachers.length > 0 ? `
+            <div class="bg-amber-50 border border-amber-300 px-4 py-2.5 rounded-2xl flex flex-wrap items-center justify-between gap-2 text-[11px] text-amber-950 shadow-2xs">
+              <div class="flex items-start sm:items-center gap-2">
+                <span class="shrink-0 font-black">⚠️</span>
+                <span><b>${emergencyTeachers.length} guru sedang dalam Mode Web Darurat</b> (${emergencyTeachers.map(t => escapeHtml(t.name)).join(', ')}) — kembalikan ke <b>Wajib APK</b> setelah APK pulih.</span>
+              </div>
+              <span class="px-2 py-0.5 rounded-md bg-amber-200/80 text-amber-950 font-bold text-[10px] shrink-0">isMock Nonaktif di Browser</span>
+            </div>
+          ` : ''}
 
           ${!isGuru ? `
             <button type="button" onclick="window.toggleTeacherAttSettingsPanel()" class="md:hidden w-full glass-surface px-4 py-3 rounded-2xl flex items-center justify-between text-xs font-bold text-purple-950 border border-purple-200 cursor-pointer shadow-2xs">
@@ -6474,9 +7034,9 @@
                       <input type="checkbox" id="tc-enforce-radius" ${cfg.enforceRadius !== false ? 'checked' : ''} class="w-4 h-4 accent-purple-600 rounded" />
                       <span>Blokir luar radius</span>
                     </label>
-                    <label class="flex items-center gap-1.5 text-[11px] font-bold text-purple-900 cursor-pointer" title="Jika aktif, guru wajib absen melalui APK Android agar Mock Location / Fake GPS otomatis diblokir">
+                    <label class="flex items-center gap-1.5 text-[11px] font-bold text-purple-900 cursor-pointer" title="Aturan perangkat kini dikendalikan per akun di Data Guru (Wajib APK untuk Android, Web iOS untuk iPhone, Web Darurat sementara, Admin bebas Web/APK).">
                       <input type="checkbox" id="tc-require-apk" ${cfg.requireAndroidApk === true ? 'checked' : ''} class="w-4 h-4 accent-purple-600 rounded" />
-                      <span>Wajib absen lewat APK</span>
+                      <span>Wajib APK (kecuali iOS)</span>
                     </label>
                   </div>
                   <div>
@@ -6497,9 +7057,9 @@
                 <tr>
                   <th class="p-3">No</th>
                   <th class="p-3 text-center">Selfie</th>
-                  <th class="p-3">Nama Guru & Status HP</th>
-                  <th class="p-3">Jam Datang & Pulang</th>
-                  <th class="p-3">Status & Jarak</th>
+                  <th class="p-3">Nama Guru, Mode &amp; Status HP</th>
+                  <th class="p-3">Jam Datang &amp; Pulang</th>
+                  <th class="p-3">Status, Sumber &amp; Jarak</th>
                   <th class="p-3 text-center">Aksi Cepat</th>
                 </tr>
               </thead>
@@ -6821,6 +7381,7 @@
               const isAdminEdited = r.gpsFlag && String(r.gpsFlag).includes('Edit Admin');
 
               const ketParts = [];
+              if (r.sumberAbsen) ketParts.push(renderAttendanceSourceBadge(r.sumberAbsen));
               if (r.dlNote) ketParts.push(escapeHtml(r.dlNote));
               if (earlyOut) ketParts.push('<span class="text-rose-700 font-bold">Pulang Cepat</span>');
               if (missingOut) ketParts.push('<span class="text-orange-700 font-bold">TAP (Lupa Pulang)</span>');
@@ -6880,7 +7441,7 @@
                     <th class="border border-slate-600 p-1.5">Jam Datang</th>
                     <th class="border border-slate-600 p-1.5">Jam Pulang</th>
                     <th class="border border-slate-600 p-1.5">Status</th>
-                    <th class="border border-slate-600 p-1.5 text-left">Keterangan / Jarak</th>
+                    <th class="border border-slate-600 p-1.5 text-left">Keterangan / Sumber / Jarak</th>
                   </tr>
                 </thead>
                 <tbody>${logRows}</tbody>
@@ -7218,10 +7779,8 @@
         if (targetType === 'teacher') {
           state.teachers = state.teachers.map(t => ({ ...t, password: DEFAULT_USER_PASSWORD }));
           saveLocalCache();
-          if (!IS_PREVIEW && supabase && state.teachers.length > 0) {
-            const { error } = await supabase
-              .from('teachers')
-              .upsert(state.teachers.map(mapTeacherToDb));
+          if (state.teachers.length > 0) {
+            const { error } = await safeUpsertTeachers(state.teachers);
             if (error) throw new Error(error.message);
           }
         } else {
@@ -7252,7 +7811,8 @@
         if (!tc) return;
         const updated = { ...tc, password: cleanPass };
         state.teachers = state.teachers.map(t => String(t.id) === String(id) ? updated : t);
-        if (!IS_PREVIEW && supabase) await supabase.from('teachers').upsert(mapTeacherToDb(updated));
+        const { error } = await safeUpsertTeachers([updated]);
+        if (error) return showToast(`Gagal menyimpan password Guru: ${error.message}`, 'error');
         showToast(`Password akun Guru ${tc.name} disimpan (${cleanPass})!`);
       } else {
         const st = state.students.find(s => String(s.id) === String(id));
@@ -7345,6 +7905,12 @@
 
     function renderIdentityView() {
       const info = state.schoolInfo || {};
+      const branding = getAppBranding(info);
+      const currentAppName = branding.appName;
+      const currentPageTitle = Object.prototype.hasOwnProperty.call(info, 'pageTitle')
+        ? String(info.pageTitle ?? '')
+        : branding.pageTitle;
+      const autoTitlePlaceholder = `${currentAppName} - ${DEFAULT_PAGE_TITLE_SUFFIX} ${branding.schoolName}`;
       return `
         <div class="glass-surface p-6 rounded-3xl max-w-2xl mx-auto space-y-5">
           <div class="flex items-center gap-4 border-b border-slate-100 pb-4">
@@ -7399,6 +7965,17 @@
                 </select>
               </div>
             </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-purple-50/60 border border-purple-200">
+              <div>
+                <label for="id-app-name" class="font-bold block mb-1 text-purple-950">Nama Aplikasi</label>
+                <input type="text" id="id-app-name" value="${escapeHtml(currentAppName)}" placeholder="SISGENTA" class="w-full p-2.5 border border-purple-200 rounded-xl bg-white focus:border-purple-500 focus:outline-none" />
+              </div>
+              <div>
+                <label for="id-page-title" class="font-bold block mb-1 text-purple-950">Page Title (Judul Tab Browser)</label>
+                <input type="text" id="id-page-title" value="${escapeHtml(currentPageTitle)}" placeholder="${escapeHtml(autoTitlePlaceholder)}" class="w-full p-2.5 border border-purple-200 rounded-xl bg-white focus:border-purple-500 focus:outline-none" />
+              </div>
+              <p class="sm:col-span-2 text-[10px] text-slate-600 leading-snug">Jika <b>Page Title</b> dikosongkan, judul tab browser otomatis mengikuti format: <code>[Nama Aplikasi] - ${DEFAULT_PAGE_TITLE_SUFFIX} [Nama Sekolah]</code>.</p>
+            </div>
             <div class="pt-2 flex justify-end">
               <button type="submit" class="px-5 py-2.5 text-white rounded-xl font-bold cursor-pointer shadow-md" style="background: linear-gradient(90deg, #7c3aed, #5b21b6);">💾 Simpan Identitas Sekolah</button>
             </div>
@@ -7442,8 +8019,12 @@
 
     window.saveIdentity = async (e) => {
       e.preventDefault();
+      const rawAppName = (document.getElementById('id-app-name')?.value || '').trim();
+      const rawPageTitle = (document.getElementById('id-page-title')?.value || '').trim();
       const updated = {
         ...state.schoolInfo,
+        appName: rawAppName || DEFAULT_APP_NAME,
+        pageTitle: rawPageTitle,
         name: document.getElementById('id-name').value.trim(),
         npsn: document.getElementById('id-npsn').value.trim(),
         address: document.getElementById('id-address').value.trim(),
@@ -7454,11 +8035,19 @@
       };
       state.schoolInfo = updated;
       saveLocalCache();
+      applyAppBranding(updated, true);
       updateDynamicFavicon();
       if (!IS_PREVIEW && supabase) {
-        await supabase.from('settings').upsert({ id: 'school_info', data: updated, updated_at: new Date().toISOString() });
+        try {
+          const { error } = await supabase.from('settings').upsert({ id: 'school_info', data: updated, updated_at: new Date().toISOString() });
+          if (error) throw error;
+        } catch (err) {
+          showToast(`Tersimpan lokal, namun gagal sinkron ke Supabase: ${err?.message || 'Error'}`, 'error');
+          renderApp();
+          return;
+        }
       }
-      showToast('Identitas, Logo & Favicon sekolah berhasil disimpan ke Supabase!');
+      showToast('Identitas, Nama Aplikasi, Page Title, Logo & Favicon berhasil disimpan!');
       renderApp();
     };
 
@@ -7478,6 +8067,7 @@
         state.activeTab = menus[0].id;
       }
       const role = state.currentUser.role;
+      const hideInstallBtn = isRunningInAndroidApk() || isRunningStandalone();
 
       let mobilePrimaryIds = [];
       if (role === 'Siswa') mobilePrimaryIds = ['dashboard', 'journal', 'my_card'];
@@ -7543,11 +8133,13 @@
                 <span class="truncate">${menus.find(m => m.id === state.activeTab)?.label || 'Dashboard'}</span>
               </div>
               <div class="flex items-center gap-1.5 sm:gap-2 text-xs shrink-0">
-                <button type="button" onclick="window.triggerInstallPwa()" class="px-2.5 sm:px-3 py-1 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full font-bold flex items-center gap-1 cursor-pointer shadow-2xs text-[11px] sm:text-xs">
-                  ${renderIcon('smartphone', 'w-3.5 h-3.5')}
-                  <span class="hidden sm:inline">Install Aplikasi</span>
-                  <span class="sm:hidden">Install</span>
-                </button>
+                ${!hideInstallBtn ? `
+                  <button type="button" onclick="window.triggerInstallPwa()" class="px-2.5 sm:px-3 py-1 bg-emerald-500 hover:bg-emerald-600 text-white rounded-full font-bold flex items-center gap-1 cursor-pointer shadow-2xs text-[11px] sm:text-xs">
+                    ${renderIcon('smartphone', 'w-3.5 h-3.5')}
+                    <span class="hidden sm:inline">Install Aplikasi</span>
+                    <span class="sm:hidden">Install</span>
+                  </button>
+                ` : ''}
                 <span class="px-2.5 sm:px-3 py-1 bg-white/15 rounded-full font-semibold text-white text-[10px] sm:text-xs">${state.todayStr}</span>
                 <button onclick="window.handleLogout()" class="hidden md:inline-flex items-center gap-1 px-3 py-1 bg-rose-500 hover:bg-rose-600 text-white rounded-full font-bold cursor-pointer">${renderIcon('log-out', 'w-3.5 h-3.5')}<span>Keluar</span></button>
               </div>
